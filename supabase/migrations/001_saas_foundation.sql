@@ -6,6 +6,8 @@
 -- old code reads is changed or removed.
 --
 -- Run in the Supabase SQL editor. Idempotent: running it twice is harmless.
+-- The SQL editor may run each statement separately (the begin/commit below is
+-- not guaranteed), so every statement is written to be safe to re-run.
 -- The JS mirror of the backfill is src/lib/accountMigration.js (tested against
 -- real data in src/lib/__tests__/formats.test.js). Keep them in sync.
 -- =============================================================================
@@ -262,12 +264,11 @@ create trigger on_auth_user_created
 -- 7. Backfill existing data
 -- -----------------------------------------------------------------------------
 
--- 7a. Legacy format templates (must match FORMAT_TEMPLATES in src/lib/formats.js)
-create temporary table legacy_format_templates (
-  legacy_key text primary key, name text, description text, basis text, sets jsonb, progression jsonb
-) on commit drop;
-
-insert into legacy_format_templates values
+-- 7a-7c. Custom formats for legacy types (e.g. Squat = topset) and bench variants.
+-- One statement with the templates inline (must match FORMAT_TEMPLATES in
+-- src/lib/formats.js). No temporary table: the Supabase SQL editor can run
+-- statements on separate connections, where a temp table isn't visible.
+with templates (legacy_key, name, description, basis, sets, progression) as (values
 ('topset', 'Top Set + Back-Off Sets',
  'Warm up, one heavy triple at 90%, two back-off sets of 6, then a volume set.', 'oneRM',
  '[{"reps":10,"pct":33,"kind":"warmup"},{"reps":10,"pct":56,"kind":"warmup"},{"reps":5,"pct":79,"kind":"warmup"},
@@ -287,26 +288,25 @@ insert into legacy_format_templates values
    {"reps":3,"pct":60,"kind":"work"},{"reps":1,"pct":85,"kind":"work"},{"reps":1,"pct":96,"kind":"top"},
    {"reps":1,"pct":85,"kind":"backoff"},{"reps":1,"pct":85,"kind":"backoff"},{"reps":3,"pct":60,"kind":"backoff"},
    {"reps":5,"pct":33,"kind":"backoff"}]',
- '{"tip":"Use this on lighter weeks; progress on your main format.","increment":0}');
-
--- 7b. Custom formats for exercises using a legacy type (e.g. Squat = topset)
+ '{"tip":"Use this on lighter weeks; progress on your main format.","increment":0}')
+),
+needed (user_id, legacy_key) as (
+  select e.user_id, e.type
+    from public.exercises e
+   where e.type in ('topset', 'tensetslight') and not e.bodyweight and not e.same_weight and e.format_id is null
+  union
+  select w.user_id, case w.bench_variant when 'reverse' then 'bench_reverse' else 'bench_threes' end
+    from public.workouts w
+   where w.bench_variant in ('reverse', 'threes')
+     and exists (
+       select 1 from public.exercises e
+        where e.user_id = w.user_id and e.id = any (w."exerciseIds")
+          and lower(e.name) like '%bench press%' and not e.bodyweight and not e.same_weight)
+)
 insert into public.formats (user_id, name, description, basis, sets, progression, legacy_key)
-select distinct e.user_id, t.name, t.description, t.basis, t.sets, t.progression, t.legacy_key
-  from public.exercises e
-  join legacy_format_templates t on t.legacy_key = e.type
- where not e.bodyweight and not e.same_weight and e.format_id is null
-on conflict (user_id, legacy_key) where legacy_key is not null do nothing;
-
--- 7c. Custom formats for workouts using a bench variant
-insert into public.formats (user_id, name, description, basis, sets, progression, legacy_key)
-select distinct w.user_id, t.name, t.description, t.basis, t.sets, t.progression, t.legacy_key
-  from public.workouts w
-  join legacy_format_templates t
-    on t.legacy_key = case w.bench_variant when 'reverse' then 'bench_reverse' when 'threes' then 'bench_threes' end
- where exists (
-   select 1 from public.exercises e
-    where e.user_id = w.user_id and e.id = any (w."exerciseIds")
-      and lower(e.name) like '%bench press%' and not e.bodyweight and not e.same_weight)
+select n.user_id, t.name, t.description, t.basis, t.sets::jsonb, t.progression::jsonb, t.legacy_key
+  from needed n
+  join templates t on t.legacy_key = n.legacy_key
 on conflict (user_id, legacy_key) where legacy_key is not null do nothing;
 
 -- 7d. exercises.format_id
