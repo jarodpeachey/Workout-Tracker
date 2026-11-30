@@ -1,219 +1,153 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
+import toast from "react-hot-toast";
 import { useWorkout } from "../context/WorkoutContext";
+import { getDateKey } from "../utils/timezoneUtils";
 import WeeklyCalendar from "../components/WeeklyCalendar";
 import DailyCalendar from "../components/DailyCalendar";
+import Modal from "../components/Modal";
+
+const MIN_OFFSET = -12;
+const MAX_OFFSET = 12;
+const REPEAT_WEEKS = 4;
+
+const mondayOf = (offset) => {
+  const d = new Date();
+  const day = d.getDay();
+  d.setDate(d.getDate() - (day === 0 ? 6 : day - 1) + offset * 7);
+  d.setHours(12, 0, 0, 0);
+  return d;
+};
+
+const todayIndex = () => {
+  const js = new Date().getDay();
+  return js === 0 ? 6 : js - 1;
+};
 
 const SchedulePage = () => {
-  const {
-    workouts,
-    schedule,
-    setScheduleWorkout,
-    exercises,
-    calculateReversePyramid,
-    calculateTenSets,
-    calculateTenSetsLight,
-    calculate1RMProgression,
-  } = useWorkout();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { schedule, setScheduleWorkout, profileData } = useWorkout();
+  const [params, setParams] = useSearchParams();
   const [weekOffset, setWeekOffset] = useState(0);
-  // Convert JavaScript day (0=Sun, 6=Sat) to weekDays array index (0=Mon, 6=Sun)
-  const jsDay = new Date().getDay();
-  const todayArrayIndex = jsDay === 0 ? 6 : jsDay - 1;
-  const [currentDayIndex, setCurrentDayIndex] = useState(todayArrayIndex);
-  
-  // Get view from URL or default to weekly
-  const view = searchParams.get('view') || 'weekly';
+  const [dayIndex, setDayIndex] = useState(todayIndex());
+  const [confirmRepeat, setConfirmRepeat] = useState(false);
+  const view = params.get("view") === "daily" ? "daily" : "weekly";
+  const setView = (v) => setParams({ view: v });
 
-  // Update URL when view changes
-  const setView = (newView) => {
-    setSearchParams({ view: newView });
-  };
+  const monday = mondayOf(weekOffset);
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return d;
+  });
+  const keyOf = (d) => getDateKey(d, profileData?.timezone);
+  const label = `${weekDays[0].toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${weekDays[6].toLocaleDateString("en-US", {
+    month: weekDays[0].getMonth() === weekDays[6].getMonth() ? undefined : "short",
+    day: "numeric",
+  })}`;
+  const weekHasWorkouts = weekDays.some((d) => schedule[keyOf(d)]?.workout_id);
 
-  // Get Monday of the current week
-  const getMonday = (offset) => {
-    const today = new Date();
-    const day = today.getDay();
-    const diff = today.getDate() - day + (day === 0 ? -6 : 1); // Adjust when day is Sunday
-    const monday = new Date(today.setDate(diff));
-
-    // Add weeks offset
-    monday.setDate(monday.getDate() + offset * 7);
-    return monday;
-  };
-
-  const monday = getMonday(weekOffset);
-  const weekDays = [];
-  for (let i = 0; i < 7; i++) {
-    const date = new Date(monday);
-    date.setDate(date.getDate() + i);
-    weekDays.push(date);
-  }
-
-  const handlePrevWeek = () => {
-    if (weekOffset > 0) setWeekOffset(weekOffset - 1);
-  };
-
-  const handleNextWeek = () => {
-    if (weekOffset < 5) setWeekOffset(weekOffset + 1);
-  };
-
-  const getWeekLabel = () => {
-    const startMonth = monday.toLocaleString("default", { month: "short" });
-    const endMonth = weekDays[6].toLocaleString("default", { month: "short" });
-    const startDay = monday.getDate();
-    const endDay = weekDays[6].getDate();
-
-    if (startMonth === endMonth) {
-      return `${startMonth} ${startDay} - ${endDay}`;
+  // Copy this week's pattern onto the next N weeks (never touches completed days)
+  const repeatWeek = async () => {
+    setConfirmRepeat(false);
+    let count = 0;
+    for (let w = 1; w <= REPEAT_WEEKS; w++) {
+      for (const d of weekDays) {
+        const target = new Date(d);
+        target.setDate(d.getDate() + w * 7);
+        const src = schedule[keyOf(d)];
+        const dst = schedule[keyOf(target)];
+        if (dst?.completed) continue;
+        const want = src?.workout_id || null;
+        if ((dst?.workout_id || null) === want) continue;
+        await setScheduleWorkout(keyOf(target), want, { silent: true });
+        count++;
+      }
     }
-    return `${startMonth} ${startDay} - ${endMonth} ${endDay}`;
+    toast.success(count ? `Copied to the next ${REPEAT_WEEKS} weeks` : "Next weeks already match");
+  };
+
+  const changeWeek = (delta) => {
+    setWeekOffset((o) => Math.min(MAX_OFFSET, Math.max(MIN_OFFSET, o + delta)));
+  };
+
+  const changeDay = (i) => {
+    if (i < 0) {
+      changeWeek(-1);
+      setDayIndex(6);
+    } else if (i > 6) {
+      changeWeek(1);
+      setDayIndex(0);
+    } else setDayIndex(i);
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-6 mt-8">
-      <div className="flex justify-between items-center mb-2">
-        <h2 className="mb-3">Schedule</h2>
-        <div className="card flex gap-1 bg-white p-2 pt-2 pl-2 pr-2 pb-2">
-          <button
-            onClick={() => setView("weekly")}
-            className={`px-6 py-2 text-[14px] font-medium rounded-sm normal-case transition-all duration-150 ${
-              view === "weekly"
-                ? "text-white shadow border-primary hover:border-primary"
-                : "bg-transparent text-black hover:bg-gray-light hover:border-transparent shadow-none border-transparent"
-            }`}
-            style={
-              view === "weekly"
-                ? { background: "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)" }
-                : {}
-            }
-            onMouseEnter={(e) => {
-              if (view === "weekly") e.currentTarget.style.filter = "brightness(0.9)";
-            }}
-            onMouseLeave={(e) => {
-              if (view === "weekly") e.currentTarget.style.filter = "";
-            }}
-          >
-            Weekly
-          </button>
-          <button
-            onClick={() => {
-              setView("daily");
-              setWeekOffset(0);
-              // Convert JavaScript day (0=Sun, 6=Sat) to weekDays array index (0=Mon, 6=Sun)
-              const jsDay = new Date().getDay();
-              const arrayIndex = jsDay === 0 ? 6 : jsDay - 1;
-              setCurrentDayIndex(arrayIndex);
-            }}
-            className={`px-6 py-2 text-[14px] font-medium rounded-sm normal-case transition-all duration-150 ${
-              view === "daily"
-                ? "text-white shadow border-primary hover:border-primary"
-                : "bg-transparent text-black hover:bg-gray-light hover:border-transparent shadow-none border-transparent"
-            }`}
-            style={
-              view === "daily"
-                ? { background: "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)" }
-                : {}
-            }
-            onMouseEnter={(e) => {
-              if (view === "daily") e.currentTarget.style.filter = "brightness(0.9)";
-            }}
-            onMouseLeave={(e) => {
-              if (view === "daily") e.currentTarget.style.filter = "";
-            }}
-          >
-            Daily
-          </button>
+    <div className="max-w-5xl mx-auto p-4 pt-6">
+      <Modal
+        isOpen={confirmRepeat}
+        onClose={() => setConfirmRepeat(false)}
+        onConfirm={repeatWeek}
+        title="Repeat this week?"
+        message={`Copies this week's workouts onto the next ${REPEAT_WEEKS} weeks. Completed days are never changed.`}
+        confirmText="Repeat week"
+      />
+      <div className="flex justify-between items-center mb-4 gap-3">
+        <h2>Schedule</h2>
+        <div className="flex rounded-md border border-gray bg-white p-1" role="tablist" aria-label="Schedule view">
+          {["weekly", "daily"].map((v) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => {
+                if (v === "daily") {
+                  setWeekOffset(0);
+                  setDayIndex(todayIndex());
+                }
+                setView(v);
+              }}
+              className={`px-4 py-1.5 rounded text-sm capitalize ${view === v ? "bg-black text-white" : "hover:bg-gray-light"}`}
+            >
+              {v === "daily" ? "Day" : "Week"}
+            </button>
+          ))}
         </div>
       </div>
-      {/* <p className="text-gray-dark mb-6">Plan your training week by assigning workouts to specific days. View your schedule in weekly or daily format to stay organized.</p> */}
 
       <div className="card">
         {view === "weekly" ? (
           <>
-            <div className="flex justify-between items-center mb-6">
-              <button
-                onClick={handlePrevWeek}
-                disabled={weekOffset === 0}
-                className={`sm p-3 rounded-md transition-all duration-150 shadow-none ${
-                  weekOffset === 0
-                    ? "bg-gray-light text-gray border-gray-light cursor-not-allowed hover:bg-gray-light hover:text-gray hover:border-gray-light"
-                    : "text-white"
-                }`}
-                style={
-                  weekOffset !== 0
-                    ? { background: "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)" }
-                    : {}
-                }
-                onMouseEnter={(e) => {
-                  if (weekOffset !== 0) e.currentTarget.style.filter = "brightness(0.9)";
-                }}
-                onMouseLeave={(e) => {
-                  if (weekOffset !== 0) e.currentTarget.style.filter = "";
-                }}
-              >
+            <div className="flex justify-between items-center mb-4">
+              <button onClick={() => changeWeek(-1)} disabled={weekOffset <= MIN_OFFSET} aria-label="Previous week" className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light">
                 <ChevronLeft className="w-5 h-5" />
               </button>
-
-              <h3>
-                {getWeekLabel()}
-              </h3>
-
-              <button
-                onClick={handleNextWeek}
-                disabled={weekOffset === 5}
-                className={`sm p-3 rounded-md transition-all duration-150 shadow-none ${
-                  weekOffset === 5
-                    ? "bg-gray-light text-gray border-gray-light cursor-not-allowed hover:bg-gray-light hover:text-gray hover:border-gray-light"
-                    : "text-white"
-                }`}
-                style={
-                  weekOffset !== 5
-                    ? { background: "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)" }
-                    : {}
-                }
-                onMouseEnter={(e) => {
-                  if (weekOffset !== 5) e.currentTarget.style.filter = "brightness(0.9)";
-                }}
-                onMouseLeave={(e) => {
-                  if (weekOffset !== 5) e.currentTarget.style.filter = "";
-                }}
-              >
+              <div className="text-center">
+                <h3>{label}</h3>
+                {weekOffset !== 0 && (
+                  <button onClick={() => setWeekOffset(0)} className="text-xs text-primary hover:underline">
+                    Back to this week
+                  </button>
+                )}
+              </div>
+              <button onClick={() => changeWeek(1)} disabled={weekOffset >= MAX_OFFSET} aria-label="Next week" className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light">
                 <ChevronRight className="w-5 h-5" />
               </button>
             </div>
-
             <WeeklyCalendar
               weekDays={weekDays}
-              workouts={workouts}
-              schedule={schedule}
-              onSetWorkout={setScheduleWorkout}
-              exercises={exercises}
-              calculateReversePyramid={calculateReversePyramid}
-              calculateTenSets={calculateTenSets}
-              calculateTenSetsLight={calculateTenSetsLight}
-              calculate1RMProgression={calculate1RMProgression}
-              onStartWorkout={(dayIndex) => {
-                setCurrentDayIndex(dayIndex);
+              onStartWorkout={(i) => {
+                setDayIndex(i);
                 setView("daily");
               }}
             />
+            {weekHasWorkouts && weekOffset >= 0 && (
+              <button onClick={() => setConfirmRepeat(true)} className="mt-4 text-sm text-primary inline-flex items-center gap-2 hover:underline">
+                <Repeat className="w-4 h-4" /> Repeat this week for the next {REPEAT_WEEKS} weeks
+              </button>
+            )}
           </>
         ) : (
-          <DailyCalendar
-            weekDays={weekDays}
-            workouts={workouts}
-            schedule={schedule}
-            onSetWorkout={setScheduleWorkout}
-            exercises={exercises}
-            calculateReversePyramid={calculateReversePyramid}
-            calculateTenSets={calculateTenSets}
-            calculateTenSetsLight={calculateTenSetsLight}
-            calculate1RMProgression={calculate1RMProgression}
-            currentDayIndex={currentDayIndex}
-            onDayChange={setCurrentDayIndex}
-          />
+          <DailyCalendar weekDays={weekDays} currentDayIndex={dayIndex} onDayChange={changeDay} />
         )}
       </div>
     </div>

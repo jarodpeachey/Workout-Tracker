@@ -1,723 +1,599 @@
-
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import toast from 'react-hot-toast';
-import { supabase } from '../utils/supabaseClient';
-import { getUserTimezone, getTodayLocalDate } from '../utils/timezoneUtils';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from "react";
+import toast from "react-hot-toast";
+import { supabase, isMissingSchemaError, IS_SANDBOX } from "../utils/supabaseClient";
+import { getUserTimezone } from "../utils/timezoneUtils";
+import {
+  getPlanFor,
+  normalizeFormat,
+  legacyColumnsFor,
+  BASES,
+  ONE_RM_TEST_FORMAT,
+  isBenchExercise,
+  toNumber,
+} from "../lib/formats";
+import { withDefaults } from "../lib/settings";
+import { getBig3Summary, scheduleDateOf } from "../lib/stats";
+import { getAccess } from "../lib/billing";
 
 const WorkoutContext = createContext();
 
+const NUMERIC_FIELDS = new Set(["oneRM", "sixRM", "threeRM", "same_weight_value"]);
+const LOCAL_SETTINGS_KEY = "p1k-settings-fallback";
+
+const readLocalSettings = () => {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY) || "null");
+  } catch {
+    return null;
+  }
+};
+
 export const WorkoutProvider = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState(null);
+  const [authUser, setAuthUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [profileData, setProfileData] = useState(null);
   const [exercises, setExercises] = useState([]);
-  const [exercisesLoading, setExercisesLoading] = useState(true);
   const [workouts, setWorkouts] = useState([]);
-  const [workoutsLoading, setWorkoutsLoading] = useState(true);
-  const [currentTab, setCurrentTab] = useState('schedule');
   const [schedule, setSchedule] = useState({});
+  const [customFormats, setCustomFormats] = useState([]);
+  const [liftHistory, setLiftHistory] = useState([]);
+  const [subscription, setSubscription] = useState(null);
+  const [schemaStatus, setSchemaStatus] = useState({ formats: true, settings: true, history: true, subscriptions: true });
+  const [exercisesLoading, setExercisesLoading] = useState(true);
+  const [workoutsLoading, setWorkoutsLoading] = useState(true);
   const [globalLoading, setGlobalLoading] = useState(false);
   const [globalError, setGlobalError] = useState(false);
   const [editingWorkoutId, setEditingWorkoutId] = useState(null);
   const [shouldOpenAddWorkout, setShouldOpenAddWorkout] = useState(false);
   const [shouldOpenAddExercise, setShouldOpenAddExercise] = useState(false);
-  const [prefilledExerciseName, setPrefilledExerciseName] = useState('');
+  const [prefilledExerciseName, setPrefilledExerciseName] = useState("");
 
-  // Auth state
+  const userId = authUser?.id || null;
+  const currentUser = authUser?.email ?? null;
+  const exercisesRef = useRef(exercises);
+  exercisesRef.current = exercises;
+
+  // ---------------------------------------------------------------------------
+  // Auth
+  // ---------------------------------------------------------------------------
   useEffect(() => {
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      const user = session?.user ?? null;
-      setCurrentUser(user?.email ?? null);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+      setAuthChecked(true);
     });
     return () => listener?.subscription?.unsubscribe?.();
   }, []);
 
-  // Load all data for current user
-  // Helper to load all exercises
-  const loadExercises = async (user_id) => {
-    setExercisesLoading(true);
-    const { data: exRows } = await supabase.from('exercises').select('*').eq('user_id', user_id);
-    setExercises(exRows || []);
-    setExercisesLoading(false);
-  };
+  const requireUserId = useCallback(() => {
+    if (!userId) throw new Error("Not signed in");
+    return userId;
+  }, [userId]);
 
-  // Helper to load all workouts
-  const loadWorkouts = async (user_id) => {
-    setWorkoutsLoading(true);
-    const { data: wkRows } = await supabase.from('workouts').select('*').eq('user_id', user_id);
-    setWorkouts(wkRows || []);
-    setWorkoutsLoading(false);
-  };
-
-  // Helper to reload profile data
-  const reloadProfileData = async () => {
-    try {
-      const user_id = await getCurrentUserId();
-      const { data: profile, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user_id)
-        .single();
-      
-      if (!error && profile) {
-        // Query counts from schedules table
-        const { data: schedules, error: schedError } = await supabase
-          .from('schedules')
-          .select('*')
-          .eq('user_id', user_id);
-        
-        if (!schedError && schedules) {
-          // Only count past workouts (today and before)
-          const today = getTodayLocalDate();
-          // console.log('[Stats Debug] Today:', today);
-          // console.log('[Stats Debug] All schedules:', schedules);
-          const pastSchedules = schedules.filter(s => s.id <= today);
-          // console.log('[Stats Debug] Past schedules:', pastSchedules);
-          profile.workouts_assigned = pastSchedules.length;
-          profile.workouts_completed = pastSchedules.filter(s => s.completed).length;
-          // console.log('[Stats Debug] Assigned:', profile.workouts_assigned, 'Completed:', profile.workouts_completed);
-        }
-        
-        setProfileData(profile);
+  // ---------------------------------------------------------------------------
+  // Loading
+  // ---------------------------------------------------------------------------
+  const loadOptional = async (table, query, key) => {
+    const { data, error } = await query;
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        setSchemaStatus((s) => ({ ...s, [key]: false }));
+        return [];
       }
-    } catch (err) {
-      console.error('Error reloading profile data:', err);
+      console.error(`Failed loading ${table}`, error);
+      return [];
     }
+    setSchemaStatus((s) => ({ ...s, [key]: true }));
+    return data || [];
   };
+
+  const loadAll = useCallback(async (user) => {
+    setGlobalLoading(true);
+    setGlobalError(false);
+    setExercisesLoading(true);
+    setWorkoutsLoading(true);
+    try {
+      const uid = user.id;
+      // Profile (create on first sign-in; the DB trigger usually already has)
+      let { data: profile, error: profileError } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle();
+      if (profileError && !isMissingSchemaError(profileError)) throw profileError;
+      if (!profile) {
+        const { data: created } = await supabase
+          .from("profiles")
+          .insert([{ id: uid, timezone: getUserTimezone() }])
+          .select()
+          .single();
+        profile = created || { id: uid };
+      } else if (!profile.timezone) {
+        await supabase.from("profiles").update({ timezone: getUserTimezone() }).eq("id", uid);
+        profile.timezone = getUserTimezone();
+      }
+      const settingsColumn = profile && Object.prototype.hasOwnProperty.call(profile, "settings");
+      setSchemaStatus((s) => ({ ...s, settings: settingsColumn }));
+      if (!settingsColumn) profile.settings = readLocalSettings() || {};
+
+      // Load everything before rendering, so workouts never flash their
+      // default format before custom formats arrive.
+      const [exRes, wkRes, schedRes, formatsRows, historyRows, subRows] = await Promise.all([
+        supabase.from("exercises").select("*").eq("user_id", uid),
+        supabase.from("workouts").select("*").eq("user_id", uid),
+        supabase.from("schedules").select("*").eq("user_id", uid),
+        loadOptional("formats", supabase.from("formats").select("*").eq("user_id", uid), "formats"),
+        loadOptional("lift_history", supabase.from("lift_history").select("*").eq("user_id", uid), "history"),
+        loadOptional("subscriptions", supabase.from("subscriptions").select("*").eq("user_id", uid), "subscriptions"),
+      ]);
+      if (exRes.error || wkRes.error || schedRes.error) throw exRes.error || wkRes.error || schedRes.error;
+      const schedObj = {};
+      (schedRes.data || []).forEach((r) => {
+        schedObj[scheduleDateOf(r)] = r;
+      });
+      setCustomFormats(formatsRows.map(normalizeFormat));
+      setLiftHistory(historyRows);
+      setSubscription(subRows[0] || null);
+      setExercises(exRes.data || []);
+      setWorkouts(wkRes.data || []);
+      setSchedule(schedObj);
+      setExercisesLoading(false);
+      setWorkoutsLoading(false);
+      setProfileData(profile);
+    } catch (err) {
+      console.error("Failed loading account", err);
+      setGlobalError(true);
+    } finally {
+      setGlobalLoading(false);
+      setExercisesLoading(false);
+      setWorkoutsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadAll() {
-      setGlobalLoading(true);
-      setGlobalError(false);
-      try {
-        const { data: userData } = await supabase.auth.getUser();
-        const user = userData?.user;
-        if (!user) {
-          setExercises([]);
-          setExercisesLoading(false);
-          setWorkouts([]);
-          setWorkoutsLoading(false);
-          setSchedule({});
-          setProfileData(null);
-          setGlobalLoading(false);
-          return;
-        }
-        const user_id = user.id;
-        // Profile - ensure it exists with timezone
-        let { data: profile, error: profileError } = await supabase.from('profiles').select('*').eq('id', user_id).single();
-        
-        if (profileError && profileError.code === 'PGRST116') {
-          // Profile doesn't exist, create it
-          const userTimezone = getUserTimezone();
-          const { data: newProfile, error: insertError } = await supabase
-            .from('profiles')
-            .insert([{ 
-              id: user_id, 
-              timezone: userTimezone,
-              workouts_created: 0, 
-              workouts_completed: 0, 
-              workouts_assigned: 0 
-            }])
-            .select()
-            .single();
-          
-          if (!insertError) {
-            profile = newProfile;
-          }
-        } else if (profile && !profile.timezone) {
-          // Profile exists but no timezone, update it
-          const userTimezone = getUserTimezone();
-          await supabase
-            .from('profiles')
-            .update({ timezone: userTimezone })
-            .eq('id', user_id);
-          profile.timezone = userTimezone;
-        }
-        
-        setProfileData(profile || { workouts_created: 0, workouts_completed: 0, workouts_assigned: 0, timezone: getUserTimezone() });
-        // Exercises
-        await loadExercises(user_id);
-        // Workouts
-        await loadWorkouts(user_id);
-        // Schedules
-        const { data: schedRows } = await supabase.from('schedules').select('*').eq('user_id', user_id);
-        const schedObj = {};
-        (schedRows || []).forEach(r => { schedObj[r.id] = r; });
-        setSchedule(schedObj);
-        
-        // Update profile with actual counts from schedules
-        if (profile && schedRows) {
-          // Only count past workouts (today and before)
-          const today = getTodayLocalDate();
-          // console.log('[Stats Debug LoadAll] Today:', today);
-          // console.log('[Stats Debug LoadAll] All schedules:', schedRows);
-          const pastSchedules = schedRows.filter(s => s.id <= today);
-          // console.log('[Stats Debug LoadAll] Past schedules:', pastSchedules);
-          profile.workouts_assigned = pastSchedules.length;
-          profile.workouts_completed = pastSchedules.filter(s => s.completed).length;
-          // console.log('[Stats Debug LoadAll] Assigned:', profile.workouts_assigned, 'Completed:', profile.workouts_completed);
-          setProfileData(profile);
-        }
-        
-        // Calculate lift_total after exercises are loaded
-        setTimeout(() => {
-          updateLiftTotal();
-        }, 500);
-        
-        setGlobalLoading(false);
-      } catch (err) {
-        setGlobalError(true);
-        setGlobalLoading(false);
-      }
+    if (!authChecked) return;
+    if (authUser) {
+      loadAll(authUser);
+    } else {
+      setProfileData(null);
+      setExercises([]);
+      setWorkouts([]);
+      setSchedule({});
+      setCustomFormats([]);
+      setLiftHistory([]);
+      setSubscription(null);
+      setExercisesLoading(false);
+      setWorkoutsLoading(false);
     }
-    loadAll();
-  }, [currentUser]);
+  }, [authUser?.id, authChecked, loadAll]);
 
-  // Helper to get user id
-  async function getCurrentUserId() {
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) throw new Error(error?.message || 'No authenticated user');
-    return user.id;
-  }
-
-  // Exercises
-  // async function addExercise removed (duplicate)
-
-  // async function updateExercise removed (duplicate)
-
-  // async function deleteExercise removed (duplicate)
-
-  // Workouts
-  // async function addWorkout removed (duplicate)
-
-  // async function updateWorkout removed (duplicate)
-
-  // async function deleteWorkout removed (duplicate)
-
-  // Schedules
-  async function saveSchedule(dateId, workoutId, data = {}) {
-    try {
-      const user_id = await getCurrentUserId();
-      const payload = { 
-        id: dateId, 
-        user_id, 
-        workout_id: workoutId, 
-        completed: data.completed || false,
-        completed_at: data.completedAt || (data.completed ? new Date().toISOString() : null)
-      };
-      const { data: upserted, error } = await supabase.from('schedules').upsert([payload], { onConflict: 'id' }).select().single();
-      if (error) throw error;
-      setSchedule(prev => ({ ...prev, [dateId]: upserted }));
-      
-      // If workout is being marked as completed, reload profile to update counts
-      if (data.completed) {
-        await reloadProfileData();
-      }
-      
-      return upserted;
-    } catch (err) {
-      console.error('saveSchedule error', err);
-      return null;
-    }
-  }
-
-  async function setDeload(dateId, deloadValue) {
-    try {
-      const user_id = await getCurrentUserId();
-      const { data: updated, error } = await supabase
-        .from('schedules')
-        .update({ deload: deloadValue })
-        .match({ id: dateId, user_id })
-        .select()
-        .single();
-      if (error) throw error;
-      setSchedule(prev => ({ ...prev, [dateId]: updated }));
-      return updated;
-    } catch (err) {
-      console.error('setDeload error', err);
-      toast.error('Failed to update deload setting');
-      return null;
-    }
-  }
-
-  async function clearSchedule(dateId) {
-    try {
-      const user_id = await getCurrentUserId();
-      const { error } = await supabase.from('schedules').delete().match({ id: dateId, user_id });
-      if (error) throw error;
-      setSchedule(prev => {
-        const copy = { ...prev };
-        delete copy[dateId];
-        return copy;
-      });
-      return true;
-    } catch (err) {
-      console.error('clearSchedule error', err);
-      return false;
-    }
-  }
+  const reloadProfileData = useCallback(async () => {
+    if (!userId) return;
+    const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    if (data) setProfileData((prev) => ({ ...prev, ...data, settings: data.settings ?? prev?.settings }));
+  }, [userId]);
 
   const logout = async () => {
     try {
       await supabase.auth.signOut();
     } catch (e) {
-      console.error('Error signing out', e);
+      console.error("Error signing out", e);
     }
-    setCurrentUser(null);
-    setProfileData(null);
-    setExercises([]);
-    setWorkouts([]);
-    setSchedule({});
+    setAuthUser(null);
   };
 
-  const addExercise = (exercise) => {
-    (async () => {
-      const user_id = await getCurrentUserId();
-      const payload = { ...exercise, user_id };
-      delete payload.id;
-      const { data, error } = await supabase.from('exercises').insert([payload]).select().single();
-      if (error) {
-        console.error('addExercise error', error);
-      } else {
-        toast.success('Exercise created');
-        await loadExercises(user_id);
+  // ---------------------------------------------------------------------------
+  // Settings (profiles.settings)
+  // ---------------------------------------------------------------------------
+  const settings = useMemo(() => withDefaults(profileData?.settings), [profileData?.settings]);
+
+  const updateSettings = async (patch, { silent = false } = {}) => {
+    const next = { ...(profileData?.settings || {}), ...patch };
+    setProfileData((p) => ({ ...(p || {}), settings: next }));
+    if (!schemaStatus.settings) {
+      try {
+        localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
       }
-    })();
+      return true;
+    }
+    const { error } = await supabase.from("profiles").update({ settings: next }).eq("id", requireUserId());
+    if (error) {
+      console.error("updateSettings", error);
+      toast.error("Couldn't save settings");
+      return false;
+    }
+    if (!silent) toast.success("Settings saved");
+    return true;
   };
 
-  const updateExercise = (id, field, value) => {
-    const isNumericField = field === 'oneRM' || field === 'sixRM' || field === 'threeRM' || field === 'same_weight_value';
-    const parsedValue = isNumericField ? parseFloat(value) : value;
-    setExercises(prev => prev.map(w => w.id === id ? { ...w, [field]: parsedValue } : w));
-    (async () => {
-      const user_id = await getCurrentUserId();
-      const updatePayload = { [field]: parsedValue };
-      console.log('[updateExercise] Supabase update payload:', {
-        table: 'exercises',
-        updatePayload,
-        match: { id, user_id }
+  // ---------------------------------------------------------------------------
+  // Exercises
+  // ---------------------------------------------------------------------------
+  const recordHistoryLocally = (exercise, patch) => {
+    const entries = [];
+    for (const basis of Object.values(BASES)) {
+      if (!basis.field || !(basis.field in patch)) continue;
+      const value = toNumber(patch[basis.field]);
+      if (value === null || value === toNumber(exercise?.[basis.field])) continue;
+      entries.push({
+        id: `local-${Date.now()}-${basis.key}`,
+        user_id: userId,
+        exercise_id: exercise.id,
+        field: basis.key,
+        value,
+        recorded_at: new Date().toISOString(),
       });
-      const { data: updatedData, error, status } = await supabase
-        .from('exercises')
-        .update(updatePayload)
-        .match({ id, user_id });
-      console.log('[updateExercise] Supabase response:', { error, status, updatedData });
-      if (error) {
-        console.error('Failed to update exercise:', { error, status, updatedData, payload: updatePayload });
-      } else {
-        toast.success('Exercise updated');
-        
-        // If updating oneRM for bench/squat/deadlift, recalculate lift_total
-        if (field === 'oneRM') {
-          const exercise = exercises.find(ex => ex.id === id);
-          const exerciseName = exercise?.name?.toLowerCase() || '';
-          if (exerciseName.includes('bench press') || exerciseName.includes('squat') || exerciseName.includes('deadlift')) {
-            // Wait a bit for state to update, then recalculate
-            setTimeout(() => {
-              updateLiftTotal();
-            }, 500);
-          }
-        }
-      }
-    })();
+    }
+    if (entries.length) setLiftHistory((h) => [...h, ...entries]);
   };
 
-  const deleteExercise = (id) => {
-    setExercises(prev => prev.filter(w => w.id !== id));
-    (async () => {
-      const user_id = await getCurrentUserId();
-      const { data: deleted, error, status } = await supabase.from('exercises').delete().match({ id: String(id), user_id });
-      if (error) {
-        console.error('Failed to delete exercise:', { error, status, deleted, id, user_id });
-      } else {
-        toast.success('Exercise deleted');
-      }
-    })();
-  };
-
-  const addWorkout = (workout) => {
-    setGlobalLoading(true);
-    setGlobalError(false);
-    (async () => {
-      try {
-        const user_id = await getCurrentUserId();
-        const payload = { ...workout, user_id };
-        delete payload.id; // Let Supabase assign if not present
-        const { data, error } = await supabase.from('workouts').insert([payload]).select().single();
-        if (error) {
-          setGlobalError(true);
-          setGlobalLoading(false);
-          console.error('Failed to insert workout:', { error, data, payload });
-          return;
-        }
-        toast.success('Workout created');
-        await loadWorkouts(user_id);
-        setGlobalLoading(false);
-      } catch (err) {
-        setGlobalError(true);
-        setGlobalLoading(false);
-        console.error('addWorkout error', err);
-      }
-    })();
-  };
-
-  const updateWorkout = (id, updates) => {
-    setWorkouts(prev => prev.map(w => w.id === id ? { ...w, ...updates } : w));
-    (async () => {
-      const user_id = await getCurrentUserId();
-      const updatePayload = { ...updates };
-      const { data: updatedData, error, status } = await supabase
-        .from('workouts')
-        .update(updatePayload)
-        .match({ id, user_id });
-      if (error) {
-        console.error('Failed to update workout:', { error, status, updatedData, payload: updatePayload });
-      } else {
-        toast.success('Workout updated');
-      }
-    })();
-  };
-
-  const deleteWorkout = (id) => {
-    (async () => {
-      try {
-        const user_id = await getCurrentUserId();
-        
-        // First, delete all schedule entries that reference this workout
-        const { error: schedError } = await supabase
-          .from('schedules')
-          .delete()
-          .match({ workout_id: String(id), user_id });
-        
-        if (schedError) {
-          console.error('Failed to delete schedules:', schedError);
-          return;
-        }
-        
-        // Then delete the workout itself
-        const { error } = await supabase
-          .from('workouts')
-          .delete()
-          .match({ id: String(id), user_id });
-        
-        if (error) {
-          console.error('Failed to delete workout:', error);
-        } else {
-          // Only update local state after successful deletion
-          setWorkouts(prev => prev.filter(w => w.id !== id));
-          toast.success('Workout deleted');
-        }
-      } catch (err) {
-        console.error('Error deleting workout:', err);
-      }
-    })();
-  };
-
-  const setScheduleWorkout = (dateKey, workoutId) => {
-    setSchedule(prev => {
-      const scheduleEntry = prev[dateKey];
-      const existingWorkoutId = scheduleEntry?.workout_id || scheduleEntry;
-      const wasAssigned = existingWorkoutId !== undefined && existingWorkoutId !== null;
-      
-      if (workoutId === null) {
-        // Always try to delete from Supabase when explicitly setting to null
-        const updated = { ...prev };
-        delete updated[dateKey];
-        
-        // Clear localStorage for the removed workout
-        if (existingWorkoutId) {
-          const storageKey = `workout-${dateKey}-${existingWorkoutId}`;
-          localStorage.removeItem(storageKey);
-          localStorage.removeItem(`${storageKey}-1rm`);
-        }
-        
-        (async () => {
-          const user_id = await getCurrentUserId();
-          const { error } = await supabase.from('schedules').delete().match({ id: dateKey, user_id });
-          if (error) {
-            console.error('Failed to delete schedule:', { error, dateKey, user_id });
-          } else {
-            const date = new Date(dateKey).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            toast.success(`Workout removed from ${date}`);
-            // Reload profile to update counts
-            await reloadProfileData();
-          }
-        })();
-        return updated;
-      }
-      const updated = { ...prev, [dateKey]: workoutId };
-      const isUpdating = prev[dateKey] !== undefined;
-      (async () => {
-        const user_id = await getCurrentUserId();
-        const row = { id: dateKey, user_id, workout_id: workoutId };
-        const { error } = await supabase.from('schedules').upsert([row], { onConflict: 'id' });
-        if (error) {
-          console.error('Failed to upsert schedule:', { error, payload: row });
-        } else {
-          const date = new Date(dateKey).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-          toast.success(`Workout ${isUpdating ? 'updated' : 'added'} to ${date}`);
-          // Reload profile to update counts
-          await reloadProfileData();
-        }
-      })();
-      return updated;
-    });
-  };
-
-  const roundToNearestFive = (value) => Math.round(value / 5) * 5;
-
-  // Helper function to update profile counters
-  const updateProfileCounters = async (field, increment) => {
+  const addExercise = async (exercise) => {
     try {
-      const user_id = await getCurrentUserId();
-      const { data: profile, error: fetchError } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user_id)
-        .single();
-      
-      if (fetchError && fetchError.code !== 'PGRST116') {
-        console.error('Error fetching profile:', fetchError);
-        return;
+      const uid = requireUserId();
+      const payload = { ...exercise, user_id: uid };
+      delete payload.id;
+      if (payload.format_id) Object.assign(payload, legacyColumnsFor(payload.format_id), { format_id: payload.format_id });
+      for (const f of NUMERIC_FIELDS) if (f in payload) payload[f] = toNumber(payload[f]);
+      if (payload.oneRM && !payload.starting_onerm) payload.starting_onerm = payload.oneRM;
+      if (payload.sixRM && !payload.starting_sixrm) payload.starting_sixrm = payload.sixRM;
+      let { data, error } = await supabase.from("exercises").insert([payload]).select().single();
+      if (error && isMissingSchemaError(error)) {
+        // Pre-migration database: retry without the new columns
+        const { format_id, category, starting_threerm, starting_weight, ...legacy } = payload;
+        ({ data, error } = await supabase.from("exercises").insert([legacy]).select().single());
       }
-
-      if (!profile) {
-        // Create profile if it doesn't exist
-        const { error: insertError } = await supabase
-          .from('profiles')
-          .insert([{ id: user_id, [field]: increment }]);
-        if (insertError) console.error('Error creating profile:', insertError);
-      } else {
-        // Update existing profile
-        const newValue = Math.max(0, (profile[field] || 0) + increment);
-        const { error: updateError } = await supabase
-          .from('profiles')
-          .update({ [field]: newValue })
-          .eq('id', user_id);
-        if (updateError) console.error('Error updating profile:', updateError);
-      }
-      
-      // Reload profile data to update UI
-      await reloadProfileData();
+      if (error) throw error;
+      setExercises((prev) => [...prev, data]);
+      recordHistoryLocally({ id: data.id }, data);
+      return data;
     } catch (err) {
-      console.error('Error in updateProfileCounters:', err);
+      console.error("addExercise", err);
+      toast.error("Couldn't create exercise");
+      return null;
     }
   };
 
-  // Helper function to update lift_total in profile
-  const updateLiftTotal = async () => {
+  const updateExerciseFields = async (id, patch, { silent = false } = {}) => {
+    const parsed = { ...patch };
+    for (const f of Object.keys(parsed)) if (NUMERIC_FIELDS.has(f)) parsed[f] = toNumber(parsed[f]);
+    const before = exercisesRef.current.find((e) => e.id === id);
+    setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...parsed } : e)));
+    recordHistoryLocally(before || { id }, parsed);
+    const { error } = await supabase.from("exercises").update(parsed).match({ id, user_id: requireUserId() });
+    if (error) {
+      console.error("updateExercise", error);
+      toast.error(isMissingSchemaError(error) ? "Database update required for this feature" : "Couldn't save exercise");
+      if (before) setExercises((prev) => prev.map((e) => (e.id === id ? before : e)));
+      return false;
+    }
+    if (!silent) toast.success("Exercise updated");
+    return true;
+  };
+
+  // Back-compat signature used across the app
+  const updateExercise = (id, field, value) => updateExerciseFields(id, { [field]: value });
+
+  const setExerciseFormat = (id, formatId) =>
+    updateExerciseFields(id, { format_id: formatId, ...legacyColumnsFor(formatId) });
+
+  const deleteExercise = async (id) => {
+    const uid = requireUserId();
+    setExercises((prev) => prev.filter((w) => w.id !== id));
+    const { error } = await supabase.from("exercises").delete().match({ id: String(id), user_id: uid });
+    if (error) {
+      console.error("deleteExercise", error);
+      toast.error("Couldn't delete exercise");
+      return;
+    }
+    // Drop it from any workouts that used it
+    for (const w of workouts.filter((w) => (w.exerciseIds || []).includes(id))) {
+      const overrides = { ...(w.format_overrides || {}) };
+      delete overrides[id];
+      updateWorkout(w.id, { exerciseIds: w.exerciseIds.filter((x) => x !== id), format_overrides: overrides }, { silent: true });
+    }
+    toast.success("Exercise deleted");
+  };
+
+  // ---------------------------------------------------------------------------
+  // Workouts
+  // ---------------------------------------------------------------------------
+  const stripUnsupportedWorkoutCols = (payload) => {
+    if (schemaStatus.formats) return payload;
+    // Pre-migration database: overrides can't be stored, so leave the legacy
+    // bench_variant untouched rather than wiping it.
+    const { format_overrides, bench_variant, ...rest } = payload;
+    return rest;
+  };
+
+  const addWorkout = async (workout) => {
     try {
-      const user_id = await getCurrentUserId();
-      
-      // Query exercises directly from Supabase to get the latest data
-      const { data: exercisesList, error: exError } = await supabase
-        .from('exercises')
-        .select('*')
-        .eq('user_id', user_id);
-      
-      if (exError) {
-        console.error('Error fetching exercises for lift_total:', exError);
-        return;
-      }
-      
-      // Find the big 3 lifts
-      const bench = exercisesList?.find((ex) => ex.name.toLowerCase().includes('bench press'));
-      const squat = exercisesList?.find((ex) => ex.name.toLowerCase().includes('squat'));
-      const deadlift = exercisesList?.find((ex) => ex.name.toLowerCase().includes('deadlift'));
-
-      const benchWeight = bench?.oneRM || 0;
-      const squatWeight = squat?.oneRM || 0;
-      const deadliftWeight = deadlift?.oneRM || 0;
-      const total = benchWeight + squatWeight + deadliftWeight;
-
-      const { error } = await supabase
-        .from('profiles')
-        .update({ lift_total: total })
-        .eq('id', user_id);
-
-      if (error) {
-        console.error('Error updating lift_total:', error);
-      } else {
-        // Reload profile data to update UI
-        await reloadProfileData();
-      }
+      const uid = requireUserId();
+      const payload = stripUnsupportedWorkoutCols({ format_overrides: {}, ...workout, user_id: uid });
+      delete payload.id;
+      const { data, error } = await supabase.from("workouts").insert([payload]).select().single();
+      if (error) throw error;
+      setWorkouts((prev) => [...prev, data]);
+      return data;
     } catch (err) {
-      console.error('Error in updateLiftTotal:', err);
+      console.error("addWorkout", err);
+      toast.error("Couldn't create workout");
+      return null;
     }
   };
 
-  const calculateReversePyramid = (sixRM) => {
-    const rm = parseFloat(sixRM);
-    return [
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.3) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.4) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.5) },
-      { sets: 1, reps: '6-8', weight: roundToNearestFive(rm * 1.0) },
-      { sets: 1, reps: '8-10', weight: roundToNearestFive(rm * 0.9) },
-      { sets: 1, reps: '10-12', weight: roundToNearestFive(rm * 0.8) }
-    ];
+  const updateWorkout = async (id, updates, { silent = false } = {}) => {
+    setWorkouts((prev) => prev.map((w) => (w.id === id ? { ...w, ...updates } : w)));
+    const { error } = await supabase
+      .from("workouts")
+      .update(stripUnsupportedWorkoutCols(updates))
+      .match({ id, user_id: requireUserId() });
+    if (error) {
+      console.error("updateWorkout", error);
+      toast.error("Couldn't save workout");
+      return false;
+    }
+    if (!silent) toast.success("Workout updated");
+    return true;
   };
 
-  const calculateTenSets = (oneRM) => {
-    const rm = parseFloat(oneRM);
-    return [
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.33) },
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.56) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.79) },
-      { sets: 1, reps: 3, weight: roundToNearestFive(rm * 0.86) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.91) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.96) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.91) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.91) },
-      { sets: 1, reps: 3, weight: roundToNearestFive(rm * 0.86) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.79) }
-    ];
+  const deleteWorkout = async (id) => {
+    const uid = requireUserId();
+    const { error: schedError } = await supabase.from("schedules").delete().match({ workout_id: String(id), user_id: uid });
+    if (schedError) {
+      console.error("deleteWorkout schedules", schedError);
+      toast.error("Couldn't delete workout");
+      return;
+    }
+    const { error } = await supabase.from("workouts").delete().match({ id: String(id), user_id: uid });
+    if (error) {
+      toast.error("Couldn't delete workout");
+      return;
+    }
+    setWorkouts((prev) => prev.filter((w) => w.id !== id));
+    setSchedule((prev) => Object.fromEntries(Object.entries(prev).filter(([, r]) => r?.workout_id !== id)));
+    toast.success("Workout deleted");
   };
 
-  const calculateTenSetsLight = (oneRM) => {
-    const rm = parseFloat(oneRM);
-    return [
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.05) },
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.10) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.33) },
-      { sets: 1, reps: 3, weight: roundToNearestFive(rm * 0.60) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.85) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.96) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.85) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.85) },
-      { sets: 1, reps: 3, weight: roundToNearestFive(rm * 0.60) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.33) }
-    ];
+  // ---------------------------------------------------------------------------
+  // Schedule — one row per (user_id, date). See migration 002.
+  // ---------------------------------------------------------------------------
+  const upsertScheduleRow = async (dateKey, fields) => {
+    const uid = requireUserId();
+    const row = { user_id: uid, date: dateKey, ...fields };
+    const { data, error } = await supabase.from("schedules").upsert([row], { onConflict: "user_id,date" }).select().single();
+    if (error) throw error;
+    setSchedule((prev) => ({ ...prev, [dateKey]: data }));
+    return data;
   };
 
-  // Top Set + Back-Off Sets: standard UFpwrLifter warmups, a heavy triple,
-  // two back-off sets of 6, then a final volume set of 8-10. Uses the 1RM.
-  const calculateTopSetBackoff = (oneRM) => {
-    const rm = parseFloat(oneRM);
-    return [
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.33) },
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.56) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.79) },
-      { sets: 1, reps: 3, weight: roundToNearestFive(rm * 0.90) },
-      { sets: 1, reps: 6, weight: roundToNearestFive(rm * 0.82) },
-      { sets: 1, reps: 6, weight: roundToNearestFive(rm * 0.82) },
-      { sets: 1, reps: '8-10', weight: roundToNearestFive(rm * 0.75) }
-    ];
-  };
-
-  // Plan for an exercise's own program (ignores bodyweight/same-weight/workout overrides)
-  const calculateProgramPlan = (exercise) => {
-    switch (exercise?.type) {
-      case 'reverse': return calculateReversePyramid(exercise.sixRM);
-      case 'tensetslight': return calculateTenSetsLight(exercise.oneRM);
-      case 'topset': return calculateTopSetBackoff(exercise.oneRM);
-      default: return calculateTenSets(exercise?.oneRM);
+  const saveSchedule = async (dateKey, workoutId, data = {}) => {
+    try {
+      return await upsertScheduleRow(dateKey, {
+        workout_id: workoutId,
+        completed: data.completed || false,
+        completed_at: data.completedAt || (data.completed ? new Date().toISOString() : null),
+      });
+    } catch (err) {
+      console.error("saveSchedule", err);
+      return null;
     }
   };
 
-  const PROGRAM_LABELS = {
-    reverse: 'Reverse Pyramid (6 sets)',
-    tensets: 'UFpwrLifter Program',
-    tensetslight: 'UFpwrLifter Program (Light)',
-    topset: 'Top Set + Back-Off Sets',
-  };
-  const getProgramLabel = (type) => PROGRAM_LABELS[type] || PROGRAM_LABELS.tensets;
-
-  // Bench variant: 3 warmups, then 3 straight sets of 6-8 at the 6RM
-  const calculateBenchReversePyramid = (sixRM) => {
-    const rm = parseFloat(sixRM);
-    return [
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.3) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.5) },
-      { sets: 1, reps: 3, weight: roundToNearestFive(rm * 0.7) },
-      { sets: 1, reps: '6-8', weight: roundToNearestFive(rm * 1.0) },
-      { sets: 1, reps: '6-8', weight: roundToNearestFive(rm * 1.0) },
-      { sets: 1, reps: '6-8', weight: roundToNearestFive(rm * 1.0) }
-    ];
+  const setDeload = async (dateKey, deload) => {
+    const uid = requireUserId();
+    const { data, error } = await supabase.from("schedules").update({ deload }).match({ user_id: uid, date: dateKey }).select().single();
+    if (error) {
+      toast.error("Failed to update deload setting");
+      return null;
+    }
+    setSchedule((prev) => ({ ...prev, [dateKey]: data }));
+    return data;
   };
 
-  // Bench variant: 3 warmups, then 3 straight sets of 3-5 at the 3RM
-  const calculateBenchThrees = (threeRM) => {
-    const rm = parseFloat(threeRM);
-    return [
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.4) },
-      { sets: 1, reps: 3, weight: roundToNearestFive(rm * 0.6) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.8) },
-      { sets: 1, reps: '3-5', weight: roundToNearestFive(rm * 1.0) },
-      { sets: 1, reps: '3-5', weight: roundToNearestFive(rm * 1.0) },
-      { sets: 1, reps: '3-5', weight: roundToNearestFive(rm * 1.0) }
-    ];
+  const setScheduleWorkout = async (dateKey, workoutId, { silent = false } = {}) => {
+    const uid = requireUserId();
+    const prevRow = schedule[dateKey];
+    const label = new Date(`${dateKey}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    if (workoutId === null) {
+      setSchedule((prev) => {
+        const copy = { ...prev };
+        delete copy[dateKey];
+        return copy;
+      });
+      if (prevRow?.workout_id) {
+        try {
+          localStorage.removeItem(`workout-${dateKey}-${prevRow.workout_id}`);
+          localStorage.removeItem(`workout-${dateKey}-${prevRow.workout_id}-1rm`);
+        } catch {
+          /* ignore */
+        }
+      }
+      const { error } = await supabase.from("schedules").delete().match({ user_id: uid, date: dateKey });
+      if (error) toast.error("Couldn't remove workout");
+      else if (!silent) toast.success(`Workout removed from ${label}`);
+      return;
+    }
+    try {
+      await upsertScheduleRow(dateKey, { workout_id: workoutId, completed: false, completed_at: null });
+      if (!silent) toast.success(`Workout ${prevRow ? "updated" : "added"} on ${label}`);
+    } catch (err) {
+      console.error("setScheduleWorkout", err);
+      toast.error("Couldn't schedule workout");
+    }
   };
 
-  const isBenchExercise = (exercise) =>
-    !!exercise?.name?.toLowerCase().includes('bench press');
+  const clearSchedule = (dateKey) => setScheduleWorkout(dateKey, null);
 
-  // Returns the bench variant a workout uses for this exercise ('reverse' | 'threes'),
-  // or null when the exercise should use its own program (UFpwrLifter / default)
-  const getBenchVariant = (exercise, workout) => {
-    if (!isBenchExercise(exercise) || exercise.bodyweight || exercise.same_weight || workout?.is_1rm) return null;
-    const variant = workout?.bench_variant;
-    return variant === 'reverse' || variant === 'threes' ? variant : null;
+  /** Snapshot of what was lifted, saved when a day is completed (powers history). */
+  const saveSession = async (dateKey, workout, performed) => {
+    if (!userId) return;
+    const row = {
+      id: `${userId}_${dateKey}`,
+      user_id: userId,
+      workout_id: workout?.id,
+      date: new Date(`${dateKey}T12:00:00`).toISOString(),
+      performed,
+    };
+    const { error } = await supabase.from("workout_sessions").upsert([row], { onConflict: "id" });
+    if (error && !isMissingSchemaError(error)) console.error("saveSession", error);
   };
 
-  const calculate1RMProgression = (oneRM) => {
-    const rm = parseFloat(oneRM);
-    return [
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.20) },
-      { sets: 1, reps: 10, weight: roundToNearestFive(rm * 0.50) },
-      { sets: 1, reps: 5, weight: roundToNearestFive(rm * 0.58) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.79) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.88) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 0.95) },
-      { sets: 1, reps: 1, weight: roundToNearestFive(rm * 1.05) }
-    ];
+  // ---------------------------------------------------------------------------
+  // Custom formats
+  // ---------------------------------------------------------------------------
+  const addFormat = async (format) => {
+    if (!schemaStatus.formats) {
+      toast.error("Run the database migration to enable custom formats");
+      return null;
+    }
+    const { id, builtIn, legacyKey, ...rest } = format;
+    const payload = {
+      user_id: requireUserId(),
+      name: rest.name.trim(),
+      description: rest.description || null,
+      basis: rest.basis,
+      sets: rest.sets,
+      progression: rest.progression || {},
+    };
+    const { data, error } = await supabase.from("formats").insert([payload]).select().single();
+    if (error) {
+      console.error("addFormat", error);
+      toast.error("Couldn't save format");
+      return null;
+    }
+    const normalized = normalizeFormat(data);
+    setCustomFormats((prev) => [...prev, normalized]);
+    toast.success("Format created");
+    return normalized;
   };
+
+  const updateFormat = async (id, format) => {
+    const patch = {
+      name: format.name.trim(),
+      description: format.description || null,
+      basis: format.basis,
+      sets: format.sets,
+      progression: format.progression || {},
+      updated_at: new Date().toISOString(),
+    };
+    setCustomFormats((prev) => prev.map((f) => (f.id === String(id) ? normalizeFormat({ ...f, ...patch }) : f)));
+    const { error } = await supabase.from("formats").update(patch).match({ id, user_id: requireUserId() });
+    if (error) {
+      toast.error("Couldn't save format");
+      return false;
+    }
+    toast.success("Format saved");
+    return true;
+  };
+
+  /** Delete a custom format, moving anything that used it to `replacementId`. */
+  const deleteFormat = async (id, replacementId = "tensets") => {
+    const sid = String(id);
+    for (const ex of exercises.filter((e) => String(e.format_id) === sid)) {
+      await updateExerciseFields(ex.id, { format_id: replacementId, ...legacyColumnsFor(replacementId) }, { silent: true });
+    }
+    for (const w of workouts.filter((w) => Object.values(w.format_overrides || {}).map(String).includes(sid))) {
+      const overrides = Object.fromEntries(Object.entries(w.format_overrides).filter(([, v]) => String(v) !== sid));
+      await updateWorkout(w.id, { format_overrides: overrides }, { silent: true });
+    }
+    const { error } = await supabase.from("formats").delete().match({ id: sid, user_id: requireUserId() });
+    if (error) {
+      toast.error("Couldn't delete format");
+      return false;
+    }
+    setCustomFormats((prev) => prev.filter((f) => f.id !== sid));
+    toast.success("Format deleted");
+    return true;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Derived helpers
+  // ---------------------------------------------------------------------------
+  const getPlan = useCallback(
+    (exercise, { workout = null, deload = false } = {}) =>
+      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload }),
+    [customFormats, settings.rounding]
+  );
+
+  const big3 = useMemo(() => getBig3Summary(exercises, settings, liftHistory), [exercises, settings, liftHistory]);
+
+  const access = useMemo(
+    () => (IS_SANDBOX && !subscription ? getAccess(null, authUser?.created_at) : getAccess(subscription, authUser?.created_at)),
+    [subscription, authUser?.created_at]
+  );
+
+  const refreshSubscription = async () => {
+    if (!userId) return;
+    const rows = await loadOptional("subscriptions", supabase.from("subscriptions").select("*").eq("user_id", userId), "subscriptions");
+    setSubscription(rows[0] || null);
+  };
+
+  // Legacy calculators kept for the demo page / older components
+  const legacyPlan = (formatId) => (rm) =>
+    getPlanFor({ format_id: formatId, oneRM: rm, sixRM: rm }, { rounding: settings.rounding }).plan;
 
   return (
-    <WorkoutContext.Provider value={{
-      currentUser,
-      profileData,
-      exercises,
-      exercisesLoading,
-      workouts,
-      workoutsLoading,
-      currentTab,
-      schedule,
-      setCurrentTab,
-      logout,
-      addExercise,
-      updateExercise,
-      deleteExercise,
-      addWorkout,
-      updateWorkout,
-      deleteWorkout,
-      saveSchedule,
-      clearSchedule,
-      setScheduleWorkout,
-      setDeload,
-      calculateTenSets,
-      calculateReversePyramid,
-      calculateTenSetsLight,
-      calculateTopSetBackoff,
-      calculateProgramPlan,
-      getProgramLabel,
-      calculate1RMProgression,
-      calculateBenchReversePyramid,
-      calculateBenchThrees,
-      isBenchExercise,
-      getBenchVariant,
-      globalLoading,
-      globalError,
-      setGlobalLoading,
-      setGlobalError,
-      editingWorkoutId,
-      setEditingWorkoutId,
-      shouldOpenAddWorkout,
-      setShouldOpenAddWorkout,
-      shouldOpenAddExercise,
-      setShouldOpenAddExercise,
-      prefilledExerciseName,
-      setPrefilledExerciseName
-    }}>
+    <WorkoutContext.Provider
+      value={{
+        // auth / account
+        authUser,
+        authChecked,
+        currentUser,
+        profileData,
+        reloadProfileData,
+        logout,
+        settings,
+        updateSettings,
+        subscription,
+        access,
+        refreshSubscription,
+        schemaStatus,
+        // data
+        exercises,
+        exercisesLoading,
+        workouts,
+        workoutsLoading,
+        schedule,
+        customFormats,
+        liftHistory,
+        big3,
+        // exercises
+        addExercise,
+        updateExercise,
+        updateExerciseFields,
+        setExerciseFormat,
+        deleteExercise,
+        // workouts
+        addWorkout,
+        updateWorkout,
+        deleteWorkout,
+        // schedule
+        saveSchedule,
+        clearSchedule,
+        setScheduleWorkout,
+        setDeload,
+        saveSession,
+        // formats
+        addFormat,
+        updateFormat,
+        deleteFormat,
+        getPlan,
+        isBenchExercise,
+        ONE_RM_TEST_FORMAT,
+        calculateReversePyramid: legacyPlan("reverse"),
+        calculateTenSets: legacyPlan("tensets"),
+        // ui state
+        globalLoading,
+        globalError,
+        setGlobalLoading,
+        setGlobalError,
+        editingWorkoutId,
+        setEditingWorkoutId,
+        shouldOpenAddWorkout,
+        setShouldOpenAddWorkout,
+        shouldOpenAddExercise,
+        setShouldOpenAddExercise,
+        prefilledExerciseName,
+        setPrefilledExerciseName,
+      }}
+    >
       {children}
     </WorkoutContext.Provider>
   );
@@ -725,8 +601,6 @@ export const WorkoutProvider = ({ children }) => {
 
 export const useWorkout = () => {
   const context = useContext(WorkoutContext);
-  if (!context) {
-    throw new Error('useWorkout must be used within WorkoutProvider');
-  }
+  if (!context) throw new Error("useWorkout must be used within WorkoutProvider");
   return context;
 };

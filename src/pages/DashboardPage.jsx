@@ -1,246 +1,162 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { Calendar, Dumbbell, ListChecks, TrendingUp, Play, ArrowRight, Check } from "lucide-react";
+import React, { useMemo } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { Play, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, Dumbbell } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
-import Loading from "../components/Loading";
+import { getConsistencyStats, getWeekStrip, estimateWorkoutMinutes } from "../lib/stats";
+import Big3Overview from "../components/dashboard/Big3Overview";
+import TrialBanner from "../components/TrialBanner";
+
+const STATUS_STYLE = {
+  done: { dot: "bg-success", label: "Done" },
+  missed: { dot: "bg-danger", label: "Missed" },
+  today: { dot: "bg-primary", label: "Today" },
+  planned: { dot: "bg-gray-dark", label: "Planned" },
+  rest: { dot: "bg-gray-light border border-gray", label: "Rest" },
+};
+
+const StatTile = ({ icon: Icon, label, value, sub }) => (
+  <div className="card p-4">
+    <p className="text-sm text-gray-dark flex items-center gap-1.5">
+      <Icon className="w-4 h-4" /> {label}
+    </p>
+    <p className="text-2xl font-semibold mt-1">{value}</p>
+    {sub && <p className="text-xs text-gray-dark">{sub}</p>}
+  </div>
+);
 
 const DashboardPage = () => {
   const navigate = useNavigate();
-  const { schedule, exercises, workouts, profileData, setShouldOpenAddExercise, setShouldOpenAddWorkout, exercisesLoading, workoutsLoading } = useWorkout();
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser } = useWorkout();
 
-  useEffect(() => {
-    // Wait for data to load from Supabase, then wait 500ms more
-    if (!exercisesLoading && !workoutsLoading && profileData !== null) {
-      const timer = setTimeout(() => {
-        setIsInitialLoading(false);
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [exercisesLoading, workoutsLoading, profileData]);
-
-  if (isInitialLoading) {
-    return <Loading />;
-  }
-
-  // Check if there's a workout scheduled for today that's not completed
   const todayKey = getTodayLocalDate(profileData?.timezone);
-  const todaySchedule = schedule[todayKey];
-  
-  const hasTodayWorkout =
-    todaySchedule && (todaySchedule.workout_id || todaySchedule.workoutId) && !todaySchedule.completed;
-
-  // Check if there are any scheduled workouts in the schedule
-  const hasScheduledWorkouts = Object.values(schedule).some(
-    (entry) => entry && (entry.workout_id || entry.workoutId)
-  );
-
-  // Determine onboarding step
-  const getOnboardingStep = () => {
-    if (exercises.length === 0) {
-      return {
-        step: 1,
-        title: "Create Your First Exercise",
-        description: "Start by creating an exercise to track. Choose from Reverse Pyramid or UFpwrLifter programs and set your starting weight.",
-        buttonText: "Create Exercise",
-        action: () => {
-          navigate('/exercises');
-          setShouldOpenAddExercise(true);
-        },
-      };
-    }
-    if (workouts.length === 0) {
-      return {
-        step: 2,
-        title: "Build Your First Workout Template",
-        description: "Combine your exercises into a workout template. You can create multiple templates for different training days.",
-        buttonText: "Create Workout",
-        action: () => {
-          navigate('/workouts');
-          setShouldOpenAddWorkout(true);
-        },
-      };
-    }
-    // Only show step 3 if there are workouts but truly no scheduled workouts
-    if (workouts.length > 0 && !hasScheduledWorkouts) {
-      return {
-        step: 3,
-        title: "Schedule Your Week",
-        description: "Assign your workout templates to specific days of the week. Plan your training schedule to stay consistent.",
-        buttonText: "Schedule Workouts",
-        action: () => {
-          navigate('/schedule');
-        },
-      };
-    }
-    return null;
-  };
-
-  const onboardingStep = getOnboardingStep();
-
-  // Get completed steps
-  const getCompletedSteps = () => {
-    const completed = [];
-    if (exercises.length > 0) {
-      completed.push({
-        step: 1,
-        title: "Create Your First Exercise",
-      });
-    }
-    if (workouts.length > 0) {
-      completed.push({
-        step: 2,
-        title: "Build Your First Workout Template",
-      });
-    }
-    if (hasScheduledWorkouts) {
-      completed.push({
-        step: 3,
-        title: "Schedule Your Week",
-      });
-    }
-    // Only return completed steps that are before the current step
-    if (onboardingStep) {
-      return completed.filter(s => s.step < onboardingStep.step);
-    }
-    return completed;
-  };
-
-  const completedSteps = getCompletedSteps();
-
-  // Get uncompleted steps (steps after the current step)
-  const getUncompletedSteps = () => {
-    const allSteps = [
-      { step: 1, title: "Create Your First Exercise" },
-      { step: 2, title: "Build Your First Workout Template" },
-      { step: 3, title: "Schedule Your Week" },
-    ];
-    if (onboardingStep) {
-      return allSteps.filter(s => s.step > onboardingStep.step);
-    }
-    return [];
-  };
-
-  const uncompletedSteps = getUncompletedSteps();
-
-  const menuOptions = [
-    {
-      title: "Schedule",
-      icon: Calendar,
-      description: "View and manage your weekly workout schedule.",
-      route: "/schedule",
-      color: "from-blue-500 to-blue-600",
-    },
-    {
-      title: "Workouts",
-      icon: ListChecks,
-      description: "Create and customize workout templates.",
-      route: "/workouts",
-      color: "from-purple-500 to-purple-600",
-    },
-    {
-      title: "Exercises",
-      icon: Dumbbell,
-      description:
-        "Manage your exercise library by updating your weight, or adding new exercises to your programs.",
-      route: "/exercises",
-      color: "from-green-500 to-green-600",
-    },
-    {
-      title: "Stats",
-      icon: TrendingUp,
-      description:
-        "View your progress and improvement over time for all of your exercises.",
-      route: "/stats",
-      color: "from-orange-500 to-orange-600",
-    },
-  ];
+  const today = schedule[todayKey];
+  const todayWorkout = today?.workout_id ? workouts.find((w) => w.id === today.workout_id) : null;
+  const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
+  const week = useMemo(() => getWeekStrip(schedule, workouts), [schedule, workouts]);
+  const nextUp = week.find((d) => !d.isToday && d.date > new Date() && d.workout);
+  const minutes = todayWorkout
+    ? estimateWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding })
+    : 0;
+  const name = authUser?.email?.split("@")[0];
 
   return (
-    <div className="p-4 pt-8 max-w-6xl mx-auto">
-      <h1 className="text-3xl font-bold text-center mb-2 text-text">
-        {onboardingStep ? "Welcome!" : "Welcome back!"}
-      </h1>
-      <p className="text-center text-text-secondary mb-8">
-        {onboardingStep ? "Let's finish setting up your fitness program." : "Let's get to work."}
-      </p>
+    <div className="p-4 pt-6 max-w-4xl mx-auto space-y-5">
+      <TrialBanner />
+      <div>
+        <h2 className="mb-1">{todayWorkout && !today.completed ? "Time to lift." : `Welcome back${name ? `, ${name}` : ""}.`}</h2>
+        <p className="text-gray-dark">
+          {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+        </p>
+      </div>
 
-      {onboardingStep ? (
-        <div className="max-w-2xl mx-auto mb-8 space-y-4">
-          {completedSteps.map((completedStep) => (
-            <div key={completedStep.step} className="card p-4 text-left border-success bg-success">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg text-white flex items-center justify-center">
-                  <Check className="w-5 h-5" />
-                </div>
-                <h3 className="text-white">{completedStep.title}</h3>
-              </div>
+      {/* Today */}
+      <section className="card" aria-label="Today's workout">
+        {todayWorkout ? (
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-gray-dark">Today</p>
+              <h3 className="mt-1">{todayWorkout.name}</h3>
+              <p className="text-sm text-gray-dark">
+                {(todayWorkout.exerciseIds || []).filter((id) => exercises.some((e) => e.id === id)).length} exercises
+                {minutes ? ` · ~${minutes} min` : ""}
+                {todayWorkout.is_1rm ? " · 1RM test day" : ""}
+                {today.deload ? " · Deload" : ""}
+              </p>
             </div>
-          ))}
-          
-          <div className="card p-6 text-left">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary text-white flex items-center justify-center font-bold">
-                {onboardingStep.step}
-              </div>
-              <h2 className="text-xl font-bold text-text">{onboardingStep.title}</h2>
+            {today.completed ? (
+              <span className="inline-flex items-center gap-2 text-success font-semibold">
+                <CheckCircle2 className="w-5 h-5" /> Completed
+              </span>
+            ) : (
+              <button onClick={() => navigate("/schedule?view=daily")} className="btn flex items-center gap-2">
+                <Play className="w-5 h-5" /> Start workout
+              </button>
+            )}
+          </div>
+        ) : workouts.length === 0 ? (
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <h3>Build your first workout</h3>
+              <p className="text-sm text-gray-dark">Group exercises into a session you can schedule.</p>
             </div>
-            <p className="text-text-secondary mb-6">{onboardingStep.description}</p>
-            <button
-              onClick={onboardingStep.action}
-              className="btn btn-primary w-full flex items-center justify-center gap-2"
-            >
-              {onboardingStep.buttonText}
-              <ArrowRight className="w-5 h-5" />
+            <button onClick={() => navigate("/workouts?new=1")} className="btn flex items-center gap-2">
+              <Dumbbell className="w-5 h-5" /> Create workout
             </button>
           </div>
-
-          {uncompletedSteps.map((uncompletedStep) => (
-            <div key={uncompletedStep.step} className="card p-4 text-left bg-gray-light border-gray">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gray text-white flex items-center justify-center font-bold">
-                  {uncompletedStep.step}
-                </div>
-                <h3 className="text-gray-dark">{uncompletedStep.title}</h3>
-              </div>
+        ) : (
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-gray-dark">Today</p>
+              <h3 className="mt-1 flex items-center gap-2">
+                <Moon className="w-5 h-5 text-gray-dark" /> Rest day
+              </h3>
+              <p className="text-sm text-gray-dark">
+                {nextUp ? `Next: ${nextUp.workout.name} on ${nextUp.date.toLocaleDateString("en-US", { weekday: "long" })}` : "Nothing else planned this week."}
+              </p>
             </div>
-          ))}
+            <button onClick={() => navigate("/schedule")} className="btn btn-secondary flex items-center gap-2">
+              <CalendarPlus className="w-5 h-5" /> Plan week
+            </button>
+          </div>
+        )}
+
+        {/* This week */}
+        <div className="grid grid-cols-7 gap-1 mt-5 pt-4 border-t border-gray-light">
+          {week.map((d) => {
+            const style = STATUS_STYLE[d.status];
+            return (
+              <Link
+                key={d.key}
+                to="/schedule"
+                className={`flex flex-col items-center gap-1 py-1 rounded-md hover:bg-gray-light ${d.isToday ? "bg-gray-light" : ""}`}
+                title={d.workout ? `${d.workout.name} — ${style.label}` : "Rest day"}
+              >
+                <span className={`text-xs ${d.isToday ? "font-bold" : "text-gray-dark"}`}>
+                  {d.date.toLocaleDateString("en-US", { weekday: "narrow" })}
+                </span>
+                <span className={`w-3 h-3 rounded-full ${style.dot}`} aria-hidden />
+                <span className="text-[10px] text-gray-dark truncate max-w-full px-0.5">{d.workout ? d.workout.name : "—"}</span>
+              </Link>
+            );
+          })}
         </div>
-      ) : (
-        <>
-          {hasTodayWorkout && (
-            <button
-              onClick={() => navigate("/schedule?view=daily")}
-              className="card w-full mb-6 bg-gradient-to-r from-primary to-secondary text-white font-bold text-lg flex items-center justify-center gap-3 hover:opacity-90 transition-opacity shadow-lg border-none"
-            >
-              <Play className="w-6 h-6" />
-              Start Today's Workout
-            </button>
-          )}
+      </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {menuOptions.map((option) => {
-              const Icon = option.icon;
-              return (
-                <button
-                  key={option.route}
-                  onClick={() => navigate(option.route)}
-                  className="card p-6 flex flex-col items-start gap-3 hover:border-gray-dark transition-colors text-left"
-                >
-                  <div
-                    className={`p-3 rounded-lg bg-gradient-to-br ${option.color}`}
-                  >
-                    <Icon className="w-6 h-6 text-white" />
-                  </div>
-                  <h2 className="text-xl font-bold text-text">{option.title}</h2>
-                  <p className="text-gray-dark">{option.description}</p>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+      <Big3Overview summary={big3} settings={settings} />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <StatTile icon={CheckCircle2} label="Workouts completed" value={stats.totalCompleted.toLocaleString()} sub="all time" />
+        <StatTile
+          icon={Flame}
+          label="Week streak"
+          value={stats.weekStreak}
+          sub={stats.weekStreak === 1 ? "week in a row" : "weeks in a row"}
+        />
+        <StatTile
+          icon={Percent}
+          label="Last 30 days"
+          value={stats.last30Rate === null ? "—" : `${stats.last30Rate}%`}
+          sub={stats.last30Rate === null ? "no scheduled workouts" : `${stats.last30Done} workouts completed`}
+        />
+      </div>
+
+      <nav className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Quick links">
+        {[
+          ["Schedule", "/schedule", "Plan your week"],
+          ["Workouts", "/workouts", `${workouts.length} templates`],
+          ["Exercises", "/exercises", `${exercises.length} tracked`],
+          ["Progress", "/stats", "History & charts"],
+        ].map(([title, to, sub]) => (
+          <Link key={to} to={to} className="card p-4 flex items-center justify-between hover:border-gray-dark transition-colors">
+            <div>
+              <p className="font-semibold">{title}</p>
+              <p className="text-xs text-gray-dark">{sub}</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-dark" />
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 };

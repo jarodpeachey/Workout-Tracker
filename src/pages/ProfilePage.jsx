@@ -1,441 +1,212 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Flame, Percent, Trophy } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
-import { Link } from "react-router-dom";
+import { supabase } from "../utils/supabaseClient";
+import { getConsistencyStats, getTrackedValue, scheduleDateOf } from "../lib/stats";
+import { formatWeight } from "../lib/settings";
+import { getExerciseCategory } from "../lib/exerciseLibrary";
+import { toNumber } from "../lib/formats";
+import Sparkline from "../components/Sparkline";
+import HistoryChart from "../components/HistoryChart";
+
+const Tile = ({ icon: Icon, label, value, sub }) => (
+  <div className="card p-4">
+    <p className="text-sm text-gray-dark flex items-center gap-1.5">
+      <Icon className="w-4 h-4" /> {label}
+    </p>
+    <p className="text-2xl font-semibold mt-1">{value}</p>
+    {sub && <p className="text-xs text-gray-dark">{sub}</p>}
+  </div>
+);
 
 const ProfilePage = () => {
-  const { profileData, exercises } = useWorkout();
-  const [expandedCards, setExpandedCards] = useState({});
-  const [rmView, setRmView] = useState({}); // Track which RM view for each exercise (true = 1RM, false = 6RM)
+  const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser } = useWorkout();
+  const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [sessions, setSessions] = useState({});
+  const [showAll, setShowAll] = useState(false);
 
-  const getWorkoutFormat = (exercise) => {
-    if (exercise.bodyweight) return "Bodyweight";
-    if (exercise.same_weight) return "Same Weight (3 sets)";
-    if (exercise.type === "reverse") return "Reverse Pyramid";
-    if (exercise.type === "tensetslight") return "UFpwrLifter (Light)";
-    if (exercise.type === "topset") return "Top Set + Back-Off";
-    return "UFpwrLifter";
-  };
+  // Progress rows: whatever weight each exercise's own format is based on
+  const rows = useMemo(
+    () =>
+      exercises
+        .map((ex) => {
+          const { basis, current, starting } = getTrackedValue(ex, { customFormats, rounding: settings.rounding });
+          if (!basis?.field) return null;
+          const history = liftHistory
+            .filter((h) => String(h.exercise_id) === String(ex.id) && h.field === basis.key)
+            .map((h) => ({ value: toNumber(h.value), at: h.recorded_at }))
+            .sort((a, b) => new Date(a.at) - new Date(b.at));
+          const pct = current && starting ? ((current - starting) / starting) * 100 : null;
+          return { ex, basis, current, starting, pct, history };
+        })
+        .filter(Boolean)
+        .sort((a, b) => (b.pct ?? -Infinity) - (a.pct ?? -Infinity) || a.ex.name.localeCompare(b.ex.name)),
+    [exercises, liftHistory, customFormats, settings.rounding]
+  );
 
-  const getStartingWeight = (exercise, useOneRM = null) => {
-    // If useOneRM is explicitly passed, use it; otherwise default to exercise type
-    if (useOneRM === true) {
-      return exercise.starting_onerm || 0;
-    } else if (useOneRM === false) {
-      return exercise.starting_sixrm || 0;
-    }
-    // Default behavior based on exercise type
-    if (exercise.type === "reverse") {
-      return exercise.starting_sixrm || 0;
-    } else {
-      return exercise.starting_onerm || 0;
-    }
-  };
+  const selected = rows.find((r) => r.ex.id === selectedId) || rows.find((r) => r.ex.id === big3.lifts[0]?.exercise?.id) || rows[0];
 
-  const getCurrentWeight = (exercise, useOneRM = null) => {
-    // If useOneRM is explicitly passed, use it; otherwise default to exercise type
-    if (useOneRM === true) {
-      return exercise.oneRM || 0;
-    } else if (useOneRM === false) {
-      return exercise.sixRM || 0;
-    }
-    // Default behavior based on exercise type
-    if (exercise.type === "reverse") {
-      return exercise.sixRM || 0;
-    } else {
-      return exercise.oneRM || 0;
-    }
-  };
+  const completed = useMemo(
+    () =>
+      Object.values(schedule)
+        .filter((r) => r?.completed && r.workout_id)
+        .sort((a, b) => (scheduleDateOf(a) < scheduleDateOf(b) ? 1 : -1)),
+    [schedule]
+  );
 
-  const calculateImprovement = (exercise, useOneRM = null) => {
-    const starting = getStartingWeight(exercise, useOneRM);
-    const current = getCurrentWeight(exercise, useOneRM);
-    if (!starting || starting === 0 || !current) return 0;
-    const improvement = ((current - starting) / starting) * 100;
-    return improvement.toFixed(1);
-  };
-
-  const hasBothRMs = (exercise) => {
-    return (
-      exercise.oneRM &&
-      exercise.starting_onerm &&
-      exercise.sixRM &&
-      exercise.starting_sixrm
-    );
-  };
-
-  const toggleCard = (exerciseId) => {
-    setExpandedCards((prev) => ({
-      ...prev,
-      [exerciseId]: !prev[exerciseId],
-    }));
-  };
-
-  const toggleRMView = (exerciseId, e) => {
-    e.stopPropagation(); // Prevent card collapse when clicking toggle
-    setRmView((prev) => ({
-      ...prev,
-      [exerciseId]: !prev[exerciseId],
-    }));
-  };
-
-  const formatDate = (dateString) => {
-    if (!dateString) return "N/A";
-    const date = new Date(dateString);
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    const year = String(date.getFullYear()).slice(-2);
-    return `${month}/${day}/${year}`;
-  };
-
-  // Calculate 3 lift total
-  const calculate3LiftTotal = () => {
-    const bench = exercises.find((ex) =>
-      ex.name.toLowerCase().includes("bench press")
-    );
-    const squat = exercises.find((ex) =>
-      ex.name.toLowerCase().includes("squat")
-    );
-    const deadlift = exercises.find((ex) =>
-      ex.name.toLowerCase().includes("deadlift")
-    );
-
-    const benchWeight = bench?.oneRM || 0;
-    const squatWeight = squat?.oneRM || 0;
-    const deadliftWeight = deadlift?.oneRM || 0;
-
-    console.log("Weights: ", benchWeight, squatWeight, deadliftWeight)
-
-    return {
-      total: benchWeight + squatWeight + deadliftWeight || 0,
-      hasAll:
-        bench &&
-        squat &&
-        deadlift &&
-        benchWeight > 0 &&
-        squatWeight > 0 &&
-        deadliftWeight > 0,
-      missing: [
-        !bench || !benchWeight ? "Bench" : null,
-        !squat || !squatWeight ? "Squat" : null,
-        !deadlift || !deadliftWeight ? "Deadlift" : null,
-      ].filter(Boolean),
-    };
-  };
-
-  const liftTotal = calculate3LiftTotal();
-  console.log('Lift total: ', calculate3LiftTotal())
+  // Session snapshots (what was lifted) for the workout log
+  useEffect(() => {
+    if (!authUser) return;
+    supabase
+      .from("workout_sessions")
+      .select("*")
+      .eq("user_id", authUser.id)
+      .then(({ data }) => {
+        const map = {};
+        (data || []).forEach((s) => {
+          const key = String(s.id).split("_").pop();
+          map[key] = s;
+        });
+        setSessions(map);
+      });
+  }, [authUser, completed.length]);
 
   return (
-    <div className="max-w-6xl mx-auto p-6 mt-8">
-      <h2 className="font-bold mb-6">Stats and Progress</h2>
-      <div className="card mb-6">
-        <h3 className="mb-4">Stats</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-          <div className="bg-white border border-gray shadow-sm p-4 rounded-lg">
-            <p className="text-black">Workouts Scheduled</p>
-            <p className="text-2xl md:text-4xl mt-2 font-bold text-black">
-              {profileData?.workouts_assigned || 0}
-            </p>
-          </div>
-          <div className="bg-white border border-gray shadow-sm p-4 rounded-lg">
-            <p className="text-black">Workouts Completed</p>
-            <p className="text-2xl md:text-4xl mt-2 font-bold text-black">
-              {profileData?.workouts_completed || 0}
-            </p>
-          </div>
-          <div className="bg-white border border-gray shadow-sm p-4 rounded-lg">
-            <p className="text-black">Completion Rate</p>
-            <p className="text-2xl md:text-4xl mt-2 font-bold text-black">
-              {profileData?.workouts_assigned > 0
-                ? (
-                    (profileData.workouts_completed /
-                      profileData.workouts_assigned) *
-                    100
-                  ).toFixed(1)
-                : 0}
-              %
-            </p>
-          </div>
-          <div className="bg-white border border-gray shadow-sm p-4 rounded-lg">
-            <p className="text-black">3-Lift Total</p>
-            <p className="text-2xl md:text-4xl mt-2 font-bold text-black">
-              {liftTotal.total > 0 ? `${liftTotal.total} lbs` : "-"}
-            </p>
-            {!liftTotal.hasAll && (
-              <p className="text-xs mt-2 text-black">
-                Missing: {liftTotal.missing.join(", ")}.{" "}
-                <Link to="/exercises" className="text-primary underline">
-                  Create exercises
-                </Link>
-              </p>
-            )}
-          </div>
-        </div>
-          {liftTotal.hasAll && (
-            <div className="bg-white border border-gray shadow-sm p-4 rounded-lg">
-              <p className="text-black">Project 1,000 Progress</p>
+    <div className="max-w-4xl mx-auto p-4 pt-6 space-y-5">
+      <h2>Progress</h2>
 
-              <div className="w-full bg-gray-light rounded-full h-4 mt-2 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary to-secondary transition-all duration-300"
-                  style={{
-                    width: `${Math.min((liftTotal.total / 1000) * 100, 100)}%`,
-                  }}
-                ></div>
-              </div>
-              <p className="text-sm mt-2 text-black ">
-                {liftTotal.total} / 1,000 lbs (
-                {((liftTotal.total / 1000) * 100).toFixed(1)}%)
-              </p>
-            </div>
-          )}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Tile icon={Trophy} label="Big 3 total" value={big3.total ? formatWeight(big3.total, settings) : "—"} sub={big3.gained ? `${big3.gained > 0 ? "+" : ""}${big3.gained} since start` : null} />
+        <Tile icon={CheckCircle2} label="Completed" value={stats.totalCompleted} sub="workouts" />
+        <Tile icon={Flame} label="Streak" value={stats.streak} sub="workouts in a row" />
+        <Tile icon={Percent} label="Completion" value={stats.completionRate === null ? "—" : `${stats.completionRate}%`} sub="of scheduled workouts" />
       </div>
-      <div className="card">
-        <h3 className="mb-4">Exercise Progress</h3>
-        {exercises.length === 0 ? (
-          <p className="text-black">No exercises tracked yet.</p>
+
+      {selected && (
+        <section className="card" aria-labelledby="chart-title">
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+            <h3 id="chart-title">
+              {selected.ex.name} <span className="text-gray-dark font-normal text-base">· {selected.basis.label}</span>
+            </h3>
+            <select aria-label="Choose exercise" value={selected.ex.id} onChange={(e) => setSelectedId(e.target.value)} className="input-sm max-w-full">
+              {[...rows]
+                .sort((a, b) => a.ex.name.localeCompare(b.ex.name))
+                .map((r) => (
+                  <option key={r.ex.id} value={r.ex.id}>
+                    {r.ex.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <HistoryChart points={selected.history} format={(v) => formatWeight(v, settings)} label={`${selected.ex.name} ${selected.basis.short}`} />
+        </section>
+      )}
+
+      <section className="card" aria-labelledby="ex-progress">
+        <h3 id="ex-progress" className="mb-1">
+          Exercise progress
+        </h3>
+        <p className="text-sm text-gray-dark mb-4">Tracks the weight each exercise's format is based on. Tap one to chart it.</p>
+        {rows.length === 0 ? (
+          <p className="text-gray-dark">No weighted exercises yet.</p>
         ) : (
-          <>
-            {/* Mobile Card View */}
-            <div className="md:hidden space-y-3">
-              {[...exercises]
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((exercise) => {
-                const isExpanded = expandedCards[exercise.id];
-                const showOneRM = rmView[exercise.id] !== undefined ? rmView[exercise.id] : true;
-                const bothRMs = hasBothRMs(exercise);
-                // Fallback to 6RM if 1RM is not available for mobile view
-                let startingWeight, currentWeight, improvement;
-                if (showOneRM) {
-                  if (exercise.oneRM && exercise.starting_onerm) {
-                    startingWeight = getStartingWeight(exercise, true);
-                    currentWeight = getCurrentWeight(exercise, true);
-                    improvement = parseFloat(calculateImprovement(exercise, true));
-                  } else if (exercise.sixRM && exercise.starting_sixrm) {
-                    startingWeight = getStartingWeight(exercise, false);
-                    currentWeight = getCurrentWeight(exercise, false);
-                    improvement = parseFloat(calculateImprovement(exercise, false));
-                  } else {
-                    startingWeight = 0;
-                    currentWeight = 0;
-                    improvement = 0;
-                  }
-                } else {
-                  startingWeight = getStartingWeight(exercise, false);
-                  currentWeight = getCurrentWeight(exercise, false);
-                  improvement = parseFloat(calculateImprovement(exercise, false));
-                }
-
-                return (
-                  <div key={exercise.id} className="card card-sm">
-                    <div
-                      className="flex justify-between items-center px-2 py-2 cursor-pointer"
-                      onClick={() => toggleCard(exercise.id)}
-                    >
-                      <p className="font-semibold text-black">
-                        {exercise.name}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        {bothRMs && isExpanded && (
-                          <>
-                            {showOneRM ? (
-                              <span className="text-sm text-gray-dark">
-                                Viewing 1RM data
-                              </span>
-                            ) : (
-                              <span className="text-sm text-gray-dark">
-                                Viewing 6RM data
-                              </span>
-                            )}
-                            <button
-                              onClick={(e) => toggleRMView(exercise.id, e)}
-                              className="btn btn-sm text-xs px-2 py-1 rounded bg-primary text-white "
-                            >
-                              {showOneRM ? "6RM" : "1RM"}
-                            </button>
-                          </>
-                        )}
-                        <span className="text-black">
-                          {isExpanded ? "▲" : "▼"}
-                        </span>
-                      </div>
-                    </div>
-                    {isExpanded && (
-                      <div className="">
-                        <div className="flex justify-between px-2 py-2 border-gray border-t">
-                          <span className="text-black ">Format</span>
-                          <span className=" text-gray-dark">
-                            {getWorkoutFormat(exercise)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between px-2 py-2 border-gray border-t">
-                          <span className="text-black ">
-                            Started
-                          </span>
-                          <span className=" text-gray-dark">
-                            {formatDate(exercise.created_at)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between px-2 py-2 border-gray border-t">
-                          <span className="text-black ">Starting Weight</span>
-                          <span className=" text-gray-dark">
-                            {startingWeight} lbs
-                          </span>
-                        </div>
-                        <div className="flex justify-between px-2 py-2 border-gray border-t">
-                          <span className="text-black ">Current Weight</span>
-                          <span className=" text-gray-dark">
-                            {currentWeight} lbs
-                          </span>
-                        </div>
-                        <div className="flex justify-between px-2 py-2 border-gray border-t">
-                          <span className="text-black ">Progress</span>
-                          <span
-                            className={`font-bold ${
-                              improvement > 0
-                                ? "text-success"
-                                : improvement < 0
-                                ? "text-danger"
-                                : "text-black"
-                            }`}
-                          >
-                            {improvement > 0 ? "+" : ""}
-                            {improvement.toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray">
-                    <th className="text-left py-3 px-4 font-bold text-black">
-                      Exercise
-                    </th>
-                    <th className="text-left py-3 px-4 font-bold text-black">
-                      Date Started
-                    </th>
-                    <th className="text-left py-3 px-4 font-bold text-black">
-                      Format
-                    </th>
-                    <th className="text-right py-3 px-4 font-bold text-black">
-                      1RM Start
-                    </th>
-                    <th className="text-right py-3 px-4 font-bold text-black">
-                      1RM Current
-                    </th>
-                    <th className="text-right py-3 px-4 font-bold text-black">
-                      1RM Progress
-                    </th>
-                    <th className="text-right py-3 px-4 font-bold text-black">
-                      6RM Start
-                    </th>
-                    <th className="text-right py-3 px-4 font-bold text-black">
-                      6RM Current
-                    </th>
-                    <th className="text-right py-3 px-4 font-bold text-black">
-                      6RM Progress
-                    </th>
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-gray-dark border-b border-gray-light">
+                  <th className="font-normal py-2 px-2">Exercise</th>
+                  <th className="font-normal py-2 px-2 text-right">Start</th>
+                  <th className="font-normal py-2 px-2 text-right">Now</th>
+                  <th className="font-normal py-2 px-2 text-right">Change</th>
+                  <th className="font-normal py-2 px-2 hidden sm:table-cell">Trend</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr
+                    key={r.ex.id}
+                    onClick={() => {
+                      setSelectedId(r.ex.id);
+                      document.getElementById("chart-title")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                    className={`border-b border-gray-light cursor-pointer hover:bg-gray-light ${selected?.ex.id === r.ex.id ? "bg-gray-light/60" : ""}`}
+                  >
+                    <td className="py-2 px-2">
+                      <span className="font-medium">{r.ex.name}</span>
+                      <span className="block text-xs text-gray-dark">
+                        {r.basis.short} · {getExerciseCategory(r.ex)}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2 text-right tabular-nums">{formatWeight(r.starting, settings, { withUnit: false })}</td>
+                    <td className="py-2 px-2 text-right tabular-nums font-semibold">{formatWeight(r.current, settings, { withUnit: false })}</td>
+                    <td className={`py-2 px-2 text-right tabular-nums ${r.pct > 0 ? "text-success" : r.pct < 0 ? "text-danger" : "text-gray-dark"}`}>
+                      {r.pct === null ? "—" : `${r.pct > 0 ? "+" : ""}${r.pct.toFixed(1)}%`}
+                    </td>
+                    <td className="py-2 px-2 hidden sm:table-cell">
+                      <Sparkline points={r.history} width={90} height={24} color="#888888" label={r.ex.name} format={(v) => formatWeight(v, settings)} />
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {[...exercises]
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((exercise) => {
-                    const improvement1RM = parseFloat(
-                      calculateImprovement(exercise, true)
-                    );
-                    const improvement6RM = parseFloat(
-                      calculateImprovement(exercise, false)
-                    );
-                    const hasOneRM = exercise.oneRM && exercise.starting_onerm;
-                    const hasSixRM = exercise.sixRM && exercise.starting_sixrm;
-
-                    return (
-                      <tr
-                        key={exercise.id}
-                        className="border-b border-gray-light"
-                      >
-                        <td className="py-3 px-4  text-black">
-                          {exercise.name}
-                        </td>
-                        <td className="py-3 px-4 text-gray-dark">
-                          {formatDate(exercise.created_at)}
-                        </td>
-                        <td className="py-3 px-4 text-gray-dark">
-                          {getWorkoutFormat(exercise.type)}
-                        </td>
-                        <td className="py-3 px-4 text-right text-gray-dark">
-                          {hasOneRM
-                            ? `${getStartingWeight(exercise, true)} lbs`
-                            : "-"}
-                        </td>
-                        <td className="py-3 px-4 text-right  text-gray-dark">
-                          {hasOneRM
-                            ? `${getCurrentWeight(exercise, true)} lbs`
-                            : "-"}
-                        </td>
-                        <td
-                          className={`py-3 px-4 text-right ${
-                            hasOneRM && improvement1RM > 0
-                              ? "text-success"
-                              : hasOneRM && improvement1RM < 0
-                              ? "text-danger"
-                              : "text-gray-dark"
-                          }`}
-                        >
-                          {hasOneRM ? (
-                            <>
-                              {improvement1RM > 0 ? "+" : ""}
-                              {improvement1RM.toFixed(1)}%
-                            </>
-                          ) : (
-                            "-"
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right text-gray-dark">
-                          {hasSixRM
-                            ? `${getStartingWeight(exercise, false)} lbs`
-                            : "-"}
-                        </td>
-                        <td className="py-3 px-4 text-right  text-gray-dark">
-                          {hasSixRM
-                            ? `${getCurrentWeight(exercise, false)} lbs`
-                            : "-"}
-                        </td>
-                        <td
-                          className={`py-3 px-4 text-right ${
-                            hasSixRM && improvement6RM > 0
-                              ? "text-success"
-                              : hasSixRM && improvement6RM < 0
-                              ? "text-danger"
-                              : "text-gray-dark"
-                          }`}
-                        >
-                          {hasSixRM ? (
-                            <>
-                              {improvement6RM > 0 ? "+" : ""}
-                              {improvement6RM.toFixed(1)}%
-                            </>
-                          ) : (
-                            "-"
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
+
+      <section className="card" aria-labelledby="log-title">
+        <h3 id="log-title" className="mb-3">
+          Workout log
+        </h3>
+        {completed.length === 0 ? (
+          <p className="text-gray-dark">Completed workouts show up here.</p>
+        ) : (
+          <ul className="divide-y divide-gray-light">
+            {(showAll ? completed : completed.slice(0, 15)).map((r) => {
+              const date = scheduleDateOf(r);
+              const w = workouts.find((x) => x.id === r.workout_id);
+              const s = sessions[date];
+              return (
+                <li key={date} className="py-3">
+                  <details>
+                    <summary className="flex items-center justify-between cursor-pointer list-none">
+                      <span>
+                        <span className="font-medium">{w?.name || "Deleted workout"}</span>
+                        {r.deload && <span className="text-xs text-gray-dark"> · deload</span>}
+                      </span>
+                      <span className="text-sm text-gray-dark">
+                        {new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                      </span>
+                    </summary>
+                    {s?.performed ? (
+                      <ul className="mt-2 space-y-1 text-sm">
+                        {s.performed.map((p) => (
+                          <li key={p.exercise_id} className="flex justify-between gap-3">
+                            <span>{p.name}</span>
+                            <span className="text-gray-dark text-right">
+                              {p.sets
+                                .filter((x) => x.kind !== "warmup")
+                                .map((x) => `${x.weight ?? "BW"}${x.reps ? `×${x.reps}` : ""}`)
+                                .join(", ")}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-gray-dark mt-2">Set details are saved for workouts completed from now on.</p>
+                    )}
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {completed.length > 15 && !showAll && (
+          <button onClick={() => setShowAll(true)} className="text-sm text-primary mt-3 hover:underline">
+            Show all {completed.length}
+          </button>
+        )}
+      </section>
     </div>
   );
 };

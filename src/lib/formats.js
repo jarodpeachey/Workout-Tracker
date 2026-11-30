@@ -1,0 +1,486 @@
+// Workout format engine.
+//
+// A "format" describes how an exercise is trained: which reference weight it is
+// based on (its `basis`) and the list of sets, each as a percentage of that
+// reference weight. Built-in formats ship with the app; users can create
+// custom formats (stored in the `formats` table) with the same shape.
+//
+//   {
+//     id, name, description,
+//     basis: 'oneRM' | 'sixRM' | 'threeRM' | 'weight' | 'none',
+//     sets: [{ reps: number | string | null, pct: number, kind: 'warmup' | 'work' | 'top' | 'backoff' }],
+//     progression: { tip: string, increment: number },
+//   }
+//
+// The basis value is the "top set" reference for the exercise: it is the field
+// the Update button edits, the number progress/history tracks, and what every
+// set's weight is calculated from.
+
+export const BASES = {
+  oneRM: {
+    key: "oneRM",
+    field: "oneRM",
+    startField: "starting_onerm",
+    label: "1 Rep Max",
+    short: "1RM",
+    help: "The most you can lift for one rep with good form.",
+    repsForEstimate: 1,
+  },
+  sixRM: {
+    key: "sixRM",
+    field: "sixRM",
+    startField: "starting_sixrm",
+    label: "6 Rep Max",
+    short: "6RM",
+    help: "The heaviest weight you can lift for 6 clean reps.",
+    repsForEstimate: 6,
+  },
+  threeRM: {
+    key: "threeRM",
+    field: "threeRM",
+    startField: "starting_threerm",
+    label: "3 Rep Max",
+    short: "3RM",
+    help: "The heaviest weight you can lift for 3 clean reps.",
+    repsForEstimate: 3,
+  },
+  weight: {
+    key: "weight",
+    field: "same_weight_value",
+    startField: "starting_weight",
+    label: "Working Weight",
+    short: "Weight",
+    help: "The weight you use for every set.",
+    repsForEstimate: null,
+  },
+  none: {
+    key: "none",
+    field: null,
+    startField: null,
+    label: "No weight",
+    short: "BW",
+    help: "Bodyweight only — nothing to track.",
+    repsForEstimate: null,
+  },
+};
+
+// Every weight field an exercise can hold, in display order.
+export const WEIGHT_FIELDS = ["oneRM", "sixRM", "threeRM", "weight"].map((k) => BASES[k]);
+
+export const SET_KINDS = {
+  warmup: { label: "Warm-up", short: "WU" },
+  work: { label: "Working", short: "" },
+  top: { label: "Top set", short: "TOP" },
+  backoff: { label: "Back-off", short: "BO" },
+};
+
+const s = (reps, pct, kind = "work") => ({ reps, pct, kind });
+
+// ---------------------------------------------------------------------------
+// Built-in formats (available to every user, not editable)
+// Ids match the legacy `exercises.type` values so old rows resolve directly.
+// ---------------------------------------------------------------------------
+export const BUILT_IN_FORMATS = [
+  {
+    id: "reverse",
+    builtIn: true,
+    name: "Reverse Pyramid",
+    description: "3 warm-ups, a heavy top set, then two lighter back-off sets for more reps.",
+    basis: "sixRM",
+    sets: [
+      s(5, 30, "warmup"),
+      s(5, 40, "warmup"),
+      s(5, 50, "warmup"),
+      s("6-8", 100, "top"),
+      s("8-10", 90, "backoff"),
+      s("10-12", 80, "backoff"),
+    ],
+    progression: {
+      tip: "If you reach 8 reps on your top set, add 5 lbs to your 6RM for every extra rep.",
+      increment: 5,
+    },
+  },
+  {
+    id: "standard",
+    builtIn: true,
+    name: "Standard 3 Sets",
+    description: "3 sets at the same weight. Add a rep target like “8-12 reps”.",
+    basis: "weight",
+    usesNotes: true,
+    sets: [s(null, 100), s(null, 100), s(null, 100)],
+    progression: {
+      tip: "When you hit the top of your rep range on all 3 sets, add weight next time.",
+      increment: 5,
+    },
+  },
+  {
+    id: "bodyweight",
+    builtIn: true,
+    name: "Bodyweight",
+    description: "3 sets with no added weight — pull-ups, dips, push-ups.",
+    basis: "none",
+    usesNotes: true,
+    sets: [s(null, 0), s(null, 0), s(null, 0)],
+    progression: { tip: "Add reps each week. Once it gets easy, switch to a weighted format.", increment: 0 },
+  },
+  {
+    id: "tensets",
+    builtIn: true,
+    name: "UFpwrLifter Program",
+    description: "10 sets ramping up to a heavy single at 96%, then back down. Built around your 1RM.",
+    basis: "oneRM",
+    sets: [
+      s(10, 33, "warmup"),
+      s(10, 56, "warmup"),
+      s(5, 79, "warmup"),
+      s(3, 86),
+      s(1, 91),
+      s(1, 96, "top"),
+      s(1, 91, "backoff"),
+      s(1, 91, "backoff"),
+      s(3, 86, "backoff"),
+      s(5, 79, "backoff"),
+    ],
+    progression: { tip: "Retest your 1RM every 4–8 weeks with a 1RM test day.", increment: 5 },
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Templates: starting points in the custom format builder. The first four are
+// also the "legacy" formats older accounts used before custom formats existed;
+// unmigrated rows still resolve to them so nothing breaks before the migration.
+// ---------------------------------------------------------------------------
+export const FORMAT_TEMPLATES = [
+  {
+    id: "legacy:topset",
+    legacyKey: "topset",
+    name: "Top Set + Back-Off Sets",
+    description: "Warm up, one heavy triple at 90%, two back-off sets of 6, then a volume set.",
+    basis: "oneRM",
+    sets: [
+      s(10, 33, "warmup"),
+      s(10, 56, "warmup"),
+      s(5, 79, "warmup"),
+      s(3, 90, "top"),
+      s(6, 82, "backoff"),
+      s(6, 82, "backoff"),
+      s("8-10", 75, "backoff"),
+    ],
+    progression: { tip: "If the top triple moves fast, retest or add 5 lbs to your 1RM.", increment: 5 },
+  },
+  {
+    id: "legacy:bench_reverse",
+    legacyKey: "bench_reverse",
+    name: "Bench 3x6-8",
+    description: "3 warm-ups, then 3 straight sets of 6-8 at your 6RM.",
+    basis: "sixRM",
+    sets: [s(5, 30, "warmup"), s(5, 50, "warmup"), s(3, 70, "warmup"), s("6-8", 100), s("6-8", 100), s("6-8", 100)],
+    progression: { tip: "If you reach 8 reps on all 3 working sets, add 5 lbs to your 6RM.", increment: 5 },
+  },
+  {
+    id: "legacy:bench_threes",
+    legacyKey: "bench_threes",
+    name: "Bench 3x3-5",
+    description: "3 warm-ups, then 3 straight sets of 3-5 at your 3RM.",
+    basis: "threeRM",
+    sets: [s(5, 40, "warmup"), s(3, 60, "warmup"), s(1, 80, "warmup"), s("3-5", 100), s("3-5", 100), s("3-5", 100)],
+    progression: { tip: "If you reach 5 reps on all 3 working sets, add 5 lbs to your 3RM.", increment: 5 },
+  },
+  {
+    id: "legacy:tensetslight",
+    legacyKey: "tensetslight",
+    name: "UFpwrLifter (Light)",
+    description: "A lighter version of the UFpwrLifter ramp for recovery weeks.",
+    basis: "oneRM",
+    sets: [
+      s(10, 5, "warmup"),
+      s(10, 10, "warmup"),
+      s(5, 33, "warmup"),
+      s(3, 60),
+      s(1, 85),
+      s(1, 96, "top"),
+      s(1, 85, "backoff"),
+      s(1, 85, "backoff"),
+      s(3, 60, "backoff"),
+      s(5, 33, "backoff"),
+    ],
+    progression: { tip: "Use this on lighter weeks; progress on your main format.", increment: 0 },
+  },
+  {
+    id: "template:5x5",
+    name: "5x5 Strength",
+    description: "2 warm-ups then 5 sets of 5 at your working weight.",
+    basis: "weight",
+    sets: [s(5, 50, "warmup"), s(5, 75, "warmup"), s(5, 100), s(5, 100), s(5, 100), s(5, 100), s(5, 100)],
+    progression: { tip: "Hit all 25 reps? Add 5 lbs next session.", increment: 5 },
+  },
+  {
+    id: "template:topsingle",
+    name: "Heavy Single + Volume",
+    description: "Work up to a single at 90% of your 1RM, then 3x5 at 75%.",
+    basis: "oneRM",
+    sets: [s(5, 40, "warmup"), s(3, 60, "warmup"), s(2, 75, "warmup"), s(1, 90, "top"), s(5, 75, "backoff"), s(5, 75, "backoff"), s(5, 75, "backoff")],
+    progression: { tip: "When the single feels easy (RPE 7 or less), add 5 lbs to your 1RM.", increment: 5 },
+  },
+];
+
+const LEGACY_BY_KEY = Object.fromEntries(
+  FORMAT_TEMPLATES.filter((t) => t.legacyKey).map((t) => [t.legacyKey, t])
+);
+
+export const getLegacyTemplate = (key) => LEGACY_BY_KEY[key] || null;
+
+const BUILT_IN_BY_ID = Object.fromEntries(BUILT_IN_FORMATS.map((f) => [f.id, f]));
+
+// The 1RM test day ramp (used when a workout has 1RM testing mode on).
+export const ONE_RM_TEST_FORMAT = {
+  id: "test:1rm",
+  name: "1RM Test",
+  basis: "oneRM",
+  sets: [
+    s(10, 20, "warmup"),
+    s(10, 50, "warmup"),
+    s(5, 58, "warmup"),
+    s(1, 79, "warmup"),
+    s(1, 88, "warmup"),
+    s(1, 95, "warmup"),
+    s(1, 105, "top"),
+  ],
+  // Index of the PR attempt set
+  attemptIndex: 6,
+  progression: { tip: "", increment: 5 },
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+export const roundTo = (value, increment = 5) => {
+  const inc = Number(increment) > 0 ? Number(increment) : 5;
+  // Fix floating point noise for fractional increments like 2.5
+  return Math.round(Math.round(value / inc) * inc * 100) / 100;
+};
+
+export const toNumber = (v) => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "number" ? v : parseFloat(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+export const getBasisValue = (exercise, basisKey) => {
+  const basis = BASES[basisKey];
+  if (!basis?.field || !exercise) return null;
+  return toNumber(exercise[basis.field]);
+};
+
+export const isBenchExercise = (exercise) => !!exercise?.name?.toLowerCase().includes("bench press");
+
+export const isCustomFormatId = (id) =>
+  !!id && !BUILT_IN_BY_ID[id] && !String(id).startsWith("legacy:") && !String(id).startsWith("template:");
+
+/**
+ * Format id an exercise uses by default (ignores workout overrides).
+ * Falls back to the legacy `type` / `bodyweight` / `same_weight` columns for
+ * rows created before `format_id` existed.
+ */
+export const getExerciseFormatId = (exercise) => {
+  if (!exercise) return "tensets";
+  if (exercise.format_id) return exercise.format_id;
+  if (exercise.bodyweight) return "bodyweight";
+  if (exercise.same_weight) return "standard";
+  if (exercise.type === "reverse") return "reverse";
+  if (LEGACY_BY_KEY[exercise.type]) return `legacy:${exercise.type}`;
+  return "tensets";
+};
+
+/** Look a format up by id among built-ins, legacy templates and the user's custom formats. */
+export const findFormat = (id, customFormats = []) => {
+  if (!id) return null;
+  if (BUILT_IN_BY_ID[id]) return BUILT_IN_BY_ID[id];
+  const custom = customFormats.find((f) => String(f.id) === String(id));
+  if (custom) return normalizeFormat(custom);
+  if (String(id).startsWith("legacy:")) return LEGACY_BY_KEY[String(id).slice(7)] || null;
+  return FORMAT_TEMPLATES.find((t) => t.id === id) || null;
+};
+
+/** Normalise a DB row (sets/progression may be JSON strings) into a format object. */
+export const normalizeFormat = (row) => {
+  if (!row) return row;
+  const parse = (v, fallback) => {
+    if (typeof v === "string") {
+      try {
+        return JSON.parse(v);
+      } catch {
+        return fallback;
+      }
+    }
+    return v ?? fallback;
+  };
+  return {
+    ...row,
+    id: String(row.id),
+    sets: parse(row.sets, []),
+    progression: parse(row.progression, { tip: "", increment: 5 }),
+    basis: row.basis || "oneRM",
+  };
+};
+
+/**
+ * Per-workout override for an exercise (e.g. "use Bench 3x3-5 on Fridays").
+ * Supports the new `format_overrides` map and the legacy `bench_variant` column.
+ */
+export const getWorkoutOverrideId = (exercise, workout) => {
+  if (!exercise || !workout) return null;
+  const overrides = workout.format_overrides;
+  if (overrides && typeof overrides === "object" && Object.keys(overrides).length > 0) {
+    return overrides[exercise.id] || null;
+  }
+  // Legacy: bench_variant only ever applied to bench press, never to
+  // bodyweight / same-weight exercises, and never on 1RM test days.
+  if (!isBenchExercise(exercise) || exercise.bodyweight || exercise.same_weight) return null;
+  if (workout.is_1rm || workout.is1rm) return null;
+  if (workout.bench_variant === "reverse") return "legacy:bench_reverse";
+  if (workout.bench_variant === "threes") return "legacy:bench_threes";
+  return null;
+};
+
+/**
+ * Which format an exercise uses in a given workout.
+ * Returns { format, source: 'override' | 'exercise' | 'test' }.
+ */
+export const resolveFormat = (exercise, { workout = null, customFormats = [] } = {}) => {
+  const overrideId = getWorkoutOverrideId(exercise, workout);
+  let format = overrideId ? findFormat(overrideId, customFormats) : null;
+  let source = format ? "override" : "exercise";
+  if (!format) {
+    format = findFormat(getExerciseFormatId(exercise), customFormats) || BUILT_IN_BY_ID.tensets;
+  }
+  // 1RM test days replace every rep-max based format with the test ramp.
+  const is1RM = workout?.is_1rm || workout?.is1rm;
+  if (is1RM && format.basis !== "none" && format.basis !== "weight") {
+    return { format: ONE_RM_TEST_FORMAT, source: "test", baseFormat: format };
+  }
+  return { format, source, baseFormat: format };
+};
+
+/**
+ * Build the list of sets with weights for an exercise in a format.
+ * Every set: { reps, weight, pct, kind, notes }
+ */
+export const buildPlan = (format, exercise, { rounding = 5, deload = false } = {}) => {
+  if (!format) return [];
+  const basisValue = getBasisValue(exercise, format.basis);
+  const notes = format.usesNotes ? exercise?.set_notes || exercise?.target_reps || "" : "";
+  return (format.sets || []).map((set) => {
+    let weight = null;
+    if (format.basis !== "none" && basisValue !== null) {
+      weight = format.basis === "weight" && Number(set.pct) === 100
+        ? basisValue
+        : roundTo((basisValue * Number(set.pct)) / 100, rounding);
+      if (deload) weight = roundTo(weight * 0.75, rounding);
+    }
+    return {
+      reps: set.reps === "" || set.reps === undefined ? null : set.reps,
+      weight,
+      pct: Number(set.pct),
+      kind: set.kind || "work",
+      notes,
+    };
+  });
+};
+
+/** Index of the set to highlight as the "top set". */
+export const getTopSetIndex = (format) => {
+  const sets = format?.sets || [];
+  const top = sets.findIndex((x) => x.kind === "top");
+  if (top >= 0) return top;
+  let best = -1;
+  sets.forEach((x, i) => {
+    if (best < 0 || Number(x.pct) > Number(sets[best].pct)) best = i;
+  });
+  return best;
+};
+
+/** Plan for an exercise inside a workout (resolves overrides, 1RM test days, deload). */
+export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false } = {}) => {
+  const { format, source, baseFormat } = resolveFormat(exercise, { workout, customFormats });
+  return {
+    format,
+    baseFormat,
+    source,
+    basis: BASES[format.basis] || BASES.none,
+    basisValue: getBasisValue(exercise, format.basis),
+    plan: buildPlan(format, exercise, { rounding, deload: deload && format.basis !== "none" }),
+    topSetIndex: format === ONE_RM_TEST_FORMAT ? ONE_RM_TEST_FORMAT.attemptIndex : getTopSetIndex(format),
+  };
+};
+
+/** Legacy column values that keep older clients working when a built-in format is picked. */
+export const legacyColumnsFor = (formatId) => {
+  switch (formatId) {
+    case "bodyweight":
+      return { bodyweight: true, same_weight: false };
+    case "standard":
+      return { bodyweight: false, same_weight: true };
+    case "reverse":
+    case "tensets":
+      return { bodyweight: false, same_weight: false, type: formatId };
+    default:
+      return { bodyweight: false, same_weight: false };
+  }
+};
+
+/** Validate a user-built format. Returns an error string or null. */
+export const validateFormat = (format) => {
+  if (!format?.name?.trim()) return "Give your format a name.";
+  if (!BASES[format.basis]) return "Pick what the weights are based on.";
+  if (!format.sets?.length) return "Add at least one set.";
+  if (format.sets.length > 20) return "Formats can have up to 20 sets.";
+  for (const [i, set] of format.sets.entries()) {
+    const pct = Number(set.pct);
+    if (format.basis !== "none" && (!Number.isFinite(pct) || pct <= 0 || pct > 150)) {
+      return `Set ${i + 1}: percentage must be between 1 and 150.`;
+    }
+    if (set.reps !== null && set.reps !== "" && !/^\d{1,3}(\s*-\s*\d{1,3})?\+?$/.test(String(set.reps).trim())) {
+      return `Set ${i + 1}: reps should look like 5, 8-10 or 5+.`;
+    }
+  }
+  return null;
+};
+
+/** Short human summary, e.g. "3 warm-ups · 1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%" */
+export const summarizeFormat = (format) => {
+  if (!format?.sets?.length) return "";
+  const warmups = format.sets.filter((x) => x.kind === "warmup").length;
+  const rest = format.sets.filter((x) => x.kind !== "warmup");
+  const groups = [];
+  for (const set of rest) {
+    const last = groups[groups.length - 1];
+    if (last && String(last.reps) === String(set.reps) && Number(last.pct) === Number(set.pct)) last.count++;
+    else groups.push({ ...set, count: 1 });
+  }
+  const parts = groups.map((g) => {
+    const reps = g.reps === null || g.reps === undefined || g.reps === "" ? "reps" : g.reps;
+    if (format.basis === "none") return `${g.count}x${reps}`;
+    if (format.basis === "weight" && Number(g.pct) === 100) return `${g.count}x${reps}`;
+    return `${g.count}x${reps} @ ${g.pct}%`;
+  });
+  return [warmups ? `${warmups} warm-up${warmups > 1 ? "s" : ""}` : null, ...parts].filter(Boolean).join(" · ");
+};
+
+/** Epley estimate of a 1RM from a weight lifted for N reps. */
+export const estimateOneRM = (weight, reps) => {
+  const w = toNumber(weight);
+  const r = toNumber(reps);
+  if (!w || !r) return null;
+  if (r === 1) return w;
+  return w * (1 + r / 30);
+};
+
+/** Convert an estimated 1RM into an N-rep max (inverse Epley). */
+export const repMaxFromOneRM = (oneRM, reps) => {
+  const w = toNumber(oneRM);
+  if (!w || !reps) return null;
+  if (reps === 1) return w;
+  return w / (1 + reps / 30);
+};

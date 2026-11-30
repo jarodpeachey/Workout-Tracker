@@ -1,0 +1,10 @@
+{
+  "name": "Project 1,000",
+  "short_name": "Project 1K",
+  "description": "Strength training tracker that calculates every set and tracks your road to the 1,000 lb club.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eaebeb",
+  "theme_color": "#BC3908",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

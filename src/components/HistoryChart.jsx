@@ -1,0 +1,83 @@
+import React, { useState } from "react";
+
+/**
+ * Single-series line chart over time with crosshair + tooltip.
+ * points: [{ value, at }] oldest -> newest. Single series, so no legend: the
+ * card title names it.
+ */
+const HistoryChart = ({ points, format = (v) => v, color = "#BC3908", height = 200, label = "History" }) => {
+  const [hover, setHover] = useState(null);
+  if (!points?.length) return <p className="text-sm text-gray-dark">No history yet — it builds every time you update this weight.</p>;
+  if (points.length === 1) return <p className="text-sm text-gray-dark">One entry so far ({format(points[0].value)}). Update it as you progress to see a trend.</p>;
+
+  const W = 600;
+  const H = height;
+  const pad = { l: 44, r: 12, t: 12, b: 26 };
+  const times = points.map((p) => new Date(p.at).getTime());
+  const values = points.map((p) => p.value);
+  const tMin = Math.min(...times);
+  const tMax = Math.max(...times);
+  const vMinRaw = Math.min(...values);
+  const vMaxRaw = Math.max(...values);
+  const span = vMaxRaw - vMinRaw || Math.max(vMaxRaw * 0.1, 10);
+  const vMin = Math.max(0, Math.floor((vMinRaw - span * 0.15) / 5) * 5);
+  const vMax = Math.ceil((vMaxRaw + span * 0.15) / 5) * 5;
+  const x = (t) => pad.l + ((t - tMin) / (tMax - tMin || 1)) * (W - pad.l - pad.r);
+  const y = (v) => pad.t + (1 - (v - vMin) / (vMax - vMin || 1)) * (H - pad.t - pad.b);
+  const ticks = [0, 0.5, 1].map((f) => Math.round(vMin + f * (vMax - vMin)));
+  const d = points.map((p, i) => `${i ? "L" : "M"}${x(times[i]).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+  const fmtDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" });
+
+  const onMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
+    let best = 0;
+    times.forEach((t, i) => {
+      if (Math.abs(x(t) - px) < Math.abs(x(times[best]) - px)) best = i;
+    });
+    setHover(best);
+  };
+
+  return (
+    <div className="relative">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-auto touch-none"
+        role="img"
+        aria-label={`${label}: from ${format(values[0])} on ${fmtDate(times[0])} to ${format(values[values.length - 1])} on ${fmtDate(times[times.length - 1])}`}
+        onMouseMove={onMove}
+        onPointerDown={onMove}
+        onMouseLeave={() => setHover(null)}
+      >
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#ececec" strokeWidth="1" />
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#707070" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {t}
+            </text>
+          </g>
+        ))}
+        <text x={pad.l} y={H - 6} fontSize="11" fill="#707070">
+          {fmtDate(tMin)}
+        </text>
+        <text x={W - pad.r} y={H - 6} fontSize="11" fill="#707070" textAnchor="end">
+          {fmtDate(tMax)}
+        </text>
+        <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {hover !== null && <line x1={x(times[hover])} x2={x(times[hover])} y1={pad.t} y2={H - pad.b} stroke="#c6c6c6" strokeWidth="1" />}
+        {/* endpoint + hovered point */}
+        <circle cx={x(times[hover ?? times.length - 1])} cy={y(values[hover ?? values.length - 1])} r="5" fill={color} stroke="#fff" strokeWidth="2" />
+      </svg>
+      {hover !== null && (
+        <div
+          className="absolute top-0 px-2 py-1 rounded-md text-xs bg-black text-white pointer-events-none whitespace-nowrap"
+          style={{ left: `clamp(0px, calc(${(x(times[hover]) / W) * 100}% - 50px), calc(100% - 110px))` }}
+        >
+          <strong>{format(values[hover])}</strong> <span className="opacity-70">{fmtDate(times[hover])}</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default HistoryChart;

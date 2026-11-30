@@ -1,331 +1,206 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Trash2, ChevronDown } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
+import FormatSelect from "./FormatSelect";
+import WeightInput from "./WeightInput";
+import PlanPreview from "./PlanPreview";
+import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber } from "../lib/formats";
+import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
+import { formatWeight } from "../lib/settings";
+
+/** Local input state that saves after a pause or on blur. */
+const useAutosave = (value, save, delay = 1200) => {
+  const [local, setLocal] = useState(value ?? "");
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!dirty.current) setLocal(value ?? "");
+  }, [value]);
+  useEffect(() => {
+    if (!dirty.current) return;
+    const t = setTimeout(() => {
+      dirty.current = false;
+      save(local);
+    }, delay);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [local]);
+  return [
+    local,
+    (v) => {
+      dirty.current = true;
+      setLocal(v);
+    },
+  ];
+};
+
+const WeightField = ({ exercise, basis, onSave, note }) => {
+  const [local, setLocal] = useAutosave(exercise[basis.field], (v) => {
+    if (v === "" || toNumber(v) === toNumber(exercise[basis.field])) return;
+    onSave(basis.field, v);
+  });
+  return (
+    <div>
+      <WeightInput basisKey={basis.key} value={local} onChange={setLocal} showHelp={false} id={`${exercise.id}-${basis.key}`} />
+      {note && <p className="text-xs text-gray-dark mt-1">{note}</p>}
+    </div>
+  );
+};
 
 const ExerciseCard = ({ exercise }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [localSixRM, setLocalSixRM] = useState(exercise.sixRM);
-  const [localOneRM, setLocalOneRM] = useState(exercise.oneRM);
-  const [localThreeRM, setLocalThreeRM] = useState(exercise.threeRM);
-  const [localSameWeightValue, setLocalSameWeightValue] = useState(exercise.same_weight_value);
-  const [localSetNotes, setLocalSetNotes] = useState(exercise.set_notes || '');
-  const {
-    updateExercise,
-    deleteExercise,
-    calculateProgramPlan,
-    getProgramLabel,
-    isBenchExercise,
-  } = useWorkout();
-  const isBench = isBenchExercise(exercise);
+  const { workouts, customFormats, settings, updateExerciseFields, setExerciseFormat, deleteExercise, getPlan } = useWorkout();
 
-  const handleDelete = () => {
-    deleteExercise(exercise.id);
-  };
+  const formatId = getExerciseFormatId(exercise);
+  const format = findFormat(formatId, customFormats);
+  const basis = BASES[format?.basis] || BASES.none;
+  const { plan, topSetIndex } = getPlan(exercise);
+  const category = getExerciseCategory(exercise);
 
-  const handleTypeChange = (e) => {
-    updateExercise(exercise.id, "type", e.target.value);
-  };
+  const [name, setName] = useAutosave(exercise.name, (v) => v.trim() && v.trim() !== exercise.name && updateExerciseFields(exercise.id, { name: v.trim() }));
+  const [notes, setNotes] = useAutosave(exercise.set_notes, (v) => v !== (exercise.set_notes || "") && updateExerciseFields(exercise.id, { set_notes: v }));
 
-  const handleBodyweightChange = (e) => {
-    const checked = e.target.checked;
-    updateExercise(exercise.id, "bodyweight", checked);
-    if (checked && exercise.same_weight) {
-      updateExercise(exercise.id, "same_weight", false);
+  // Which weight fields are used, and by what: own format + per-workout overrides
+  const usage = useMemo(() => {
+    const map = {};
+    if (basis.field) map[basis.key] = ["this exercise's format"];
+    for (const w of workouts) {
+      if (!(w.exerciseIds || []).includes(exercise.id)) continue;
+      const overrideId = getWorkoutOverrideId(exercise, w);
+      const f = overrideId ? findFormat(overrideId, customFormats) : null;
+      if (f && BASES[f.basis]?.field) (map[f.basis] ||= []).push(`${w.name} (${f.name})`);
     }
-  };
+    return map;
+  }, [workouts, exercise, customFormats, basis]);
 
-  const handleSameWeightChange = (e) => {
-    updateExercise(exercise.id, "same_weight", e.target.checked);
-  };
-
-  // Sync local state when exercise prop changes (after Supabase update)
-  useEffect(() => {
-    setLocalSixRM(exercise.sixRM);
-  }, [exercise.sixRM]);
-
-  useEffect(() => {
-    setLocalOneRM(exercise.oneRM);
-  }, [exercise.oneRM]);
-
-  useEffect(() => {
-    setLocalThreeRM(exercise.threeRM);
-  }, [exercise.threeRM]);
-
-  useEffect(() => {
-    setLocalSameWeightValue(exercise.same_weight_value);
-  }, [exercise.same_weight_value]);
-
-  useEffect(() => {
-    setLocalSetNotes(exercise.set_notes || '');
-  }, [exercise.set_notes]);
-
-  // Debounce 6RM updates
-  useEffect(() => {
-    if (localSixRM !== exercise.sixRM && localSixRM !== "") {
-      const timer = setTimeout(() => {
-        updateExercise(exercise.id, "sixRM", localSixRM);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [localSixRM]);
-
-  // Debounce 1RM updates
-  useEffect(() => {
-    if (localOneRM !== exercise.oneRM && localOneRM !== "") {
-      const timer = setTimeout(() => {
-        updateExercise(exercise.id, "oneRM", localOneRM);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [localOneRM]);
-
-  // Debounce 3RM updates
-  useEffect(() => {
-    if (localThreeRM !== exercise.threeRM && localThreeRM !== "") {
-      const timer = setTimeout(() => {
-        updateExercise(exercise.id, "threeRM", localThreeRM);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [localThreeRM]);
-
-  // Debounce same-weight value updates
-  useEffect(() => {
-    if (localSameWeightValue !== exercise.same_weight_value && localSameWeightValue !== "") {
-      const timer = setTimeout(() => {
-        updateExercise(exercise.id, "same_weight_value", localSameWeightValue);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [localSameWeightValue]);
-
-  // Debounce set notes updates
-  useEffect(() => {
-    if (localSetNotes !== (exercise.set_notes || '')) {
-      const timer = setTimeout(() => {
-        updateExercise(exercise.id, "set_notes", localSetNotes);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [localSetNotes]);
-
-  const plan = exercise.bodyweight
-    ? [0, 1, 2].map(() => ({ weight: null, reps: null }))
-    : exercise.same_weight
-      ? [0, 1, 2].map(() => ({ weight: exercise.same_weight_value, reps: null }))
-      : calculateProgramPlan(exercise);
-
-  // Every editable weight field; each is shown in either the "used" or the
-  // "not used in current format" group depending on the selected format.
-  const weightFields = [
-    { key: "oneRM", label: "1 Rep Max (lbs)", value: localOneRM, setValue: setLocalOneRM },
-    { key: "sixRM", label: "6 Rep Max (lbs)", value: localSixRM, setValue: setLocalSixRM },
-    { key: "threeRM", label: "3 Rep Max (lbs)", value: localThreeRM, setValue: setLocalThreeRM },
-    { key: "same_weight_value", label: "Same Weight (lbs)", value: localSameWeightValue, setValue: setLocalSameWeightValue },
-  ];
-  const usedFieldKeys = exercise.bodyweight
-    ? []
-    : exercise.same_weight
-      ? ["same_weight_value"]
-      : [
-          exercise.type === "reverse" ? "sixRM" : "oneRM",
-          // Bench variants picked per workout use the 6RM and 3RM
-          ...(isBench ? ["sixRM", "threeRM"] : []),
-        ];
-  const usedFields = weightFields.filter((f) => usedFieldKeys.includes(f.key));
-  const unusedFields = weightFields.filter((f) => !usedFieldKeys.includes(f.key));
-
-  const renderWeightField = (field) => (
-    <div key={field.key} className="flex-1 mb-3">
-      <label className="block mb-1">{field.label}</label>
-      <input
-        type="number"
-        value={field.value ?? ""}
-        onChange={(e) => field.setValue(e.target.value)}
-        className="input w-full"
-      />
-    </div>
-  );
+  const usedFields = WEIGHT_FIELDS.filter((b) => usage[b.key]);
+  const unusedFields = WEIGHT_FIELDS.filter((b) => !usage[b.key]);
+  const saveWeight = (field, value) => updateExerciseFields(exercise.id, { [field]: value });
 
   return (
     <>
       <Modal
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
-        onConfirm={handleDelete}
-        title="Woah! That's dangerous!"
-        message="Are you sure you want to delete this exercise? All your progress will be lost."
-        confirmText="Yes, delete"
-        cancelText="No, keep it"
+        onConfirm={() => deleteExercise(exercise.id)}
+        title={`Delete ${exercise.name}?`}
+        message="Its history will be deleted and it will be removed from any workouts that use it."
+        confirmText="Delete exercise"
+        cancelText="Keep it"
         danger
       />
-      <div className="card py-0">
-        <div className="flex justify-between items-center">
+      <div className="card p-0 overflow-hidden">
+        <div className="flex items-center">
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="flex items-center gap-2 p-3 transition-all duration-150 flex-1 text-left"
+            aria-expanded={isExpanded}
+            className="flex items-center gap-3 p-4 flex-1 text-left min-w-0"
           >
-            <ChevronDown
-              className={`w-5 h-5 transition-transform ${
-                isExpanded ? "rotate-180" : ""
-              }`}
-            />
-            <div>
-              <h3 className="font-bold text-black text-left">
-                {exercise.name}
-              </h3>
-              <p
-                className="text-md text-gray-dark width-fit"
-                style={{ width: "fit-content" }}
-              >
-                {exercise.bodyweight
-                  ? "Bodyweight"
-                  : exercise.same_weight
-                    ? "Same Weight (3 sets)"
-                    : getProgramLabel(exercise.type)}
+            <ChevronDown className={`w-5 h-5 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+            <div className="min-w-0">
+              <h4 className="truncate">{exercise.name}</h4>
+              <p className="text-sm text-gray-dark truncate">
+                {format?.name}
+                {exercise.set_notes && format?.usesNotes ? ` · ${exercise.set_notes}` : ""}
               </p>
             </div>
           </button>
-          {!exercise.bodyweight && exercise.same_weight && exercise.same_weight_value > 0 && (
-            <p className="text-sm text-gray-dark font-mono mr-2">
-              {exercise.same_weight_value} lbs
-            </p>
-          )}
-          {!exercise.bodyweight && !exercise.same_weight && exercise.oneRM > 0 && (
-            <p className="text-sm text-gray-dark font-mono mr-2">
-              {exercise.oneRM} lbs
-            </p>
+          {basis.field && (
+            <div className="text-right pr-2 shrink-0">
+              <p className="font-mono text-sm">{formatWeight(exercise[basis.field], settings)}</p>
+              <p className="text-[10px] uppercase tracking-wider text-gray-dark">{basis.short}</p>
+            </div>
           )}
           <button
             onClick={() => setShowDeleteModal(true)}
-            className="text-danger rounded-sm hover:bg-[rgba(0,0,0,0.07)] p-3 ml-2 transition-all duration-150"
+            aria-label={`Delete ${exercise.name}`}
+            className="text-danger hover:bg-gray-light p-4 transition-colors"
           >
             <Trash2 className="w-5 h-5" />
           </button>
         </div>
 
         {isExpanded && (
-          <>
-            <div className="mb-4 mt-4">
-              <div className="flex-1 mb-3">
-                <label className="flex items-center gap-2 cursor-pointer mb-2">
-                  <input
-                    type="checkbox"
-                    checked={!!exercise.bodyweight}
-                    onChange={handleBodyweightChange}
-                    className="w-4 h-4 cursor-pointer"
-                  />
-                  <span>Bodyweight</span>
+          <div className="px-4 pb-5 pt-1 border-t border-gray-light space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3">
+              <div>
+                <label htmlFor={`${exercise.id}-name`} className="block mb-1">
+                  Name
                 </label>
-                {!exercise.bodyweight && (
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={!!exercise.same_weight}
-                      onChange={handleSameWeightChange}
-                      className="w-4 h-4 cursor-pointer"
-                    />
-                    <span>Keep the same weight for all 3 sets</span>
-                  </label>
-                )}
+                <input id={`${exercise.id}-name`} value={name} onChange={(e) => setName(e.target.value)} className="w-full" />
               </div>
-
-              {(exercise.bodyweight || exercise.same_weight) && (
-                <div className="flex-1 mb-3">
-                  <label className="block mb-1">Reps &amp; Format</label>
-                  <p className="text-xs text-gray-dark mb-1">Explain the reps and format of the workout (e.g. "12 reps each set" or "AMRAP on the last set")</p>
-                  <input
-                    type="text"
-                    value={localSetNotes}
-                    onChange={(e) => setLocalSetNotes(e.target.value)}
-                    className="input w-full"
-                  />
-                </div>
-              )}
-
-              {!exercise.bodyweight && !exercise.same_weight && (
-                <div className="flex-1 mb-3">
-                  <label className="block mb-1">Program</label>
-                  <select
-                    value={exercise.type}
-                    onChange={handleTypeChange}
-                    className="input w-full"
-                  >
-                    <option value="reverse">Reverse Pyramid (6 sets)</option>
-                    <option value="tensets">UFpwrLifter Program</option>
-                    <option value="tensetslight">UFpwrLifter Program (Light)</option>
-                    <option value="topset">Top Set + Back-Off Sets</option>
-                  </select>
-                </div>
-              )}
-
-              {usedFields.map(renderWeightField)}
-              {isBench && !exercise.bodyweight && !exercise.same_weight && (
-                <p className="text-xs text-gray-dark -mt-1 mb-3">
-                  Bench variants you can pick per workout: 3x6-8 uses your 6RM, 3x3-5 uses your 3RM.
-                </p>
-              )}
-
-              {unusedFields.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-gray-light">
-                  <h4 className="font-semibold text-black mb-1">Not used in current format</h4>
-                  <p className="text-xs text-gray-dark mb-3">
-                    Kept up to date for when you switch formats.
-                  </p>
-                  {unusedFields.map(renderWeightField)}
-                </div>
-              )}
+              <div>
+                <label htmlFor={`${exercise.id}-cat`} className="block mb-1">
+                  Category
+                </label>
+                <select
+                  id={`${exercise.id}-cat`}
+                  value={category}
+                  onChange={(e) => updateExerciseFields(exercise.id, { category: e.target.value })}
+                  className="w-full"
+                >
+                  {[...CATEGORIES, "Other"].map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div className="">
-              <h4 className="font-semibold mb-3 text-black">Workout Plan</h4>
-              <div className="space-y-2">
-                {exercise.bodyweight ? (
-                  plan.map((set, idx) => (
-                    <div
-                      key={idx}
-                      className="flex justify-between items-center py-2 border-b border-gray-light last:border-0"
-                    >
-                      <span className="font-medium text-black">
-                        Set {idx + 1}
-                      </span>
-                      <span className="text-gray-dark">
-                        Bodyweight{exercise.set_notes ? ` — ${exercise.set_notes}` : ""}
-                      </span>
-                    </div>
-                  ))
-                ) : exercise.same_weight ? (
-                  plan.map((set, idx) => (
-                    <div
-                      key={idx}
-                      className="flex justify-between items-center py-2 border-b border-gray-light last:border-0"
-                    >
-                      <span className="font-medium text-black">
-                        Set {idx + 1}
-                      </span>
-                      <span className="text-gray-dark">
-                        {set.weight} lbs{exercise.set_notes ? ` — ${exercise.set_notes}` : ""}
-                      </span>
-                    </div>
-                  ))
-                ) : plan.map((set, idx) => (
-                  <div
-                    key={idx}
-                    className="flex justify-between items-center py-2 border-b border-gray-light last:border-0"
-                  >
-                    <span className="font-medium text-black">
-                      Set {idx + 1}
-                    </span>
-                    <span className="text-gray-dark">
-                      {set.reps} reps @ {set.weight} lbs
-                    </span>
-                  </div>
+            <div>
+              <label htmlFor={`${exercise.id}-format`} className="block mb-1">
+                Format
+              </label>
+              <FormatSelect id={`${exercise.id}-format`} value={formatId} onChange={(v) => v && setExerciseFormat(exercise.id, v)} />
+            </div>
+
+            {format?.usesNotes && (
+              <div>
+                <label htmlFor={`${exercise.id}-notes`} className="block mb-1">
+                  Rep target
+                </label>
+                <input
+                  id={`${exercise.id}-notes`}
+                  value={notes}
+                  placeholder='e.g. "8-12 reps" or "AMRAP on the last set"'
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+            )}
+
+            {usedFields.length > 0 && (
+              <div className="space-y-3">
+                {usedFields.map((b) => (
+                  <WeightField
+                    key={b.key}
+                    exercise={exercise}
+                    basis={b}
+                    onSave={saveWeight}
+                    note={usage[b.key].length > 1 || usage[b.key][0] !== "this exercise's format" ? `Used by ${usage[b.key].join(", ")}` : null}
+                  />
                 ))}
               </div>
+            )}
+
+            <div>
+              <h5 className="mb-2">Workout plan</h5>
+              <PlanPreview plan={plan} topSetIndex={topSetIndex} />
+              {format?.progression?.tip && <p className="text-xs text-gray-dark mt-2">💡 {format.progression.tip}</p>}
             </div>
-          </>
+
+            <details className="pt-3 border-t border-gray-light group">
+              <summary className="cursor-pointer select-none font-semibold text-sm">
+                Not used in current format <span className="text-gray-dark font-normal">({unusedFields.length})</span>
+              </summary>
+              <p className="text-xs text-gray-dark mt-1 mb-3">Keep these up to date for when you switch formats or run a 1RM test.</p>
+              <div className="space-y-3">
+                {unusedFields.map((b) => (
+                  <WeightField key={b.key} exercise={exercise} basis={b} onSave={saveWeight} />
+                ))}
+              </div>
+            </details>
+          </div>
         )}
       </div>
     </>

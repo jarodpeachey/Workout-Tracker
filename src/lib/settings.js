@@ -1,0 +1,54 @@
+// User preferences, stored in profiles.settings (jsonb).
+
+export const DEFAULT_SETTINGS = {
+  units: "lb", // "lb" | "kg" — display label; weights are stored as entered
+  rounding: 5, // plate rounding increment
+  goalTotal: 1000, // big-3 total goal
+  big3: {}, // { bench, squat, deadlift } -> exercise id (falls back to name matching)
+  restSeconds: 120, // default rest timer
+  restTimerAuto: true, // start rest timer when a set is checked off
+  barWeight: 45, // for the plate calculator
+  onboardedAt: null,
+};
+
+export const UNIT_PRESETS = {
+  lb: { units: "lb", rounding: 5, goalTotal: 1000, barWeight: 45, plates: [45, 35, 25, 10, 5, 2.5] },
+  kg: { units: "kg", rounding: 2.5, goalTotal: 455, barWeight: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25] },
+};
+
+export const withDefaults = (settings) => ({
+  ...DEFAULT_SETTINGS,
+  ...(settings && typeof settings === "object" ? settings : {}),
+  big3: { ...(settings?.big3 || {}) },
+});
+
+export const unitLabel = (settings) => (settings?.units === "kg" ? "kg" : "lbs");
+
+export const formatWeight = (value, settings, { withUnit = true } = {}) => {
+  if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) return "—";
+  const n = Number(value);
+  const text = Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return withUnit ? `${text} ${unitLabel(settings)}` : text;
+};
+
+/**
+ * Plates per side to load a barbell to `target`.
+ * Returns { perSide: [{ plate, count }], achieved, remainder } or null if below bar weight.
+ */
+export const calculatePlates = (target, settings) => {
+  const preset = UNIT_PRESETS[settings?.units === "kg" ? "kg" : "lb"];
+  const bar = Number(settings?.barWeight) || preset.barWeight;
+  const t = Number(target);
+  if (!Number.isFinite(t) || t < bar) return null;
+  let perSideWeight = (t - bar) / 2;
+  const perSide = [];
+  for (const plate of preset.plates) {
+    const count = Math.floor((perSideWeight + 1e-9) / plate);
+    if (count > 0) {
+      perSide.push({ plate, count });
+      perSideWeight -= count * plate;
+    }
+  }
+  const remainder = Math.round(perSideWeight * 2 * 100) / 100;
+  return { bar, perSide, achieved: t - remainder, remainder };
+};

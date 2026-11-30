@@ -16,7 +16,7 @@ import stats2 from "../stats-2.png";
 import step1 from "../step-1.png";
 import step2 from "../step-2.png";
 import step3 from "../step-3.png";
-import Header from "../components/Header";
+import { PRICE_LABEL, TRIAL_DAYS } from "../lib/billing";
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -49,7 +49,7 @@ const LandingPage = () => {
             </h3>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <button
-                onClick={() => navigate("/login")}
+                onClick={() => navigate("/login?mode=signup")}
                 className="btn btn-lg bg-primary hover:bg-primary/90 text-white font-bold border-0 px-8 shadow-[0_0_30px_rgba(188,57,8,0.4)] hover:shadow-[0_0_40px_rgba(188,57,8,0.6)] transition-all"
               >
                 GET STARTED TODAY
@@ -331,6 +331,39 @@ const LandingPage = () => {
         </div>
       </div>
 
+      {/* Pricing */}
+      <div className="py-16 md:py-24" style={{ backgroundColor: "#0a0a0a" }} id="pricing">
+        <div className="max-w-md mx-auto px-6">
+          <h2 className="text-white text-center mb-2">Simple pricing</h2>
+          <p className="text-white/60 text-center mb-8">Everything included. No ads, no upsells.</p>
+          <div className="rounded-lg border border-primary/40 bg-white/5 p-8 text-white">
+            <p className="text-sm uppercase tracking-wider text-secondary font-semibold">Project 1,000 Pro</p>
+            <p className="mt-2">
+              <span className="text-5xl font-bold">{PRICE_LABEL.split("/")[0]}</span>
+              {PRICE_LABEL.includes("/") && <span className="text-white/60"> /{PRICE_LABEL.split("/")[1]}</span>}
+            </p>
+            <p className="text-white/60 text-sm mt-1">{TRIAL_DAYS}-day free trial · cancel anytime</p>
+            <ul className="mt-6 space-y-2 text-white/80 text-[15px]">
+              {[
+                "Every set calculated from your maxes",
+                "Reverse Pyramid, UFpwrLifter, 3x sets + build your own formats",
+                "80+ exercise library and ready-made programs",
+                "Weekly schedule, deloads and 1RM test days",
+                "Big 3 tracking toward the 1,000 lb club",
+                "Rest timer, plate calculator, full history",
+              ].map((f) => (
+                <li key={f} className="flex gap-2">
+                  <span className="text-secondary">✓</span> {f}
+                </li>
+              ))}
+            </ul>
+            <button onClick={() => navigate("/login?mode=signup")} className="btn w-full mt-8">
+              Start free trial
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* CTA & Footer */}
       <div
         className="pb-10 pt-16 md:pt-24 border-primary/40"
@@ -341,7 +374,7 @@ const LandingPage = () => {
             Ready to Join the 1,000 Pound Club?
           </h2>
           <button
-            onClick={() => navigate("/login")}
+            onClick={() => navigate("/login?mode=signup")}
             className="btn btn-lg bg-primary hover:bg-primary/90 text-white font-bold border-0 px-8 shadow-[0_0_30px_rgba(188,57,8,0.4)] hover:shadow-[0_0_40px_rgba(188,57,8,0.6)] transition-all"
           >
             GET STARTED TODAY
@@ -351,7 +384,9 @@ const LandingPage = () => {
         {/* Footer */}
         <div className="max-w-6xl mx-auto px-6 text-center mt-16">
           <p className="text-[16px] text-white/70 leading-loose">
-            ©2025 Project 1,000
+            ©{new Date().getFullYear()} Project 1,000 ·{" "}
+            <a href="/privacy" className="hover:text-white">Privacy</a> ·{" "}
+            <a href="/terms" className="hover:text-white">Terms</a>
           </p>
         </div>
       </div>

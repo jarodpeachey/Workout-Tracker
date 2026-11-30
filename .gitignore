@@ -14,3 +14,6 @@ android/capacitor-cordova-android-plugins/build
 ios/App/build
 ios/App/Pods
 ios/App/App/public
+
+# Sandbox seed (contains a real account snapshot)
+src/sandbox/*.local.json

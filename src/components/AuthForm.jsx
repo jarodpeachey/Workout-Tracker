@@ -1,133 +1,174 @@
-import React, { useState } from 'react';
-import { Dumbbell } from 'lucide-react';
-import { supabase } from '../utils/supabaseClient';
-import { useWorkout } from '../context/WorkoutContext';
-import { useNavigate } from 'react-router-dom';
-import backgroundImage from '../blurry-gradient-haikei.png';
-import logo from '../logo-2.png';
-import Loading from './Loading';
+import React, { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Eye, EyeOff, MailCheck } from "lucide-react";
+import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
+import { TRIAL_DAYS, BILLING_ENABLED } from "../lib/billing";
+import logo from "../logo-2.png";
+
+const friendly = (msg = "") => {
+  if (/invalid login/i.test(msg)) return "That email and password don't match. Try again or reset your password.";
+  if (/already registered/i.test(msg)) return "There's already an account with that email. Sign in instead.";
+  if (/email not confirmed/i.test(msg)) return "Confirm your email first — check your inbox for the link.";
+  if (/rate limit/i.test(msg)) return "Too many attempts. Wait a minute and try again.";
+  return msg || "Something went wrong. Try again.";
+};
 
 const AuthForm = () => {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const { /* login removed - auth handled by Supabase */ } = useWorkout();
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState(params.get("mode") === "signup" ? "signup" : "signin"); // signin | signup | forgot
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(null); // "confirm" | "reset"
+  const [loading, setLoading] = useState(false);
 
-  const handleAuth = async () => {
-    if (!username || !password) {
-      return;
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter a valid email address.");
+    if (mode !== "forgot" && password.length < (mode === "signup" ? 8 : 1)) {
+      return setError(mode === "signup" ? "Use at least 8 characters for your password." : "Enter your password.");
     }
-    
-    if (password.length < 4) {
-      return;
-    }
-    
-    setIsLoading(true);
-    
+    setLoading(true);
     try {
-      // Try to sign in first
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: username,
-        password
-      });
-      
-      // If sign in succeeds, refresh the page to properly load user data
-      if (!signInError) {
-        setPassword('');
-        // Reload the page to trigger full authentication flow
-        window.location.href = '/';
-        return;
+      if (mode === "signin") {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        navigate("/", { replace: true });
+      } else if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/` },
+        });
+        if (error) throw error;
+        if (data?.session) navigate("/welcome", { replace: true });
+        else setSent("confirm");
+      } else {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+        if (error) throw error;
+        setSent("reset");
       }
-      
-      // If sign in fails, try to register
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email: username,
-        password
-      });
-      
-      if (signUpError) {
-        console.error('Registration error:', signUpError);
-        setIsLoading(false);
-        return;
-      }
-      
-      // Registration successful
-      setPassword('');
-      setIsLoading(false);
-      setShowConfirmation(true);
-    } catch (error) {
-      console.error('Auth error:', error);
-      setIsLoading(false);
+    } catch (err) {
+      setError(friendly(err.message));
     }
+    setLoading(false);
   };
 
-  if (isLoading) {
-    return <Loading />;
-  }
+  const switchMode = (m) => {
+    setMode(m);
+    setError("");
+    setSent(null);
+  };
 
   return (
-    <div 
-      className="h-screen w-screen flex items-center justify-center p-4"
-      style={{ backgroundColor: '#0a0a0a' }}
-    >
-      <div className="bg-gradient-to-br from-black to-gray-900 border border-primary/20 rounded-lg p-8 text-center w-full max-w-md">
-        <div className="flex items-center justify-center mb-6">
-          <img src={logo} alt="Project 1,000" className="h-16 mt-4 mb-4" />
-        </div>
-        
-        <div className="space-y-4">
-          {showConfirmation && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center">
-              <div className="absolute inset-0 bg-black opacity-60" onClick={() => setShowConfirmation(false)} />
-              <div className="relative card w-full max-w-sm z-10 items-center justify-center">
-                <h3 className="mb-2 text-center">Check your email</h3>
-                <p className="mb-4 text-center">Please check your inbox for a confirmation email</p>
-                <div className="text-center">
-                  <button
-                    onClick={() => setShowConfirmation(false)}
-                    className="btn btn-primary"
-                  >
-                    OK
-                  </button>
-                </div>
-              </div>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#0a0a0a" }}>
+      <div className="w-full max-w-md">
+        <Link to="/" className="flex justify-center mb-6">
+          <img src={logo} alt="Project 1,000 home" className="h-14" />
+        </Link>
+        <div className="bg-white rounded-lg p-6 sm:p-8 shadow-xl">
+          {sent ? (
+            <div className="text-center py-4">
+              <MailCheck className="w-10 h-10 mx-auto text-success mb-3" />
+              <h3 className="mb-2">Check your email</h3>
+              <p className="text-gray-dark text-sm">
+                {sent === "confirm"
+                  ? `We sent a confirmation link to ${email}. Click it to finish creating your account.`
+                  : `If ${email} has an account, a password reset link is on its way.`}
+              </p>
+              <button className="btn btn-secondary btn-sm mt-6" onClick={() => switchMode("signin")}>
+                Back to sign in
+              </button>
             </div>
+          ) : (
+            <>
+              {mode !== "forgot" ? (
+                <div className="grid grid-cols-2 gap-1 p-1 bg-gray-light rounded-md mb-6" role="tablist">
+                  {[
+                    ["signin", "Sign in"],
+                    ["signup", "Create account"],
+                  ].map(([m, label]) => (
+                    <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`py-2 rounded text-sm font-medium ${mode === m ? "bg-white shadow-sm" : "text-gray-dark"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="mb-6">
+                  <h3>Reset your password</h3>
+                  <p className="text-sm text-gray-dark">We'll email you a link to choose a new one.</p>
+                </div>
+              )}
+              {mode === "signup" && BILLING_ENABLED && (
+                <p className="text-sm text-gray-dark -mt-2 mb-4">Free for {TRIAL_DAYS} days. No card needed to start.</p>
+              )}
+              {IS_SANDBOX && <p className="text-xs bg-secondary/10 border border-secondary rounded px-2 py-1 mb-4">Sandbox: any password works; new emails get an empty account.</p>}
+
+              <form onSubmit={submit} className="space-y-4" noValidate>
+                <div>
+                  <label htmlFor="email" className="block mb-1">
+                    Email
+                  </label>
+                  <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full" autoFocus />
+                </div>
+                {mode !== "forgot" && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label htmlFor="password">Password</label>
+                      {mode === "signin" && (
+                        <button type="button" onClick={() => switchMode("forgot")} className="text-xs text-primary hover:underline">
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="password"
+                        type={showPw ? "text" : "password"}
+                        autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full pr-11"
+                      />
+                      <button type="button" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-gray-dark">
+                        {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {mode === "signup" && <p className="text-xs text-gray-dark mt-1">At least 8 characters.</p>}
+                  </div>
+                )}
+                {error && (
+                  <p role="alert" className="text-sm text-danger">
+                    {error}
+                  </p>
+                )}
+                <button type="submit" className="btn w-full" disabled={loading}>
+                  {loading ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
+                </button>
+                {mode === "forgot" && (
+                  <button type="button" onClick={() => switchMode("signin")} className="w-full text-sm text-gray-dark hover:text-black">
+                    Back to sign in
+                  </button>
+                )}
+                {mode === "signup" && (
+                  <p className="text-xs text-gray-dark text-center">
+                    By creating an account you agree to the{" "}
+                    <Link to="/terms" className="underline">
+                      Terms
+                    </Link>{" "}
+                    and{" "}
+                    <Link to="/privacy" className="underline">
+                      Privacy Policy
+                    </Link>
+                    .
+                  </p>
+                )}
+              </form>
+            </>
           )}
-          <div>
-            <label className="block mb-1 text-left text-white/80">
-              Email
-            </label>
-            <input
-              type="email"
-              placeholder="Enter email"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="w-full bg-black border-gray-dark placeholder-white/30 text-white/80"
-            />
-          </div>
-          
-          <div>
-            <label className="block mb-1 text-left text-white/80">
-              Password
-            </label>
-            <input
-              type="password"
-              placeholder="Enter password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleAuth()}
-              className="w-full bg-black border-gray-dark placeholder-white/30 text-white/80"
-            />
-          </div>
-          
-          <button
-            onClick={handleAuth}
-            className="w-full btn btn-primary"
-          >
-            Sign Up/Sign In
-          </button>
         </div>
       </div>
     </div>

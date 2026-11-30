@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* chart tokens (light only — the app has no dark theme yet) */
+  --text-muted: #707070;
+  --grid: #c6c6c6;
+}
+
 @layer base {
   *:not(.loading-spinner) {
     /* border-radius: 0 !important; */

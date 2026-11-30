@@ -1,961 +1,474 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useWorkout } from "../context/WorkoutContext";
-import Modal from "./Modal";
-import { getDateKey } from "../utils/timezoneUtils";
+import React, { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2 } from "lucide-react";
+import { useWorkout } from "../context/WorkoutContext";
+import { getDateKey } from "../utils/timezoneUtils";
+import { SET_KINDS, roundTo } from "../lib/formats";
+import { formatWeight } from "../lib/settings";
+import Modal from "./Modal";
+import Sheet from "./Sheet";
+import WorkoutPicker from "./WorkoutPicker";
+import WeightInput from "./WeightInput";
+import PlateCalculator from "./PlateCalculator";
+import RestTimer from "./RestTimer";
 
-const DailyCalendar = ({
-  weekDays,
-  workouts,
-  schedule,
-  onSetWorkout,
-  exercises,
-  calculateReversePyramid,
-  calculateTenSets,
-  calculateTenSetsLight,
-  calculate1RMProgression,
-  currentDayIndex,
-  onDayChange,
-}) => {
-  const dayNames = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ];
-  const navigate = useNavigate();
+const readJSON = (k, fallback) => {
+  try {
+    const raw = localStorage.getItem(k);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+const writeJSON = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+const startOfDay = (d) => {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+};
+
+/** Inline prompt when the weight a format needs hasn't been entered yet. */
+const MissingWeight = ({ exercise, basis, disabled }) => {
+  const { updateExerciseFields } = useWorkout();
+  const [value, setValue] = useState("");
+  return (
+    <div className="rounded-md border border-secondary bg-secondary/10 p-3 mb-2">
+      <p className="text-sm mb-2">
+        Enter your <strong>{basis.label}</strong> to see today's weights.
+      </p>
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <WeightInput basisKey={basis.key} value={value} onChange={setValue} showHelp={false} id={`missing-${exercise.id}`} label={basis.short} />
+        </div>
+        <button className="btn btn-sm mb-[22px]" disabled={disabled || !value} onClick={() => updateExerciseFields(exercise.id, { [basis.field]: value })}>
+          Save
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
   const {
-    saveSchedule,
-    setShouldOpenAddWorkout,
+    workouts,
+    exercises,
+    schedule,
     profileData,
-    updateExercise,
+    settings,
+    getPlan,
+    saveSchedule,
+    saveSession,
     setDeload,
-    getBenchVariant,
-    calculateBenchReversePyramid,
-    calculateBenchThrees,
-    calculateProgramPlan,
+    setScheduleWorkout,
+    updateExerciseFields,
   } = useWorkout();
-  const [showWorkoutPicker, setShowWorkoutPicker] = useState(false);
-  const [showNoWorkoutsModal, setShowNoWorkoutsModal] = useState(false);
-  const [showCompleteModal, setShowCompleteModal] = useState(false);
-  const [showRemoveWorkoutModal, setShowRemoveWorkoutModal] = useState(false);
+
+  const date = weekDays[currentDayIndex];
+  const key = getDateKey(date, profileData?.timezone);
+  const entry = schedule[key];
+  const workoutId = entry?.workout_id || null;
+  const workout = workouts.find((w) => w.id === workoutId) || null;
+  const isCompleted = !!entry?.completed;
+  const isDeload = !!entry?.deload;
+  const today = startOfDay(new Date());
+  const isPast = startOfDay(date) < today;
+  const isFuture = startOfDay(date) > today;
+  const isToday = !isPast && !isFuture;
+  const locked = isPast || isCompleted || isFuture;
+  const storageKey = `workout-${key}-${workoutId}`;
+
   const [completedSets, setCompletedSets] = useState({});
-  const [lastToggledSet, setLastToggledSet] = useState(null);
-  const [show1RMUpdateModal, setShow1RMUpdateModal] = useState(false);
-  const [selected1RMExercise, setSelected1RMExercise] = useState(null);
-  const [new1RMValue, setNew1RMValue] = useState("");
-  const [isUpdating1RM, setIsUpdating1RM] = useState(false);
-  const [updated1RMValues, setUpdated1RMValues] = useState({});
-  const [prIncrements, setPrIncrements] = useState({}); // { [exerciseId]: 5 | 10 }
-  const [show6RMUpdateModal, setShow6RMUpdateModal] = useState(false);
-  const [selected6RMExercise, setSelected6RMExercise] = useState(null);
-  // Which rep-max field the RM modal edits ("sixRM" or "threeRM")
-  const [rmField, setRmField] = useState("sixRM");
-  const [new6RMValue, setNew6RMValue] = useState("");
-  const [isUpdating6RM, setIsUpdating6RM] = useState(false);
-  const [isCompletingWorkout, setIsCompletingWorkout] = useState(false);
+  const [prIncrements, setPrIncrements] = useState({});
+  const [tested, setTested] = useState({}); // exerciseId -> new 1RM on test days
+  const [rmModal, setRmModal] = useState(null); // { exercise, basis, value, test }
+  const [plateFor, setPlateFor] = useState(null);
+  const [showComplete, setShowComplete] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
+  const [restSignal, setRestSignal] = useState(0);
+  const [busy, setBusy] = useState(false);
 
-  const getScheduleKey = (date) => {
-    return getDateKey(date, profileData?.timezone);
-  };
+  // Exercises with their plan for this day
+  const items = useMemo(() => {
+    if (!workout) return [];
+    return (workout.exerciseIds || [])
+      .map((id) => exercises.find((e) => e.id === id))
+      .filter(Boolean)
+      .map((exercise) => ({ exercise, ...getPlan(exercise, { workout, deload: isDeload }) }));
+  }, [workout, exercises, getPlan, isDeload]);
 
-  const roundToNearestFive = (value) => Math.round(value / 5) * 5;
-
-  const getExerciseDetails = (exerciseId) => {
-    const exercise = exercises.find((e) => e.id === exerciseId);
-    if (!exercise) return null;
-
-    let plan;
-    // Check if the scheduled workout has 1RM mode enabled
-    if (exercise.bodyweight) {
-      plan = [0, 1, 2].map(() => ({ weight: null, reps: null }));
-    } else if (exercise.same_weight) {
-      plan = [0, 1, 2].map(() => ({ weight: exercise.same_weight_value, reps: null }));
-    } else if (scheduledWorkout?.is_1rm) {
-      plan = calculate1RMProgression(exercise.oneRM);
-    } else if (getBenchVariant(exercise, scheduledWorkout) === "reverse") {
-      plan = calculateBenchReversePyramid(exercise.sixRM);
-    } else if (getBenchVariant(exercise, scheduledWorkout) === "threes") {
-      plan = calculateBenchThrees(exercise.threeRM);
-    } else {
-      plan = calculateProgramPlan(exercise);
-    }
-
-    // Only the daily view lightens weights, and only when deload is toggled on for this day
-    if (scheduleEntry?.deload && !exercise.bodyweight) {
-      plan = plan.map((set) => ({
-        ...set,
-        weight: roundToNearestFive(set.weight * 0.75),
-      }));
-    }
-
-    return { exercise, plan };
-  };
-
-  const currentDate = weekDays[currentDayIndex];
-  const key = getScheduleKey(currentDate);
-  const scheduleEntry = schedule[key];
-  const scheduledWorkoutId = scheduleEntry?.workout_id || scheduleEntry;
-  const scheduledWorkout = workouts.find((w) => w.id === scheduledWorkoutId);
-  const isCompleted = scheduleEntry?.completed || false;
-  const isDeload = scheduleEntry?.deload || false;
-
-  // Debug logging for Tuesday, December 30
-  console.log("=== DailyCalendar Debug ===");
-  console.log("Current Date:", currentDate.toDateString());
-  console.log("Schedule Key:", key);
-  console.log("Schedule Entry (raw):", scheduleEntry);
-  console.log("Scheduled Workout ID:", scheduledWorkoutId);
-  console.log("Is Completed:", isCompleted);
-  console.log("Schedule Entry completed field:", scheduleEntry?.completed);
-  console.log("=========================");
-
-  const dayName = dayNames[currentDate.getDay()];
-  const dayNum = currentDate.getDate();
-  const month = currentDate.toLocaleString("default", { month: "short" });
-
-  // Check if date is in the past
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const currentDateOnly = new Date(currentDate);
-  currentDateOnly.setHours(0, 0, 0, 0);
-  const isPastDate = currentDateOnly < today;
-  const isFutureDate = currentDateOnly > today;
-
-  // Load completed sets from localStorage and Supabase on mount or when day changes
   useEffect(() => {
-    const storageKey = `workout-${key}-${scheduledWorkoutId}`;
-    const stored = localStorage.getItem(storageKey);
-
-    console.log("=== useEffect: Loading Completed Sets ===");
-    console.log("Storage Key:", storageKey);
-    console.log("Is Completed from Supabase:", isCompleted);
-    console.log("Has Scheduled Workout:", !!scheduledWorkout);
-    console.log("LocalStorage Data:", stored);
-
-    if (isCompleted && scheduledWorkout) {
-      // If workout is marked complete in Supabase, check all sets
-      console.log(
-        "Loading completion status from Supabase - marking all sets complete"
-      );
-      const allSets = {};
-      scheduledWorkout.exerciseIds?.forEach((exerciseId) => {
-        const details = getExerciseDetails(exerciseId);
-        if (details) {
-          details.plan.forEach((_, i) => {
-            allSets[`${exerciseId}-${i}`] = true;
-          });
-        }
-      });
-      console.log("All Sets Completed:", allSets);
-      setCompletedSets(allSets);
-    } else if (stored) {
-      console.log("Loading completion status from localStorage");
-      setCompletedSets(JSON.parse(stored));
+    if (isCompleted && workout) {
+      const all = {};
+      items.forEach(({ exercise, plan }) => plan.forEach((_, i) => (all[`${exercise.id}-${i}`] = true)));
+      setCompletedSets(all);
     } else {
-      console.log("No completion data found");
-      setCompletedSets({});
+      setCompletedSets(readJSON(storageKey, {}));
     }
-    console.log("======================================");
+    setPrIncrements(readJSON(`${storageKey}-1rm`, {}));
+    setTested({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, workoutId, isCompleted]);
 
-    // PR attempt choices (+5 / +10 lbs over current 1RM) for 1RM test days
-    try {
-      const storedPr = localStorage.getItem(`${storageKey}-1rm`);
-      setPrIncrements(storedPr ? JSON.parse(storedPr) : {});
-    } catch {
-      setPrIncrements({});
-    }
-  }, [key, scheduledWorkoutId, isCompleted]);
+  const totalSets = items.reduce((n, it) => n + it.plan.length, 0);
+  const doneSets = items.reduce((n, it) => n + it.plan.filter((_, i) => completedSets[`${it.exercise.id}-${i}`]).length, 0);
 
-  const choosePrIncrement = (exerciseId, increment) => {
-    const next = { ...prIncrements, [exerciseId]: increment };
+  const toggleSet = (exerciseId, i) => {
+    if (locked) return;
+    const k = `${exerciseId}-${i}`;
+    const next = { ...completedSets, [k]: !completedSets[k] };
+    setCompletedSets(next);
+    writeJSON(storageKey, next);
+    if (next[k] && settings.restTimerAuto) setRestSignal((s) => s + 1);
+    const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
+    if (next[k] && done === totalSets && totalSets > 0) setShowComplete(true);
+  };
+
+  const choosePr = (exerciseId, inc) => {
+    const next = { ...prIncrements, [exerciseId]: inc };
     setPrIncrements(next);
-    try {
-      localStorage.setItem(`workout-${key}-${scheduledWorkoutId}-1rm`, JSON.stringify(next));
-    } catch {}
+    writeJSON(`${storageKey}-1rm`, next);
   };
 
-  const getPrAttemptWeight = (exercise) => {
-    const increment = prIncrements[exercise.id];
-    const current = parseFloat(exercise.oneRM);
-    return increment && current ? current + increment : null;
+  const attemptWeight = (exercise) => {
+    const inc = prIncrements[exercise.id];
+    const cur = Number(exercise.oneRM);
+    return inc && cur ? cur + inc : null;
   };
 
-  const toggleSetCompletion = async (exerciseId, setIndex) => {
-    if (isPastDate || isCompleted) return; // Don't allow changes for past dates or completed workouts
-
-    const setKey = `${exerciseId}-${setIndex}`;
-    const newCompletedSets = {
-      ...completedSets,
-      [setKey]: !completedSets[setKey],
-    };
-
-    setCompletedSets(newCompletedSets);
-
-    // Save to localStorage
-    const storageKey = `workout-${key}-${scheduledWorkoutId}`;
-    localStorage.setItem(storageKey, JSON.stringify(newCompletedSets));
-
-    // Check if all sets are now completed
-    if (scheduledWorkout) {
-      let totalSets = 0;
-      let completedCount = 0;
-
-      scheduledWorkout.exerciseIds?.forEach((exId) => {
-        const details = getExerciseDetails(exId);
-        if (details) {
-          details.plan.forEach((_, i) => {
-            totalSets++;
-            if (newCompletedSets[`${exId}-${i}`]) {
-              completedCount++;
-            }
-          });
-        }
-      });
-
-      // If all sets are completed, ask user to confirm
-      if (completedCount === totalSets && totalSets > 0) {
-        setLastToggledSet(setKey);
-        setShowCompleteModal(true);
-      }
-    }
-  };
-
-  const handleSelectWorkout = (workoutId) => {
-    const newWorkoutId = workoutId === "none" ? null : workoutId;
-
-    // If removing a workout on today, show confirmation
-    // For future days, allow removal without confirmation
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const currentDateOnly = new Date(currentDate);
-    currentDateOnly.setHours(0, 0, 0, 0);
-    const isToday = currentDateOnly.getTime() === today.getTime();
-
-    if (newWorkoutId === null && scheduledWorkoutId !== null && isToday) {
-      setShowRemoveWorkoutModal(true);
-      return;
-    }
-
-    // Only call onSetWorkout if there's an actual change
-    if (scheduledWorkoutId !== newWorkoutId) {
-      onSetWorkout(key, newWorkoutId);
-    }
-    setShowWorkoutPicker(false);
-  };
-
-  const handleConfirmRemoveWorkout = () => {
-    onSetWorkout(key, null);
-    setShowWorkoutPicker(false);
-    setShowRemoveWorkoutModal(false);
-  };
-
-  const handleOpenWorkoutPicker = () => {
-    if (workouts.length === 0) {
-      setShowNoWorkoutsModal(true);
-      return;
-    }
-    setShowWorkoutPicker(true);
-  };
-
-  const handleConfirmComplete = async () => {
-    setIsCompletingWorkout(true);
-    const result = await saveSchedule(key, scheduledWorkoutId, {
-      completed: true,
-      completedAt: new Date().toISOString(),
-    });
-
+  const finish = async () => {
+    setBusy(true);
+    const result = await saveSchedule(key, workoutId, { completed: true, completedAt: isPast ? new Date(`${key}T18:00:00`).toISOString() : new Date().toISOString() });
     if (result) {
-      toast.success("Workout completed!");
-      setLastToggledSet(null);
-      setShowCompleteModal(false);
-    } else {
-      toast.error("There was an error completing your workout");
-      setShowCompleteModal(false);
-    }
-    setIsCompletingWorkout(false);
-  };
-
-  const handleCancelComplete = () => {
-    if (lastToggledSet) {
-      const newCompletedSets = {
-        ...completedSets,
-        [lastToggledSet]: false,
-      };
-      setCompletedSets(newCompletedSets);
-
-      // Update localStorage
-      const storageKey = `workout-${key}-${scheduledWorkoutId}`;
-      localStorage.setItem(storageKey, JSON.stringify(newCompletedSets));
-
-      setLastToggledSet(null);
-    }
-    setShowCompleteModal(false);
-  };
-
-  const handleConfirmNavigate = () => {
-    setShowNoWorkoutsModal(false);
-    navigate("/workouts");
-    setShouldOpenAddWorkout(true);
-  };
-
-  const handleOpen1RMUpdate = (exerciseId) => {
-    const exercise = exercises.find((e) => e.id === exerciseId);
-    if (exercise) {
-      setSelected1RMExercise(exercise);
-      setNew1RMValue(getPrAttemptWeight(exercise) || exercise.oneRM || "");
-      setShow1RMUpdateModal(true);
-    }
-  };
-
-  const handleOpen6RMUpdate = (exerciseId, field = "sixRM") => {
-    const exercise = exercises.find((e) => e.id === exerciseId);
-    if (exercise) {
-      setSelected6RMExercise(exercise);
-      setRmField(field);
-      setNew6RMValue(exercise[field] || "");
-      setShow6RMUpdateModal(true);
-    }
-  };
-
-  const rmLabel = rmField === "threeRM" ? "3RM" : "6RM";
-
-  const handleUpdate1RM = async () => {
-    if (!selected1RMExercise || !new1RMValue) {
-      toast.error("Please enter a valid 1RM value");
-      return;
-    }
-    setIsUpdating1RM(true);
-
-    updateExercise(selected1RMExercise.id, "oneRM", new1RMValue);
-
-    // Wait for the update to complete (updateExercise is async internally)
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    // Track the updated 1RM value for this exercise
-    const updatedValues = {
-      ...updated1RMValues,
-      [selected1RMExercise.id]: new1RMValue
-    };
-    setUpdated1RMValues(updatedValues);
-
-    // Reset state and close modal after update completes
-    setIsUpdating1RM(false);
-    setSelected1RMExercise(null);
-    setNew1RMValue("");
-    setShow1RMUpdateModal(false);
-
-    // Check if all exercises have been updated
-    if (scheduledWorkout?.is_1rm) {
-      const allExercisesUpdated = scheduledWorkout.exerciseIds.every(
-        (exId) => updatedValues[exId] !== undefined
+      saveSession(
+        key,
+        workout,
+        items.map(({ exercise, format, plan }) => ({
+          exercise_id: exercise.id,
+          name: exercise.name,
+          format: format.name,
+          sets: plan.map((s, i) => ({ reps: s.reps, weight: s.weight, kind: s.kind, done: !!completedSets[`${exercise.id}-${i}`] })),
+        }))
       );
+      toast.success("Workout complete 💪");
+    } else {
+      toast.error("Couldn't save — check your connection");
+    }
+    setBusy(false);
+    setShowComplete(false);
+  };
 
-      if (allExercisesUpdated) {
-        // All exercises have been updated, auto-complete the workout
-        const result = await saveSchedule(key, scheduledWorkoutId, {
-          completed: true,
-          completedAt: new Date().toISOString(),
-        });
+  const undoComplete = async () => {
+    const result = await saveSchedule(key, workoutId, { completed: false });
+    if (result) toast.success("Marked as not done");
+  };
 
-        if (result) {
-          toast.success("All 1RM values updated! Workout completed!");
-          // Reset updated values
-          setUpdated1RMValues({});
-        }
-      }
+  const saveRm = async () => {
+    const { exercise, basis, value, test } = rmModal;
+    if (!value || Number(value) <= 0) return toast.error(`Enter a valid ${basis.short}`);
+    setBusy(true);
+    const ok = await updateExerciseFields(exercise.id, { [basis.field]: value }, { silent: true });
+    setBusy(false);
+    if (!ok) return;
+    toast.success(`${exercise.name} ${basis.short} → ${formatWeight(value, settings)}`);
+    setRmModal(null);
+    if (test) {
+      const next = { ...tested, [exercise.id]: value };
+      setTested(next);
+      const testItems = items.filter((it) => it.source === "test");
+      const othersDone = items
+        .filter((it) => it.source !== "test")
+        .every((it) => it.plan.every((_, i) => completedSets[`${it.exercise.id}-${i}`]));
+      if (testItems.every((it) => next[it.exercise.id] !== undefined) && othersDone) setShowComplete(true);
     }
   };
 
-  const handleUpdate6RM = async () => {
-    if (!selected6RMExercise || !new6RMValue) {
-      toast.error(`Please enter a valid ${rmLabel} value`);
-      return;
-    }
-    setIsUpdating6RM(true);
-
-    updateExercise(selected6RMExercise.id, rmField, new6RMValue);
-
-    // Wait for the update to complete
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    // Reset state and close modal
-    setIsUpdating6RM(false);
-    setSelected6RMExercise(null);
-    setNew6RMValue("");
-    setShow6RMUpdateModal(false);
+  const progress = (exercise, basis, increment) => {
+    const current = Number(exercise[basis.field]);
+    const value = roundTo(current + increment, settings.rounding);
+    setRmModal({ exercise, basis, value: String(value), test: false });
   };
 
-  const handlePrevDay = () => {
-    if (currentDayIndex > 0) onDayChange(currentDayIndex - 1);
-  };
-
-  const handleNextDay = () => {
-    if (currentDayIndex < 6) onDayChange(currentDayIndex + 1);
-  };
+  const dayLabel = date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
   return (
     <>
-      <Modal
-        isOpen={showNoWorkoutsModal}
-        onClose={() => setShowNoWorkoutsModal(false)}
-        onConfirm={handleConfirmNavigate}
-        message="There are no workouts created. Please create a workout first."
-        confirmText="Create Workout"
+      <RestTimer startSignal={restSignal} seconds={settings.restSeconds} />
+      <WorkoutPicker
+        open={showPicker}
+        onClose={() => setShowPicker(false)}
+        date={date}
+        currentId={workoutId}
+        onPick={(id) => {
+          setShowPicker(false);
+          if (id !== workoutId) setScheduleWorkout(key, id);
+        }}
       />
       <Modal
-        isOpen={showCompleteModal}
-        onClose={handleCancelComplete}
-        onConfirm={handleConfirmComplete}
-        title="Done with your workout?"
-        message="Great job! If you're done with your workout, we'll mark it as complete and update your progress."
-        confirmText={
-          isCompletingWorkout ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg
-                className="animate-spin h-4 w-4"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                ></circle>
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
-            </span>
-          ) : (
-            "Finish Workout"
-          )
-        }
-        cancelText="Return to Workout"
-        confirmDisabled={isCompletingWorkout}
+        isOpen={showComplete}
+        onClose={() => setShowComplete(false)}
+        onConfirm={finish}
+        title={isPast ? "Log this workout as done?" : "Done with your workout?"}
+        message={isPast ? "We'll count it toward your streak." : "Nice work. We'll mark it complete and save it to your history."}
+        confirmText={busy ? "Saving…" : "Finish workout"}
+        cancelText="Not yet"
+        confirmDisabled={busy}
       />
-      <Modal
-        isOpen={showRemoveWorkoutModal}
-        onClose={() => setShowRemoveWorkoutModal(false)}
-        onConfirm={handleConfirmRemoveWorkout}
-        title="Remove Workout?"
-        message="Are you sure you want to remove this workout? Any progress you've made will be lost."
-        confirmText="Remove Workout"
-        cancelText="Cancel"
-        danger={true}
-      />
-      <Modal
-        isOpen={show1RMUpdateModal}
-        onClose={() => setShow1RMUpdateModal(false)}
-        onConfirm={handleUpdate1RM}
-        title="Update 1RM Value"
-        confirmText={
-          isUpdating1RM ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg
-                className="animate-spin h-4 w-4"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                ></circle>
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
-            </span>
-          ) : (
-            "Update 1RM"
-          )
-        }
-        cancelText="Cancel"
-        confirmDisabled={isUpdating1RM}
-        variant="primary"
-      >
-        <p className="text-gray-dark mb-4">
-          Enter your new 1RM for{" "}
-          <span className="text-black font-bold">
-            {selected1RMExercise?.name}
-          </span>
-        </p>
-        <input
-          type="number"
-          value={new1RMValue}
-          onChange={(e) => setNew1RMValue(e.target.value)}
-          placeholder="Enter 1RM (lbs)"
-          className="input w-full mb-6"
-          autoFocus
-        />
-      </Modal>
-      <Modal
-        isOpen={show6RMUpdateModal}
-        onClose={() => setShow6RMUpdateModal(false)}
-        onConfirm={handleUpdate6RM}
-        title={`Update ${rmLabel} Value`}
-        confirmText={
-          isUpdating6RM ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg
-                className="animate-spin h-4 w-4"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                ></circle>
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
-            </span>
-          ) : (
-            `Update ${rmLabel}`
-          )
-        }
-        cancelText="Cancel"
-        confirmDisabled={isUpdating6RM}
-        variant="primary"
-      >
-        <p className="text-gray-dark mb-4">
-          Enter your new {rmLabel} for{" "}
-          <span className="text-black font-bold">
-            {selected6RMExercise?.name}
-          </span>
-        </p>
-        <input
-          type="number"
-          value={new6RMValue}
-          onChange={(e) => setNew6RMValue(e.target.value)}
-          placeholder={`Enter ${rmLabel} (lbs)`}
-          className="input w-full mb-6"
-          autoFocus
-        />
-      </Modal>
-      <div className="space-y-4">
-        <div className="flex justify-between items-center">
-          <button
-            onClick={handlePrevDay}
-            disabled={currentDayIndex === 0}
-            className={`sm p-3 rounded-sm transition-all duration-150 shadow-none ${
-              currentDayIndex === 0
-                ? "bg-gray-light text-gray border-gray-light cursor-not-allowed hover:bg-gray-light hover:text-gray hover:border-gray-light"
-                : "text-white"
-            }`}
-            style={
-              currentDayIndex !== 0
-                ? {
-                    background:
-                      "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)",
-                  }
-                : {}
-            }
-            onMouseEnter={(e) => {
-              if (currentDayIndex !== 0)
-                e.currentTarget.style.filter = "brightness(0.9)";
-            }}
-            onMouseLeave={(e) => {
-              if (currentDayIndex !== 0) e.currentTarget.style.filter = "";
-            }}
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+      <Sheet open={!!rmModal} onClose={() => setRmModal(null)} title={rmModal ? `Update ${rmModal.basis.short}` : ""}>
+        {rmModal && (
+          <div className="space-y-4">
+            <p className="text-gray-dark">
+              New {rmModal.basis.label.toLowerCase()} for <strong className="text-black">{rmModal.exercise.name}</strong>. Every set's weight updates from this.
+            </p>
+            <WeightInput basisKey={rmModal.basis.key} value={rmModal.value} onChange={(v) => setRmModal({ ...rmModal, value: v })} autoFocus showHelp={false} />
+            <button className="btn w-full" onClick={saveRm} disabled={busy}>
+              {busy ? "Saving…" : `Save ${rmModal.basis.short}`}
+            </button>
+          </div>
+        )}
+      </Sheet>
+      <Sheet open={plateFor !== null} onClose={() => setPlateFor(null)} title={plateFor !== null ? `Load ${formatWeight(plateFor, settings)}` : ""}>
+        {plateFor !== null && <PlateCalculator weight={plateFor} />}
+      </Sheet>
 
-          <h3
-            className={`${
-              isPastDate && !isCompleted && scheduledWorkout
-                ? "text-gray"
-                : isCompleted
-                ? "text-success"
-                : ""
-            }`}
-          >
-            {dayName}, {month} {dayNum}
-          </h3>
-
-          <button
-            onClick={handleNextDay}
-            disabled={currentDayIndex === 6}
-            className={`sm p-3 rounded-sm transition-all duration-150 shadow-none ${
-              currentDayIndex === 6
-                ? "bg-gray-light text-gray border-gray-light cursor-not-allowed hover:bg-gray-light hover:text-gray hover:border-gray-light"
-                : "text-white"
-            }`}
-            style={
-              currentDayIndex !== 6
-                ? {
-                    background:
-                      "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)",
-                  }
-                : {}
-            }
-            onMouseEnter={(e) => {
-              if (currentDayIndex !== 6)
-                e.currentTarget.style.filter = "brightness(0.9)";
-            }}
-            onMouseLeave={(e) => {
-              if (currentDayIndex !== 6) e.currentTarget.style.filter = "";
-            }}
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
+      {/* Day navigation */}
+      <div className="flex justify-between items-center mb-4">
+        <button
+          onClick={() => onDayChange(currentDayIndex - 1)}
+          aria-label="Previous day"
+          className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <div className="text-center">
+          <h3 className={isCompleted ? "text-success" : ""}>{isToday ? "Today" : dayLabel}</h3>
+          {isToday && <p className="text-xs text-gray-dark">{dayLabel}</p>}
         </div>
+        <button
+          onClick={() => onDayChange(currentDayIndex + 1)}
+          aria-label="Next day"
+          className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light"
+        >
+          <ChevronRight className="w-5 h-5" />
+        </button>
+      </div>
 
-        <div className="relative">
-          {showWorkoutPicker && workouts.length > 0 ? (
-            <div className="">
-              <div className="flex justify-between items-center mb-3">
-                <div className="font-semibold text-black">Select a workout</div>
-                <button
-                  onClick={() => setShowWorkoutPicker(false)}
-                  className="text-gray-dark rounded-sm hover:text-danger p-3 h-auto w-auto transition-all duration-150 text-lg"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="space-y-2">
-                <button
-                  onClick={() => handleSelectWorkout("none")}
-                  className={`w-full px-3 py-2 text-left text-sm border rounded-sm transition ${
-                    scheduledWorkoutId == null
-                      ? "border-primary text-white"
-                      : "bg-white border-gray text-black hover:bg-gray-light"
-                  }`}
-                  style={
-                    scheduledWorkoutId == null
-                      ? {
-                          background:
-                            "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)",
-                        }
-                      : {}
-                  }
-                >
-                  No workout
-                </button>
-                {workouts.map((workout) => (
-                  <button
-                    key={workout.id}
-                    onClick={() => handleSelectWorkout(workout.id)}
-                    className={`w-full px-3 py-2 text-left text-sm border rounded-sm transition ${
-                      workout.id === scheduledWorkoutId
-                        ? "border-primary text-white"
-                        : "bg-white border-gray text-black hover:bg-gray-light"
-                    }`}
-                    style={
-                      workout.id === scheduledWorkoutId
-                        ? {
-                            background:
-                              "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)",
-                          }
-                        : {}
-                    }
-                  >
-                    {workout.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : scheduledWorkout ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <h4
-                  className={`text-xl font-bold ${
-                    isPastDate && !isCompleted
-                      ? "text-gray"
-                      : isCompleted
-                      ? "text-success"
-                      : "text-black"
-                  }`}
-                >
-                  {scheduledWorkout.name}
-                </h4>
-                {!isPastDate && !isCompleted && (
-                  <button
-                    onClick={() => setShowWorkoutPicker(true)}
-                    className="text-sm text-gray-dark hover:text-primary transition relative pt-1"
-                  >
-                    Change
-                  </button>
-                )}
-                {isPastDate && !isCompleted && (
-                  <p className="text-danger">Workout Incomplete</p>
-                )}
-                {isCompleted && (
-                  <p className="text-success">Workout Complete!</p>
-                )}
-              </div>
-
-              {!isPastDate && !isCompleted && (
-                <label className="flex items-start gap-3 cursor-pointer w-fit">
-                  <input
-                    type="checkbox"
-                    checked={isDeload}
-                    onChange={(e) => setDeload(key, e.target.checked)}
-                    className="w-5 h-5 cursor-pointer"
-                  />
-                  <div>
-                    <span className="text-md font-semibold text-black">
-                      Deload
-                    </span>
-                    <p className="font-normal text-gray-dark text-sm">
-                      Lighten today's weights by 25%
-                    </p>
-                  </div>
-                </label>
-              )}
-
-              <div className="space-y-6 relative">
-                {isFutureDate && (
-                  <div className="absolute inset-0 bg-gray-dark/50 z-10 flex items-center justify-center rounded-lg">
-                    <p className="text-white text-lg font-bold">You can't complete this workout yet</p>
-                  </div>
-                )}
-                {scheduledWorkout.exerciseIds?.map((exerciseId) => {
-                  const details = getExerciseDetails(exerciseId);
-                  if (!details) return null;
-                  const { exercise, plan } = details;
-                  const benchVariant = getBenchVariant(exercise, scheduledWorkout);
-                  const canEditRM =
-                    !exercise.bodyweight && !exercise.same_weight && !isPastDate && !isCompleted;
-                  // Rep-max field the "Update" button edits, if this exercise's program uses one
-                  const editableRM =
-                    benchVariant === "threes"
-                      ? "threeRM"
-                      : benchVariant === "reverse" || (!benchVariant && exercise.type === "reverse")
-                        ? "sixRM"
-                        : null;
-                  const rmTip =
-                    benchVariant === "reverse"
-                      ? "💡 If you reach 8 reps on all 3 working sets, add 5 pounds to your 6 rep max."
-                      : benchVariant === "threes"
-                        ? "💡 If you reach 5 reps on all 3 working sets, add 5 pounds to your 3 rep max."
-                        : "💡 If you reach 8 reps on Set 4, update your 6 rep max by 5 pounds for every extra rep you did.";
-
-                  // Check if all warmup sets are completed (sets 0-5 for 1RM mode)
-                  const preTestSetsCompleted =
-                    scheduledWorkout?.is_1rm &&
-                    plan
-                      .slice(0, 6)
-                      .every((_, i) => completedSets[`${exerciseId}-${i}`]);
-
-                  // Check if this exercise has had its 1RM updated
-                  const has1RMUpdated = updated1RMValues[exerciseId] !== undefined;
-
-                  // Chosen PR attempt weight (current 1RM + 5 or 10), once picked
-                  const prAttemptWeight = scheduledWorkout?.is_1rm ? getPrAttemptWeight(exercise) : null;
-                  const canChoosePr =
-                    scheduledWorkout?.is_1rm && preTestSetsCompleted && !isCompleted && !isPastDate && !has1RMUpdated;
-
-                  // Check if all sets for this exercise are completed
-                  const allSetsCompleted = plan.every((_, i) => completedSets[`${exerciseId}-${i}`]);
-
-                    return (
-                    <div
-                      key={exerciseId}
-                      className={`border-l-4 pl-4 ${
-                      isPastDate && !isCompleted
-                        ? "border-danger"
-                        : isCompleted || has1RMUpdated || allSetsCompleted
-                        ? "border-success"
-                        : "border-primary"
-                      }${
-                      scheduledWorkout && isFutureDate ? " p-4" : ""
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 mb-2">
-                      <h5
-                        className={`text-lg font-bold ${
-                        isPastDate && !isCompleted
-                          ? "text-gray"
-                          : isCompleted
-                          ? "text-success"
-                          : "text-black"
-                        }`}
-                      >
-                        {exercise.name}
-                      </h5>
-                      {editableRM && canEditRM && (
-                        <button
-                        onClick={() => handleOpen6RMUpdate(exerciseId, editableRM)}
-                        className="btn btn-sm btn-secondary"
-                        >
-                        Update {editableRM === "threeRM" ? "3RM" : "6RM"}
-                        </button>
-                      )}
-                      </div>
-                      {editableRM && canEditRM && (
-                      <p className="text-xs text-gray-dark mb-3 font-mono italic">
-                        {rmTip}
-                      </p>
-                      )}
-                      <div className="space-y-1 text-sm text-black">
-                      {plan.map((set, i) => {
-                        const setKey = `${exerciseId}-${i}`;
-                        const isSetCompleted = completedSets[setKey];
-                        const isDisabled = isPastDate || isCompleted;
-
-                        // Show 1RM test indicator before the 105% PR attempt set (index 6)
-                        const show1RMIndicator =
-                        scheduledWorkout?.is_1rm && i === 6;
-
-                        return (
-                        <React.Fragment key={i}>
-                          {show1RMIndicator && (
-                          <div className="flex items-center gap-2 py-2 my-2">
-                            <div className={`flex-1 border-t-2 ${has1RMUpdated ? "border-success" : "border-primary"}`}></div>
-                            <span className={`text-xs font-bold px-2 ${has1RMUpdated ? "text-success" : "text-primary"}`}>
-                            1RM PR ATTEMPT
-                            </span>
-                            <div className={`flex-1 border-t-2 ${has1RMUpdated ? "border-success" : "border-primary"}`}></div>
-                          </div>
-                          )}
-                          {show1RMIndicator && canChoosePr && (
-                          <div className="mb-3 text-center">
-                            <p className="text-sm text-black mb-2">
-                            How much over your current PR ({exercise.oneRM} lbs)?
-                            </p>
-                            <div className="flex justify-center gap-2">
-                            {[5, 10].map((inc) => (
-                              <button
-                              key={inc}
-                              onClick={() => choosePrIncrement(exerciseId, inc)}
-                              className={`btn btn-sm ${
-                                prIncrements[exerciseId] === inc ? "text-white" : "btn-secondary"
-                              }`}
-                              style={
-                                prIncrements[exerciseId] === inc
-                                ? { background: "linear-gradient(135deg, #BC3908 0%, #F6AA1C 100%)" }
-                                : {}
-                              }
-                              >
-                              +{inc} lbs
-                              </button>
-                            ))}
-                            </div>
-                          </div>
-                          )}
-                          {show1RMIndicator && prAttemptWeight && (
-                          <p className="text-center text-sm font-bold text-primary mb-2">
-                            Attempt: {prAttemptWeight} lbs
-                          </p>
-                          )}
-                          <div
-                          className={`flex items-center gap-2 ${
-                            isDisabled ? "opacity-60" : has1RMUpdated && !isSetCompleted ? "opacity-40" : ""
-                          }`}
-                          >
-                          <input
-                            type="checkbox"
-                            checked={isSetCompleted || false}
-                            onChange={() =>
-                            toggleSetCompletion(exerciseId, i)
-                            }
-                            disabled={isDisabled || has1RMUpdated}
-                            className={`w-4 h-4 ${
-                            isDisabled || has1RMUpdated
-                              ? "cursor-not-allowed"
-                              : "cursor-pointer"
-                            }`}
-                            style={
-                            isCompleted || allSetsCompleted
-                              ? { accentColor: "#567335" }
-                              : {}
-                            }
-                          />
-                          <div
-                            className={`flex justify-between flex-1 ${
-                            isSetCompleted
-                              ? "line-through opacity-50"
-                              : ""
-                            }`}
-                          >
-                            <span>Set {i + 1}:</span>
-                            <span className="font-medium">
-                            {exercise.bodyweight
-                              ? `Bodyweight${exercise.set_notes ? ` — ${exercise.set_notes}` : ""}`
-                              : exercise.same_weight
-                              ? `${set.weight} lbs${exercise.set_notes ? ` — ${exercise.set_notes}` : ""}`
-                              : `${show1RMIndicator && prAttemptWeight ? prAttemptWeight : set.weight} lbs × ${set.reps} reps`}
-                            </span>
-                          </div>
-                          </div>
-                        </React.Fragment>
-                        );
-                      })}
-                      </div>
-                      {scheduledWorkout?.is_1rm && !isCompleted && !isPastDate && preTestSetsCompleted && (
-                      has1RMUpdated ? (
-                        <div className="mt-3 px-3 py-2 bg-success/10 text-success text-sm rounded-sm border border-success">
-                        New 1RM - {updated1RMValues[exerciseId]} lbs
-                        </div>
-                      ) : (
-                        <button
-                        onClick={() => handleOpen1RMUpdate(exerciseId)}
-                        className="btn btn-sm text-white mt-3"
-                        style={{
-                          background:
-                          "linear-gradient(135deg, #619624 0%, #86bd48 100%)",
-                        }}
-                        >
-                        Update 1RM Value
-                        </button>
-                      )
-                      )}
-                    </div>
-                    );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              {isPastDate ? (
-                <div className="text-gray-dark">
-                  This day is in the past - you can't schedule a workout here
-                </div>
-              ) : (
-                <>
-                  <div className="text-gray-dark mb-4">
-                    No workout scheduled
-                  </div>
-                  <button
-                    onClick={handleOpenWorkoutPicker}
-                    className="btn btn-primary px-4 py-2"
-                  >
-                    Add Workout
-                  </button>
-                </>
-              )}
-            </div>
+      {!workout ? (
+        <div className="text-center py-10">
+          <Moon className="w-8 h-8 mx-auto text-gray-dark mb-2" />
+          <p className="font-semibold">Rest day</p>
+          {!isPast && (
+            <button onClick={() => setShowPicker(true)} className="btn btn-sm mt-4">
+              {workouts.length ? "Add a workout" : "Create a workout"}
+            </button>
           )}
         </div>
-      </div>
+      ) : (
+        <div className="space-y-5">
+          {/* Workout header */}
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h4 className="text-xl flex items-center gap-2">
+                {workout.name}
+                {workout.is_1rm && (
+                  <span className="text-[10px] uppercase tracking-wider bg-secondary/20 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
+                    <Target className="w-3 h-3" /> 1RM test
+                  </span>
+                )}
+              </h4>
+              <p className="text-sm text-gray-dark">
+                {doneSets}/{totalSets} sets
+                {isDeload ? " · Deload (−25%)" : ""}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {isCompleted ? (
+                <>
+                  <span className="text-success font-semibold inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-5 h-5" /> Complete
+                  </span>
+                  <button onClick={undoComplete} className="text-xs text-gray-dark inline-flex items-center gap-1 hover:text-black">
+                    <Undo2 className="w-3 h-3" /> Undo
+                  </button>
+                </>
+              ) : isPast ? (
+                <>
+                  <span className="text-danger text-sm">Missed</span>
+                  <button onClick={() => setShowComplete(true)} className="btn btn-sm btn-secondary">
+                    Log as done
+                  </button>
+                </>
+              ) : (
+                <button onClick={() => setShowPicker(true)} className="text-sm text-gray-dark hover:text-primary">
+                  Change
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Progress bar */}
+          <div className="h-2 rounded-full bg-gray-light overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label="Sets completed">
+            <div className="h-full bg-success transition-all" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
+          </div>
+
+          {!locked && (
+            <label className="flex items-center gap-3 cursor-pointer w-fit">
+              <input type="checkbox" checked={isDeload} onChange={(e) => setDeload(key, e.target.checked)} className="w-5 h-5" />
+              <span>
+                <span className="font-semibold">Deload</span>
+                <span className="text-sm text-gray-dark"> — lighten today's weights by 25%</span>
+              </span>
+            </label>
+          )}
+          {isFuture && <p className="text-sm bg-gray-light rounded-md px-3 py-2">Preview — you can check off sets on {date.toLocaleDateString("en-US", { weekday: "long" })}.</p>}
+
+          {items.map(({ exercise, format, baseFormat, source, basis, basisValue, plan, topSetIndex }) => {
+            const isTest = source === "test";
+            const missing = basis.field && basisValue === null;
+            const warmupsDone = isTest && plan.slice(0, format.attemptIndex).every((_, i) => completedSets[`${exercise.id}-${i}`]);
+            const attempt = isTest ? attemptWeight(exercise) : null;
+            const testedValue = tested[exercise.id];
+            const exDone = plan.every((_, i) => completedSets[`${exercise.id}-${i}`]) || testedValue !== undefined;
+            const canEdit = !isPast && !isCompleted;
+            const inc = Number(baseFormat?.progression?.increment) || 0;
+
+            return (
+              <section key={exercise.id} className={`border-l-4 pl-4 ${exDone ? "border-success" : isPast && !isCompleted ? "border-danger" : "border-primary"}`}>
+                <div className="flex items-start justify-between gap-3 mb-1">
+                  <div className="min-w-0">
+                    <h5 className="text-lg truncate">{exercise.name}</h5>
+                    <p className={`text-xs ${source === "override" ? "text-primary" : "text-gray-dark"}`}>
+                      {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : format.name}
+                      {!isTest && basis.field && basisValue !== null ? ` · ${basis.short} ${formatWeight(basisValue, settings)}` : ""}
+                    </p>
+                  </div>
+                  {canEdit && basis.field && !isTest && !missing && (
+                    <button onClick={() => setRmModal({ exercise, basis, value: String(basisValue ?? ""), test: false })} className="btn btn-sm btn-secondary shrink-0">
+                      Update {basis.short}
+                    </button>
+                  )}
+                </div>
+
+                {missing && <MissingWeight exercise={exercise} basis={basis} disabled={isPast} />}
+
+                <ol className="space-y-1 text-sm">
+                  {plan.map((set, i) => {
+                    const k = `${exercise.id}-${i}`;
+                    const checked = !!completedSets[k];
+                    const isAttempt = isTest && i === format.attemptIndex;
+                    const weight = isAttempt && attempt ? attempt : set.weight;
+                    const fade = isTest && testedValue !== undefined && !checked;
+                    return (
+                      <React.Fragment key={i}>
+                        {isAttempt && (
+                          <li className="py-2" aria-hidden={false}>
+                            <div className="flex items-center gap-2">
+                              <div className={`flex-1 border-t-2 ${testedValue !== undefined ? "border-success" : "border-primary"}`} />
+                              <span className={`text-xs font-bold ${testedValue !== undefined ? "text-success" : "text-primary"}`}>1RM PR ATTEMPT</span>
+                              <div className={`flex-1 border-t-2 ${testedValue !== undefined ? "border-success" : "border-primary"}`} />
+                            </div>
+                            {warmupsDone && canEdit && testedValue === undefined && (
+                              <div className="text-center mt-2">
+                                <p className="text-sm mb-2">How much over your current PR ({formatWeight(exercise.oneRM, settings)})?</p>
+                                <div className="flex justify-center gap-2">
+                                  {[5, 10].map((n) => (
+                                    <button
+                                      key={n}
+                                      onClick={() => choosePr(exercise.id, n)}
+                                      aria-pressed={prIncrements[exercise.id] === n}
+                                      className={`btn btn-sm ${prIncrements[exercise.id] === n ? "" : "btn-secondary"}`}
+                                    >
+                                      +{n} {settings.units === "kg" ? "kg" : "lbs"}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {attempt && <p className="text-center text-sm font-bold text-primary mt-2">Attempt: {formatWeight(attempt, settings)}</p>}
+                          </li>
+                        )}
+                        <li className={`flex items-center gap-3 ${fade ? "opacity-40" : ""}`}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={locked || fade}
+                            onChange={() => toggleSet(exercise.id, i)}
+                            aria-label={`Set ${i + 1} of ${exercise.name}`}
+                            className="w-5 h-5 shrink-0"
+                            style={isCompleted ? { accentColor: "#619624" } : undefined}
+                          />
+                          <span className={`flex-1 flex items-center justify-between gap-2 py-1.5 ${checked ? "line-through opacity-50" : ""}`}>
+                            <span className="flex items-center gap-2">
+                              Set {i + 1}
+                              {set.kind !== "work" && (
+                                <span className={`text-[10px] uppercase tracking-wider rounded px-1 no-underline ${i === topSetIndex ? "bg-primary/10 text-primary" : "bg-gray-light text-gray-dark"}`}>
+                                  {SET_KINDS[set.kind]?.label}
+                                </span>
+                              )}
+                            </span>
+                            <span className="font-medium text-right">
+                              {weight !== null && weight !== undefined ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPlateFor(weight)}
+                                  className="underline decoration-dotted underline-offset-4 hover:text-primary"
+                                  title="Show plates"
+                                >
+                                  {formatWeight(weight, settings)}
+                                </button>
+                              ) : basis.key === "none" ? (
+                                "Bodyweight"
+                              ) : (
+                                "—"
+                              )}
+                              {set.reps !== null && set.reps !== undefined ? ` × ${set.reps}` : set.notes ? ` — ${set.notes}` : ""}
+                            </span>
+                          </span>
+                        </li>
+                      </React.Fragment>
+                    );
+                  })}
+                </ol>
+
+                {isTest && canEdit && warmupsDone &&
+                  (testedValue !== undefined ? (
+                    <p className="mt-3 px-3 py-2 bg-success/10 text-success text-sm rounded-md border border-success">New 1RM — {formatWeight(testedValue, settings)}</p>
+                  ) : (
+                    <button
+                      onClick={() => setRmModal({ exercise, basis: { ...basis, key: "oneRM", field: "oneRM", short: "1RM", label: "1 Rep Max" }, value: String(attempt || exercise.oneRM || ""), test: true })}
+                      className="btn btn-sm mt-3"
+                    >
+                      Save 1RM result
+                    </button>
+                  ))}
+
+                {!isTest && canEdit && basis.field && !missing && (format.progression?.tip || inc > 0) && (
+                  <div className="mt-2 flex items-center justify-between gap-3 flex-wrap">
+                    {format.progression?.tip && <p className="text-xs text-gray-dark flex-1">💡 {format.progression.tip}</p>}
+                    {inc > 0 && (
+                      <button onClick={() => progress(exercise, basis, inc)} className="text-xs text-success font-semibold inline-flex items-center gap-1 hover:underline">
+                        <TrendingUp className="w-3.5 h-3.5" /> Hit it? +{inc} to {basis.short}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          {!locked && doneSets > 0 && doneSets < totalSets && (
+            <button onClick={() => setShowComplete(true)} className="btn btn-secondary w-full">
+              Finish early
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 };
