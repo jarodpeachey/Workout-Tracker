@@ -4,25 +4,22 @@ import { Timer, X, Plus, Minus } from "lucide-react";
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /**
- * Floating rest timer. Start it by changing `startSignal` (e.g. a counter
- * bumped each time a set is checked off).
+ * Floating rest timer. Start it by passing a new `request`
+ * ({ id, seconds, timer: "light" | "heavy" }) — e.g. each time a set is checked off.
  */
-const RestTimer = ({ startSignal, seconds = 120 }) => {
+const RestTimer = ({ request }) => {
   const [remaining, setRemaining] = useState(0);
   const [running, setRunning] = useState(false);
+  const [timer, setTimer] = useState("heavy");
   const endRef = useRef(0);
-  const first = useRef(true);
 
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (!startSignal) return;
-    endRef.current = Date.now() + seconds * 1000;
-    setRemaining(seconds);
+    if (!request?.id || !request.seconds) return;
+    endRef.current = Date.now() + request.seconds * 1000;
+    setRemaining(request.seconds);
+    setTimer(request.timer);
     setRunning(true);
-  }, [startSignal, seconds]);
+  }, [request?.id]);
 
   useEffect(() => {
     if (!running) return;
@@ -54,9 +51,10 @@ const RestTimer = ({ startSignal, seconds = 120 }) => {
     <div
       role="timer"
       aria-live="polite"
-      className={`fixed left-1/2 -translate-x-1/2 bottom-24 z-40 flex items-center gap-3 px-4 py-2 rounded-full shadow-lg text-white ${done ? "bg-success" : "bg-black"}`}
+      className={`fixed left-1/2 -translate-x-1/2 bottom-24 z-40 flex items-center gap-3 px-4 py-2 rounded-full shadow-lg ${done ? "bg-success text-on-accent" : "bg-black text-white"}`}
     >
       <Timer className="w-4 h-4" />
+      <span className="text-[10px] uppercase tracking-wider opacity-80">{timer === "light" ? "Light rest" : "Heavy rest"}</span>
       <span className="font-mono text-lg tabular-nums min-w-[3.5rem] text-center">{done ? "Go!" : fmt(remaining)}</span>
       {!done && (
         <>

@@ -10,7 +10,7 @@
 import { createClient } from "@supabase/supabase-js";
 import fs from "fs";
 import path from "path";
-import { migrateAccount } from "../src/lib/accountMigration.js";
+import { migrateAccount, backfillHistory } from "../src/lib/accountMigration.js";
 
 const email = process.argv[2];
 if (!email) {
@@ -78,22 +78,10 @@ const migrated = migrateAccount({ user_id: user.id, profile: profiles[0], exerci
 // Mirror migration 002: schedules get an explicit `date` column.
 const schedulesMigrated = schedules.map((s) => ({ ...s, date: s.date || s.id }));
 
-// Seed starting values + an initial history point per tracked field (what the migration's backfill does).
-const TRACKED = [["oneRM", "oneRM"], ["sixRM", "sixRM"], ["threeRM", "threeRM"], ["same_weight_value", "weight"]];
+// Initial history points per tracked field (what the migration's backfill does).
 const history = liftHistory.length
   ? liftHistory
-  : migrated.exercises.flatMap((ex) =>
-      TRACKED.filter(([col]) => ex[col] !== null && ex[col] !== undefined).flatMap(([col, field]) => {
-        const startCol = { oneRM: "starting_onerm", sixRM: "starting_sixrm" }[col];
-        const start = startCol ? ex[startCol] : null;
-        const points = [];
-        if (start !== null && start !== undefined && Number(start) !== Number(ex[col])) {
-          points.push({ id: `${ex.id}-${field}-start`, user_id: user.id, exercise_id: ex.id, field, value: Number(start), recorded_at: ex.created_at });
-        }
-        points.push({ id: `${ex.id}-${field}-now`, user_id: user.id, exercise_id: ex.id, field, value: Number(ex[col]), recorded_at: ex.updated_at || ex.created_at });
-        return points;
-      })
-    );
+  : backfillHistory(migrated.exercises, { userId: user.id, accountCreatedAt: user.created_at });
 
 const seed = {
   generated_at: new Date().toISOString(),

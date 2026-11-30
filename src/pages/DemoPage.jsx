@@ -84,7 +84,7 @@ const DemoPage = () => {
   };
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: '#0a0a0a' }}>
+    <div className="min-h-screen theme-light" style={{ backgroundColor: '#0a0a0a' }}>
       {/* Header */}
       <div className="h-20 backdrop-blur-md bg-black/80 border-b-2 border-primary/20 flex items-center justify-between px-6">
         <img src={logo} alt="Project 1,000" className="h-12" />

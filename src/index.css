@@ -2,10 +2,80 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  /* chart tokens (light only — the app has no dark theme yet) */
+/* ===========================================================================
+   THEME TOKENS
+   Neutrals are RGB channels so Tailwind opacity modifiers (bg-white/50) work.
+   "white" = card surface, "black" = ink. Dark mode follows the OS unless the
+   user picks Light/Dark in Settings (sets data-theme on <html>).
+   =========================================================================== */
+:root,
+.theme-light {
+  color-scheme: light;
+  --c-white: 255 255 255;
+  --c-black: 21 21 21;
+  --c-gray: 198 198 198;
+  --c-gray-dark: 112 112 112;
+  --c-gray-light: 236 236 236;
+  --page-bg: #eaebeb;
+  --btn-secondary-bg: rgba(0, 0, 0, 0.13);
+  --btn-secondary-bg-hover: rgba(0, 0, 0, 0.21);
+  --card-shadow: 0 1px 20px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  /* charts (dataviz-validated per theme) */
   --text-muted: #707070;
   --grid: #c6c6c6;
+  --grid-soft: #ececec;
+  --tooltip-bg: #151515;
+  --tooltip-ink: #ffffff;
+  --lift-bench: #2a78d6;
+  --lift-squat: #bc3908;
+  --lift-deadlift: #1baf7a;
+  --lift-deadlift-ink: #0b0b0b;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-white: 28 28 30;
+  --c-black: 236 236 236;
+  --c-gray: 64 64 68;
+  --c-gray-dark: 160 160 166;
+  --c-gray-light: 44 44 48;
+  --page-bg: #121214;
+  --btn-secondary-bg: rgba(255, 255, 255, 0.1);
+  --btn-secondary-bg-hover: rgba(255, 255, 255, 0.18);
+  --card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.6);
+  --text-muted: #a0a0a6;
+  --grid: #4a4a50;
+  --grid-soft: #2c2c30;
+  --tooltip-bg: #ececec;
+  --tooltip-ink: #151515;
+  --lift-bench: #3987e5;
+  --lift-squat: #bc3908;
+  --lift-deadlift: #199e70;
+  --lift-deadlift-ink: #0b0b0b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-white: 28 28 30;
+    --c-black: 236 236 236;
+    --c-gray: 64 64 68;
+    --c-gray-dark: 160 160 166;
+    --c-gray-light: 44 44 48;
+    --page-bg: #121214;
+    --btn-secondary-bg: rgba(255, 255, 255, 0.1);
+    --btn-secondary-bg-hover: rgba(255, 255, 255, 0.18);
+    --card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.6);
+    --text-muted: #a0a0a6;
+    --grid: #4a4a50;
+    --grid-soft: #2c2c30;
+    --tooltip-bg: #ececec;
+    --tooltip-ink: #151515;
+    --lift-bench: #3987e5;
+    --lift-squat: #bc3908;
+    --lift-deadlift: #199e70;
+    --lift-deadlift-ink: #0b0b0b;
+  }
 }
 
 @layer base {
@@ -20,7 +90,7 @@
   }
   html,
   body {
-    background-color: #eaebeb;
+    background-color: var(--page-bg);
   }
   /* Custom scrollbar styling */
   body::-webkit-scrollbar {
@@ -30,16 +100,16 @@
     background: transparent !important;
   }
   body::-webkit-scrollbar-thumb {
-    background: #c6c6c6 !important;
+    background: rgb(var(--c-gray)) !important;
     border-radius: 1px !important;
   }
   body::-webkit-scrollbar-thumb:hover {
-    background: #adadad !important;
+    background: rgb(var(--c-gray-dark)) !important;
   }
   /* Firefox scrollbar */
   body {
     scrollbar-width: thin;
-    scrollbar-color: #c6c6c6 transparent;
+    scrollbar-color: rgb(var(--c-gray)) transparent;
   }
   h1 {
     @apply text-black font-bold tracking-tight font-heading;
@@ -123,9 +193,10 @@
 
   .btn,
   .btn.btn-primary {
-    @apply text-white rounded-md px-8 py-3 text-[14px] font-medium uppercase tracking-wider transition-all duration-150 active:scale-[0.97];
+    color: #ffffff; /* constant white on the brand gradient, both themes */
+    @apply rounded-md px-8 py-3 text-[14px] font-medium uppercase tracking-wider transition-all duration-150 active:scale-[0.97];
     background: linear-gradient(135deg, #bc3908 0%, #f6aa1c 100%);
-    box-shadow: 4px 4px 20px -10px rgb(110, 110, 110);
+    box-shadow: 4px 4px 20px -10px rgba(110, 110, 110, 0.6);
   }
   .btn.btn-primary:hover {
     filter: brightness(0.9);
@@ -134,10 +205,10 @@
   .btn.btn-secondary {
     @apply bg-gray-light text-black rounded-md px-8 py-3 text-[14px] font-medium uppercase tracking-wider transition-all duration-150 active:scale-[0.97];
     box-shadow: none;
-    background: #00000022;
+    background: var(--btn-secondary-bg);
   }
   .btn.btn-secondary:hover {
-    background: #00000036;
+    background: var(--btn-secondary-bg-hover);
     box-shadow: 4px 4px 20px -16px rgb(58, 58, 58);
   }
 
@@ -164,15 +235,16 @@
     box-shadow: none;
   }
   .tab:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: rgb(var(--c-black) / 0.05);
     transform: none;
   }
   .tab.active {
-    @apply text-white font-medium;
+    color: #ffffff;
+    @apply font-medium;
     background: linear-gradient(135deg, #bc3908 0%, #f6aa1c 100%);
   }
   .tab.active:hover {
-    @apply text-white;
+    color: #ffffff;
     background: linear-gradient(135deg, #bc3908 0%, #f6aa1c 100%);
     filter: brightness(0.9);
   }
@@ -209,7 +281,7 @@
 
   .card {
     @apply bg-white rounded-lg shadow-sm border border-gray p-6;
-    box-shadow: 0 1px 20px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+    box-shadow: var(--card-shadow);
   }
 
   .card.card-sm {
@@ -251,4 +323,20 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-primary;
+}
+
+/* Getting-started walkthrough: next step slides in from the right, back from the left */
+@keyframes slide-in-right {
+  from { transform: translateX(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes slide-in-left {
+  from { transform: translateX(-40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.slide-in-right { animation: slide-in-right 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.slide-in-left { animation: slide-in-left 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-in-right,
+  .slide-in-left { animation: none; }
 }

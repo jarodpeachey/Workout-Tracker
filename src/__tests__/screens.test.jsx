@@ -73,12 +73,61 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     expect(within(dialog).getByText("Bench 3x3-5 in this workout")).toBeTruthy();
   });
 
+  it("Advanced tab: change a warm-up % and the workout plan follows", async () => {
+    renderAt("/exercises");
+    const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
+    fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    // Basics has the light/heavy picker
+    expect(within(card).getByRole("radiogroup", { name: "Rest timer" })).toBeTruthy();
+    fireEvent.click(within(card).getByRole("radio", { name: /Light/ }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Advanced" }));
+    const pct = within(card).getByLabelText("Set 1 percent");
+    expect(pct.value).toBe("30");
+    fireEvent.change(pct, { target: { value: "40" } });
+    // 40% of 6RM 210 = 84 -> 85
+    expect(within(card).getAllByRole("row")[1].textContent).toMatch(/85 lbs/);
+    await waitFor(
+      async () => {
+        const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
+        expect(data.set_overrides).toEqual({ reverse: [{ pct: 40 }] });
+        expect(data.rest_timer).toBe("light");
+      },
+      { timeout: 4000 }
+    );
+  });
+
+  it("settings: two rest timers and an appearance switch that applies dark mode", async () => {
+    renderAt("/settings");
+    const timers = await screen.findByRole("region", { name: "Rest timers" }, { timeout: 4000 });
+    expect(within(timers).getByLabelText("Light rest")).toBeTruthy();
+    expect(within(timers).getByLabelText("Heavy rest")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    fireEvent.click(screen.getByRole("radio", { name: "Match my device" }));
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  });
+
   it("format builder previews against a real exercise", async () => {
     renderAt("/settings/formats");
     fireEvent.click(await screen.findByRole("button", { name: "Edit Top Set + Back-Off Sets" }, { timeout: 4000 }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Top Set + Back-Off Sets" });
     expect(within(dialog).getByText(/3 warm-ups · 1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%/)).toBeTruthy();
     expect(within(dialog).getByText("Preview")).toBeTruthy();
+  });
+});
+
+describe("sign out from the top nav", () => {
+  it("asks to confirm, then returns to the landing page", async () => {
+    renderAt("/schedule");
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }, { timeout: 4000 }));
+    const dialog = await screen.findByText("Sign out?");
+    expect(dialog).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    expect(screen.queryByText("Sign out?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    const modal = (await screen.findByText("Sign out?")).closest(".card");
+    fireEvent.click(within(modal).getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText("Simple pricing", {}, { timeout: 4000 })).toBeTruthy();
   });
 });
 

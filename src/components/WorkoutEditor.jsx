@@ -33,8 +33,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
     const q = query.trim().toLowerCase();
     return exercises
       .filter((e) => !selected.includes(e.id))
-      .filter((e) => !q || e.name.toLowerCase().includes(q) || getExerciseCategory(e).toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .filter((e) => !q || e.name.toLowerCase().includes(q) || getExerciseCategory(e).toLowerCase().includes(q));
   }, [exercises, selected, query]);
 
   const move = (i, dir) => {

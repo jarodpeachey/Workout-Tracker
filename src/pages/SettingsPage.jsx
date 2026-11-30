@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert } from "lucide-react";
+import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { resetSandbox } from "../sandbox/fakeSupabase";
@@ -11,6 +11,8 @@ import { BIG3, findBig3Exercise } from "../lib/stats";
 import { BILLING_ENABLED, PRICE_LABEL } from "../lib/billing";
 import { startCheckout, openBillingPortal, deleteAccount } from "../lib/billingApi";
 import FormatBuilder from "../components/FormatBuilder";
+import DatabaseNotice from "../components/DatabaseNotice";
+import { THEMES, getThemePref, applyTheme } from "../lib/theme";
 import Sheet from "../components/Sheet";
 
 const Section = ({ id, title, description, children }) => (
@@ -168,6 +170,7 @@ const SettingsPage = () => {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState("");
   const [prefs, setPrefs] = useState(settings);
+  const [theme, setTheme] = useState(getThemePref());
   useEffect(() => setPrefs(settings), [settings]);
 
   useEffect(() => {
@@ -191,7 +194,8 @@ const SettingsPage = () => {
       units: prefs.units,
       rounding: Number(prefs.rounding) || UNIT_PRESETS[prefs.units].rounding,
       goalTotal: Number(prefs.goalTotal) || UNIT_PRESETS[prefs.units].goalTotal,
-      restSeconds: Math.max(15, Number(prefs.restSeconds) || 120),
+      restLightSeconds: Math.max(15, Number(prefs.restLightSeconds) || 60),
+      restHeavySeconds: Math.max(15, Number(prefs.restHeavySeconds) || 180),
       restTimerAuto: !!prefs.restTimerAuto,
       barWeight: Number(prefs.barWeight) || UNIT_PRESETS[prefs.units].barWeight,
     });
@@ -245,6 +249,7 @@ const SettingsPage = () => {
   return (
     <div className="max-w-3xl mx-auto p-4 pt-6 space-y-5">
       <h2>Settings</h2>
+      <DatabaseNotice />
 
       <Section id="billing" title="Subscription">
         {!BILLING_ENABLED ? (
@@ -312,20 +317,64 @@ const SettingsPage = () => {
             </label>
             <input id="bar" type="number" value={prefs.barWeight} onChange={(e) => setPrefs({ ...prefs, barWeight: e.target.value })} className="w-full" />
           </div>
-          <div>
-            <label htmlFor="rest" className="block mb-1">
-              Rest timer (seconds)
-            </label>
-            <input id="rest" type="number" min="15" step="15" value={prefs.restSeconds} onChange={(e) => setPrefs({ ...prefs, restSeconds: e.target.value })} className="w-full" />
-          </div>
-          <label className="flex items-center gap-3 cursor-pointer sm:mt-7">
-            <input type="checkbox" checked={!!prefs.restTimerAuto} onChange={(e) => setPrefs({ ...prefs, restTimerAuto: e.target.checked })} className="w-5 h-5" />
-            Start the rest timer when I check off a set
-          </label>
         </div>
         <button className="btn btn-sm mt-4" onClick={savePrefs}>
           Save preferences
         </button>
+      </Section>
+
+      <Section
+        id="timers"
+        title="Rest timers"
+        description="Two timers: warm-up sets always use Light. Each exercise picks Light or Heavy for its working sets (on the Exercises page)."
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {[
+            ["restLightSeconds", "Light", "Accessories, isolation work and warm-ups"],
+            ["restHeavySeconds", "Heavy", "Big compound lifts and heavy sets"],
+          ].map(([key, label, help]) => (
+            <div key={key}>
+              <label htmlFor={key} className="block mb-1">
+                {label} rest
+              </label>
+              <p className="text-xs text-gray-dark mb-1">{help}</p>
+              <select id={key} value={prefs[key]} onChange={(e) => setPrefs({ ...prefs, [key]: Number(e.target.value) })} className="w-full">
+                {[30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600].map((s) => (
+                  <option key={s} value={s}>
+                    {s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+          <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
+            <input type="checkbox" checked={!!prefs.restTimerAuto} onChange={(e) => setPrefs({ ...prefs, restTimerAuto: e.target.checked })} className="w-5 h-5" />
+            Start the rest timer automatically when I check off a set
+          </label>
+        </div>
+        <button className="btn btn-sm mt-4" onClick={savePrefs}>
+          Save timers
+        </button>
+      </Section>
+
+      <Section id="appearance" title="Appearance">
+        <div className="grid grid-cols-3 gap-2 max-w-md" role="radiogroup" aria-label="Theme">
+          {THEMES.map(([value, label]) => (
+            <button
+              key={value}
+              role="radio"
+              aria-checked={theme === value}
+              onClick={() => {
+                setTheme(value);
+                applyTheme(value);
+              }}
+              className={`rounded-md border px-3 py-2 text-sm ${theme === value ? "border-primary bg-primary/10 font-semibold" : "border-gray hover:bg-gray-light"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-dark mt-2">Saved on this device.</p>
       </Section>
 
       <Section id="big3" title="Big 3 lifts" description="Which exercises count toward your total. We guess from the names; change them here.">
@@ -342,9 +391,7 @@ const SettingsPage = () => {
                 className="w-full"
               >
                 <option value="">— Not tracked —</option>
-                {[...exercises]
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map((ex) => (
+                {exercises.map((ex) => (
                     <option key={ex.id} value={ex.id}>
                       {ex.name}
                     </option>
@@ -376,6 +423,9 @@ const SettingsPage = () => {
           <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={exportData}>
             <Download className="w-4 h-4" /> Export my data
           </button>
+          <Link to="/?tour=1" className="btn btn-sm btn-secondary flex items-center gap-2">
+            <Sparkles className="w-4 h-4" /> Replay getting-started guide
+          </Link>
           <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={logout}>
             <LogOut className="w-4 h-4" /> Sign out
           </button>

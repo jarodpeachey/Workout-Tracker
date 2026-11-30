@@ -40,7 +40,7 @@ const WorkoutsPage = () => {
             </button>
           </div>
         ) : (
-          [...workouts].sort((a, b) => a.name.localeCompare(b.name)).map((w) => <CustomWorkoutCard key={w.id} workout={w} />)
+          workouts.map((w) => <CustomWorkoutCard key={w.id} workout={w} />)
         )}
       </div>
     </div>

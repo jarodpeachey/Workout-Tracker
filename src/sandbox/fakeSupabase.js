@@ -15,6 +15,24 @@ const STORAGE_KEY = "p1k-sandbox-db-v1";
 
 const seedFile = seedData?.user ? seedData : null;
 
+// Column defaults from the migrated schema, so inserted rows look like Postgres's
+const DEFAULTS = {
+  profiles: () => ({ settings: {}, lift_total: 0 }),
+  exercises: () => ({
+    bodyweight: false,
+    same_weight: false,
+    set_overrides: {},
+    rest_timer: null,
+    format_id: null,
+    category: null,
+    starting_threerm: null,
+    starting_weight: null,
+  }),
+  workouts: () => ({ format_overrides: {}, is_1rm: false, bench_variant: "upf" }),
+  schedules: () => ({ completed: false, deload: false, completed_at: null }),
+  formats: () => ({ progression: {} }),
+};
+
 const TABLES = ["profiles", "exercises", "workouts", "schedules", "formats", "lift_history", "subscriptions", "workout_sessions"];
 
 const uuid = () =>
@@ -26,8 +44,11 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 
 const emptyDb = () => ({ users: [], currentUserId: null, tables: Object.fromEntries(TABLES.map((t) => [t, []])) });
 
+const seedVersion = seedFile?.generated_at || null;
+
 const buildSeedDb = () => {
   const db = emptyDb();
+  db.seedVersion = seedVersion;
   if (seedFile?.user) {
     db.users.push(seedFile.user);
     db.currentUserId = seedFile.user.id;
@@ -41,8 +62,11 @@ const loadDb = () => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const db = JSON.parse(raw);
-      for (const t of TABLES) db.tables[t] = db.tables[t] || [];
-      return db;
+      // A re-seeded account replaces the old local copy automatically
+      if (db.seedVersion === seedVersion) {
+        for (const t of TABLES) db.tables[t] = db.tables[t] || [];
+        return db;
+      }
     }
   } catch {
     /* storage unavailable */
@@ -63,6 +87,39 @@ export const resetSandbox = () => {
   db = buildSeedDb();
   save();
 };
+
+// ---------------------------------------------------------------------------
+// Legacy-schema simulation (tests): behave like a database where the
+// migrations haven't run, with the same errors PostgREST/Postgres return.
+// ---------------------------------------------------------------------------
+let schema = { missingTables: [], missingColumns: {}, noUserDateConstraint: false };
+
+/** e.g. simulateLegacySchema() = the production schema before migrations 001/002. */
+export const simulateLegacySchema = (on = true) => {
+  schema = on
+    ? {
+        missingTables: ["formats", "lift_history", "subscriptions"],
+        missingColumns: {
+          exercises: ["format_id", "category", "rest_timer", "set_overrides", "starting_threerm", "starting_weight"],
+          workouts: ["format_overrides"],
+          profiles: ["settings"],
+        },
+        noUserDateConstraint: true,
+      }
+    : { missingTables: [], missingColumns: {}, noUserDateConstraint: false };
+};
+
+/** Replace the sandbox contents (tests). */
+export const loadSandboxFixture = ({ user, tables }) => {
+  db = emptyDb();
+  db.seedVersion = seedVersion;
+  db.users.push(user);
+  db.currentUserId = user.id;
+  for (const t of TABLES) db.tables[t] = clone(tables[t] || []);
+  save();
+};
+
+export const sandboxTable = (name) => clone(db.tables[name] || []);
 
 export const sandboxInfo = () => ({
   seeded: !!seedFile?.user,
@@ -186,7 +243,34 @@ class Query {
 
   exec() {
     const rows = db.tables[this.table];
-    if (!rows) return { data: null, error: { message: `relation "${this.table}" does not exist`, code: "42P01" }, status: 404 };
+    if (!rows || schema.missingTables.includes(this.table)) {
+      return { data: null, error: { message: `Could not find the table 'public.${this.table}' in the schema cache`, code: "PGRST205" }, status: 404 };
+    }
+    const missingCols = schema.missingColumns[this.table] || [];
+    if (["insert", "upsert", "update"].includes(this.op) && missingCols.length) {
+      const written = this.op === "update" ? [this.payload] : this.payload;
+      const bad = written.flatMap((p) => Object.keys(p || {})).find((k) => missingCols.includes(k));
+      if (bad) return { data: null, error: { message: `Could not find the '${bad}' column of '${this.table}' in the schema cache`, code: "PGRST204" }, status: 400 };
+    }
+    if (this.op === "upsert" && schema.noUserDateConstraint && this.table === "schedules" && this.conflict.join(",") === "user_id,date") {
+      return { data: null, error: { message: "there is no unique or exclusion constraint matching the ON CONFLICT specification", code: "42P10" }, status: 400 };
+    }
+    const result = this.execInner(rows);
+    if (result.data) {
+      // Like Postgres: columns that exist always come back (with their defaults,
+      // even on rows seeded before the column was added); legacy databases
+      // don't return columns they don't have.
+      const shape = (r) => {
+        const withDefaults = { ...(DEFAULTS[this.table]?.() || {}), ...r };
+        for (const k of Object.keys(withDefaults)) if (withDefaults[k] === undefined) withDefaults[k] = null;
+        return missingCols.length ? Object.fromEntries(Object.entries(withDefaults).filter(([k]) => !missingCols.includes(k))) : withDefaults;
+      };
+      result.data = Array.isArray(result.data) ? result.data.map(shape) : shape(result.data);
+    }
+    return result;
+  }
+
+  execInner(rows) {
     const match = (r) => this.filters.every((f) => f(r));
     let out = [];
     const now = new Date().toISOString();
@@ -203,7 +287,7 @@ class Query {
           if (this.table === "exercises") afterExerciseWrite(existing, prev);
           out.push(existing);
         } else {
-          const row = { id: uuid(), created_at: now, ...clone(input) };
+          const row = { id: uuid(), created_at: now, ...(DEFAULTS[this.table]?.() || {}), ...clone(input) };
           if (this.table === "exercises") afterExerciseWrite(row, null);
           rows.push(row);
           out.push(row);

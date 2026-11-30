@@ -52,6 +52,20 @@ alter table public.exercises add column if not exists category         text;
 alter table public.exercises add column if not exists starting_threerm numeric;
 alter table public.exercises add column if not exists starting_weight  numeric;
 
+-- Which rest timer working sets use. Warm-up sets always use 'light'.
+-- NULL = app default from the exercise library (compound barbell lifts = heavy).
+-- Timer lengths live in profiles.settings (restLightSeconds / restHeavySeconds).
+alter table public.exercises add column if not exists rest_timer text;
+alter table public.exercises drop constraint if exists exercises_rest_timer_check;
+alter table public.exercises add constraint exercises_rest_timer_check check (rest_timer in ('light', 'heavy'));
+
+-- "Advanced" tab: this exercise's own % / reps per set, kept per format so
+-- switching formats doesn't lose tweaks. Only changed fields are stored:
+--   { "<format id>": [ {"pct": 35}, null, {"pct": 80, "reps": "4"} ] }
+alter table public.exercises add column if not exists set_overrides jsonb not null default '{}'::jsonb;
+alter table public.exercises drop constraint if exists exercises_set_overrides_object;
+alter table public.exercises add constraint exercises_set_overrides_object check (jsonb_typeof(set_overrides) = 'object');
+
 -- Per-workout format overrides: { "<exercise id>": "<format id>" }.
 -- Generalises the bench-only `bench_variant` column to any exercise.
 alter table public.workouts add column if not exists format_overrides jsonb not null default '{}'::jsonb;
@@ -328,18 +342,27 @@ update public.exercises set starting_threerm = "threeRM"         where starting_
 update public.exercises set starting_weight  = same_weight_value where starting_weight  is null and same_weight_value is not null;
 
 -- One statement so the NOT EXISTS guard sees the pre-backfill state (idempotent on re-run).
+-- Dates (mirror of backfillHistory() in src/lib/accountMigration.js):
+--   start point   = exercise created_at, else the account's creation date
+--   current point = updated_at if it's after the start, else now()
+--   (never the same instant, so progress charts span real time)
 insert into public.lift_history (user_id, exercise_id, field, value, recorded_at)
 select e.user_id, e.id, v.field, v.value, v.at
   from public.exercises e
+  left join auth.users u on u.id = e.user_id
+ cross join lateral (select coalesce(e.created_at, u.created_at, now()) as start_at) s
+ cross join lateral (select case when e.updated_at > s.start_at then e.updated_at else now() end as current_at) c
  cross join lateral (values
-   -- starting point (only when it differs from today's value)
-   ('oneRM',   e.starting_onerm,    coalesce(e.created_at, now()), e."oneRM" is distinct from e.starting_onerm),
-   ('sixRM',   e.starting_sixrm,    coalesce(e.created_at, now()), e."sixRM" is distinct from e.starting_sixrm),
+   -- starting points (only when different from today's value)
+   ('oneRM',   e.starting_onerm,    s.start_at, e."oneRM"           is distinct from e.starting_onerm),
+   ('sixRM',   e.starting_sixrm,    s.start_at, e."sixRM"           is distinct from e.starting_sixrm),
+   ('threeRM', e.starting_threerm,  s.start_at, e."threeRM"         is distinct from e.starting_threerm),
+   ('weight',  e.starting_weight,   s.start_at, e.same_weight_value is distinct from e.starting_weight),
    -- current values
-   ('oneRM',   e."oneRM",           coalesce(e.updated_at, e.created_at, now()), true),
-   ('sixRM',   e."sixRM",           coalesce(e.updated_at, e.created_at, now()), true),
-   ('threeRM', e."threeRM",         coalesce(e.updated_at, e.created_at, now()), true),
-   ('weight',  e.same_weight_value, coalesce(e.updated_at, e.created_at, now()), true)
+   ('oneRM',   e."oneRM",           c.current_at, true),
+   ('sixRM',   e."sixRM",           c.current_at, true),
+   ('threeRM', e."threeRM",         c.current_at, true),
+   ('weight',  e.same_weight_value, c.current_at, true)
  ) v(field, value, at, include)
  where v.include and v.value is not null
    and not exists (select 1 from public.lift_history h where h.exercise_id = e.id);

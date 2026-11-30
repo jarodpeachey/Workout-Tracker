@@ -11,6 +11,7 @@ import WorkoutPicker from "./WorkoutPicker";
 import WeightInput from "./WeightInput";
 import PlateCalculator from "./PlateCalculator";
 import RestTimer from "./RestTimer";
+import { restAfterSet, getRestTimer } from "../lib/rest";
 
 const readJSON = (k, fallback) => {
   try {
@@ -91,7 +92,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
   const [plateFor, setPlateFor] = useState(null);
   const [showComplete, setShowComplete] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
-  const [restSignal, setRestSignal] = useState(0);
+  const [restRequest, setRestRequest] = useState(null);
   const [busy, setBusy] = useState(false);
 
   // Exercises with their plan for this day
@@ -125,7 +126,13 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
     const next = { ...completedSets, [k]: !completedSets[k] };
     setCompletedSets(next);
     writeJSON(storageKey, next);
-    if (next[k] && settings.restTimerAuto) setRestSignal((s) => s + 1);
+    if (next[k] && settings.restTimerAuto) {
+      const item = items.find((it) => it.exercise.id === exerciseId);
+      if (item) {
+        const { timer, seconds } = restAfterSet(item.exercise, item.plan[i]?.kind, settings);
+        setRestRequest({ id: Date.now(), timer, seconds });
+      }
+    }
     const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
     if (next[k] && done === totalSets && totalSets > 0) setShowComplete(true);
   };
@@ -199,7 +206,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
 
   return (
     <>
-      <RestTimer startSignal={restSignal} seconds={settings.restSeconds} />
+      <RestTimer request={restRequest} />
       <WorkoutPicker
         open={showPicker}
         onClose={() => setShowPicker(false)}
@@ -347,6 +354,16 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
                       {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : format.name}
                       {!isTest && basis.field && basisValue !== null ? ` · ${basis.short} ${formatWeight(basisValue, settings)}` : ""}
                     </p>
+                    {(() => {
+                      const t = getRestTimer(exercise);
+                      const s = t === "light" ? settings.restLightSeconds : settings.restHeavySeconds;
+                      return (
+                        <p className="text-[11px] text-gray-dark">
+                          {t === "light" ? "Light" : "Heavy"} rest {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+                          {format.customized ? " · custom %" : ""}
+                        </p>
+                      );
+                    })()}
                   </div>
                   {canEdit && basis.field && !isTest && !missing && (
                     <button onClick={() => setRmModal({ exercise, basis, value: String(basisValue ?? ""), test: false })} className="btn btn-sm btn-secondary shrink-0">

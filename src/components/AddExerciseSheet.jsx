@@ -3,6 +3,8 @@ import { Search, Check, Plus, ChevronLeft } from "lucide-react";
 import Sheet from "./Sheet";
 import FormatSelect from "./FormatSelect";
 import WeightInput from "./WeightInput";
+import RestTimerPicker from "./RestTimerPicker";
+import { defaultRestTimerFor } from "../lib/rest";
 import PlanPreview from "./PlanPreview";
 import { useWorkout } from "../context/WorkoutContext";
 import { CATEGORIES, searchLibrary, isAlreadyAdded, matchLibraryExercise } from "../lib/exerciseLibrary";
@@ -25,6 +27,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       name: item?.name || customName,
       category: item?.category || "Other",
       format_id: item?.format || "reverse",
+      rest_timer: item?.rest || defaultRestTimerFor(customName),
       weight: "",
       notes: item?.format === "standard" ? "8-12 reps" : item?.format === "bodyweight" ? "3 sets to failure" : "",
     });
@@ -63,6 +66,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       format_id: draft.format_id,
       type: ["reverse", "tensets"].includes(draft.format_id) ? draft.format_id : "reverse",
       set_notes: format?.usesNotes ? draft.notes || null : null,
+      rest_timer: draft.rest_timer,
     };
     if (basis?.field && draft.weight !== "") row[basis.field] = draft.weight;
     const created = await addExercise(row);
@@ -196,6 +200,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
             {basis?.field && (
               <WeightInput basisKey={basis.key} value={draft.weight} onChange={(v) => setDraft({ ...draft, weight: v })} />
             )}
+            <RestTimerPicker exercise={{ name: draft.name }} value={draft.rest_timer} onChange={(t) => setDraft({ ...draft, rest_timer: t })} />
             {format?.usesNotes && (
               <div>
                 <label htmlFor="ex-notes" className="block mb-1">

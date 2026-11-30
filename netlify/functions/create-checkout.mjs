@@ -11,7 +11,9 @@ export default async (req) => {
   const admin = adminClient();
   const mode = env("STRIPE_MODE", false) === "payment" ? "payment" : "subscription";
 
-  const { data: sub } = await admin.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle();
+  const { data: sub, error: subError } = await admin.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle();
+  // Don't take money we can't record: billing needs migration 001's subscriptions table
+  if (subError) return json(503, { error: "Billing isn't set up yet. Please try again later." });
   if (sub?.status === "active" || sub?.status === "lifetime") return json(400, { error: "You already have access." });
 
   // Reuse one Stripe customer per user

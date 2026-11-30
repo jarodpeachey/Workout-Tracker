@@ -40,8 +40,7 @@ const ProfilePage = () => {
           const pct = current && starting ? ((current - starting) / starting) * 100 : null;
           return { ex, basis, current, starting, pct, history };
         })
-        .filter(Boolean)
-        .sort((a, b) => (b.pct ?? -Infinity) - (a.pct ?? -Infinity) || a.ex.name.localeCompare(b.ex.name)),
+        .filter(Boolean), // exercises arrive A–Z from context
     [exercises, liftHistory, customFormats, settings.rounding]
   );
 
@@ -90,9 +89,7 @@ const ProfilePage = () => {
               {selected.ex.name} <span className="text-gray-dark font-normal text-base">· {selected.basis.label}</span>
             </h3>
             <select aria-label="Choose exercise" value={selected.ex.id} onChange={(e) => setSelectedId(e.target.value)} className="input-sm max-w-full">
-              {[...rows]
-                .sort((a, b) => a.ex.name.localeCompare(b.ex.name))
-                .map((r) => (
+              {rows.map((r) => (
                   <option key={r.ex.id} value={r.ex.id}>
                     {r.ex.name}
                   </option>
@@ -144,7 +141,7 @@ const ProfilePage = () => {
                       {r.pct === null ? "—" : `${r.pct > 0 ? "+" : ""}${r.pct.toFixed(1)}%`}
                     </td>
                     <td className="py-2 px-2 hidden sm:table-cell">
-                      <Sparkline points={r.history} width={90} height={24} color="#888888" label={r.ex.name} format={(v) => formatWeight(v, settings)} />
+                      <Sparkline points={r.history} width={90} height={24} color="var(--text-muted)" label={r.ex.name} format={(v) => formatWeight(v, settings)} />
                     </td>
                   </tr>
                 ))}

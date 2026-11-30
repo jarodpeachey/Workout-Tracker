@@ -1,7 +1,9 @@
 // Starter programs offered during onboarding. Exercise names must exist in
 // EXERCISE_LIBRARY so they get categories and sensible default formats.
 
-export const PROGRAMS = [
+import { byName } from "./sort.js";
+
+export const PROGRAMS = byName([
   {
     id: "fullbody",
     name: "Full Body",
@@ -35,7 +37,7 @@ export const PROGRAMS = [
       { name: "Legs", exercises: ["Squat", "Leg Press", "Hamstring Curl", "Leg Extension", "Calf Raise"] },
     ],
   },
-];
+]);
 
 /** Unique workout templates of a program (drops "repeat" entries). */
 export const programTemplates = (program) => program.workouts.filter((w) => w.exercises);

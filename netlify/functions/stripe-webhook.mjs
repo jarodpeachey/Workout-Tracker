@@ -16,8 +16,13 @@ const STATUS_MAP = {
   paused: "canceled",
 };
 
-const upsert = (admin, row) =>
-  admin.from("subscriptions").upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+// Throws if the write fails (e.g. the subscriptions table doesn't exist yet),
+// so the handler returns 500 and Stripe retries the event for up to 3 days
+// instead of the payment silently never being recorded.
+const upsert = async (admin, row) => {
+  const { error } = await admin.from("subscriptions").upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) throw new Error(`subscriptions upsert failed: ${error.message}`);
+};
 
 const userIdForCustomer = async (admin, stripe, customerId, metadataUserId) => {
   if (metadataUserId) return metadataUserId;
@@ -56,26 +61,31 @@ export default async (req) => {
     return json(400, { error: `Webhook signature verification failed: ${err.message}` });
   }
 
-  switch (event.type) {
-    case "checkout.session.completed": {
-      const session = event.data.object;
-      const userId = session.client_reference_id || session.metadata?.user_id;
-      if (!userId) break;
-      if (session.mode === "payment" && session.payment_status === "paid") {
-        // One-time purchase model: buying once = lifetime access
-        await upsert(admin, { user_id: userId, status: "lifetime", stripe_customer_id: session.customer });
-      } else if (session.subscription) {
-        await syncSubscription(admin, stripe, await stripe.subscriptions.retrieve(session.subscription));
+  try {
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = event.data.object;
+        const userId = session.client_reference_id || session.metadata?.user_id;
+        if (!userId) break;
+        if (session.mode === "payment" && session.payment_status === "paid") {
+          // One-time purchase model: buying once = lifetime access
+          await upsert(admin, { user_id: userId, status: "lifetime", stripe_customer_id: session.customer });
+        } else if (session.subscription) {
+          await syncSubscription(admin, stripe, await stripe.subscriptions.retrieve(session.subscription));
+        }
+        break;
       }
-      break;
+      case "customer.subscription.created":
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted":
+        await syncSubscription(admin, stripe, event.data.object);
+        break;
+      default:
+        break;
     }
-    case "customer.subscription.created":
-    case "customer.subscription.updated":
-    case "customer.subscription.deleted":
-      await syncSubscription(admin, stripe, event.data.object);
-      break;
-    default:
-      break;
+  } catch (err) {
+    console.error(`stripe-webhook ${event.type} ${event.id}:`, err.message);
+    return json(500, { error: "Couldn't record this event yet; Stripe will retry." });
   }
   return json(200, { received: true });
 };

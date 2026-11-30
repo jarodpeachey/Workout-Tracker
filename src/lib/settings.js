@@ -5,7 +5,8 @@ export const DEFAULT_SETTINGS = {
   rounding: 5, // plate rounding increment
   goalTotal: 1000, // big-3 total goal
   big3: {}, // { bench, squat, deadlift } -> exercise id (falls back to name matching)
-  restSeconds: 120, // default rest timer
+  restLightSeconds: 60, // light rest timer (warm-ups + exercises set to Light)
+  restHeavySeconds: 180, // heavy rest timer (exercises set to Heavy)
   restTimerAuto: true, // start rest timer when a set is checked off
   barWeight: 45, // for the plate calculator
   onboardedAt: null,
@@ -16,11 +17,16 @@ export const UNIT_PRESETS = {
   kg: { units: "kg", rounding: 2.5, goalTotal: 455, barWeight: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25] },
 };
 
-export const withDefaults = (settings) => ({
-  ...DEFAULT_SETTINGS,
-  ...(settings && typeof settings === "object" ? settings : {}),
-  big3: { ...(settings?.big3 || {}) },
-});
+export const withDefaults = (settings) => {
+  const s = settings && typeof settings === "object" ? settings : {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...s,
+    // Older accounts had a single timer; it becomes the heavy one
+    restHeavySeconds: Number(s.restHeavySeconds) || Number(s.restSeconds) || DEFAULT_SETTINGS.restHeavySeconds,
+    big3: { ...(s.big3 || {}) },
+  };
+};
 
 export const unitLabel = (settings) => (settings?.units === "kg" ? "kg" : "lbs");
 

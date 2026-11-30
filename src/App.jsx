@@ -7,6 +7,7 @@ import AuthForm from "./components/AuthForm";
 import LandingPage from "./pages/LandingPage";
 import DemoPage from "./pages/DemoPage";
 import Header from "./components/Header";
+import DatabaseNotice from "./components/DatabaseNotice";
 import Navigation from "./components/Navigation";
 import ScrollToTop from "./components/ScrollToTop";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -17,7 +18,6 @@ import SchedulePage from "./pages/SchedulePage";
 import ProfilePage from "./pages/ProfilePage";
 import DashboardPage from "./pages/DashboardPage";
 import SettingsPage from "./pages/SettingsPage";
-import OnboardingPage from "./pages/OnboardingPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import PaywallPage from "./pages/PaywallPage";
 import LegalPage from "./pages/LegalPage";
@@ -30,7 +30,7 @@ const Spinner = () => (
 
 /** Signed-in app: header + bottom nav, with onboarding and paywall gates. */
 const AppShell = () => {
-  const { globalLoading, globalError, profileData, settings, exercises, workouts, access } = useWorkout();
+  const { globalError, profileData, access } = useWorkout();
   const location = useLocation();
 
   if (!profileData && !globalError) return <Spinner />;
@@ -45,15 +45,15 @@ const AppShell = () => {
     );
   }
 
-  const needsOnboarding = profileData && !settings.onboardedAt && exercises.length === 0 && workouts.length === 0;
-  if (needsOnboarding && location.pathname !== "/welcome") return <Navigate to="/welcome" replace />;
-  if (location.pathname === "/welcome") return <OnboardingPage />;
+  // New accounts get the getting-started walkthrough on the dashboard
+  if (location.pathname === "/welcome") return <Navigate to="/" replace />;
 
   const paywalled = !access.hasAccess && !location.pathname.startsWith("/settings");
 
   return (
     <div className="min-h-screen pb-24">
       <Header />
+      <DatabaseNotice compact />
       <main>
         {paywalled ? (
           <PaywallPage />

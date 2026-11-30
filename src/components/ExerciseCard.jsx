@@ -5,6 +5,8 @@ import Modal from "./Modal";
 import FormatSelect from "./FormatSelect";
 import WeightInput from "./WeightInput";
 import PlanPreview from "./PlanPreview";
+import RestTimerPicker from "./RestTimerPicker";
+import SetOverridesEditor from "./SetOverridesEditor";
 import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber } from "../lib/formats";
 import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
@@ -50,6 +52,7 @@ const WeightField = ({ exercise, basis, onSave, note }) => {
 const ExerciseCard = ({ exercise }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [tab, setTab] = useState("basics");
   const { workouts, customFormats, settings, updateExerciseFields, setExerciseFormat, deleteExercise, getPlan } = useWorkout();
 
   const formatId = getExerciseFormatId(exercise);
@@ -122,8 +125,29 @@ const ExerciseCard = ({ exercise }) => {
         </div>
 
         {isExpanded && (
-          <div className="px-4 pb-5 pt-1 border-t border-gray-light space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3">
+          <div className="px-4 pb-5 pt-3 border-t border-gray-light space-y-4">
+            <div className="flex gap-1 p-1 bg-gray-light rounded-md w-fit" role="tablist" aria-label={`${exercise.name} settings`}>
+              {[
+                ["basics", "Basics"],
+                ["advanced", "Advanced"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={`px-4 py-1.5 rounded text-sm ${tab === key ? "bg-white shadow-sm font-semibold" : "text-gray-dark"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "advanced" ? (
+              <SetOverridesEditor exercise={exercise} />
+            ) : (
+            <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor={`${exercise.id}-name`} className="block mb-1">
                   Name
@@ -153,6 +177,8 @@ const ExerciseCard = ({ exercise }) => {
               </label>
               <FormatSelect id={`${exercise.id}-format`} value={formatId} onChange={(v) => v && setExerciseFormat(exercise.id, v)} />
             </div>
+
+            <RestTimerPicker exercise={exercise} onChange={(t) => updateExerciseFields(exercise.id, { rest_timer: t })} />
 
             {format?.usesNotes && (
               <div>
@@ -200,6 +226,8 @@ const ExerciseCard = ({ exercise }) => {
                 ))}
               </div>
             </details>
+            </>
+            )}
           </div>
         )}
       </div>

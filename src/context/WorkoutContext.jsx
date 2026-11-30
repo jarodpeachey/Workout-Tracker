@@ -14,11 +14,42 @@ import {
 import { withDefaults } from "../lib/settings";
 import { getBig3Summary, scheduleDateOf } from "../lib/stats";
 import { getAccess } from "../lib/billing";
+import { byName } from "../lib/sort";
+import {
+  cleanList,
+  sanitizeExercise,
+  sanitizeWorkout,
+  sanitizeSchedule,
+  sanitizeFormatRow,
+  sanitizeHistory,
+  sanitizeProfile,
+} from "../lib/sanitize";
+import { NEW_COLUMNS, splitPayload, stashPending, clearPending, applyPending, getPending } from "../lib/pendingSync";
 
 const WorkoutContext = createContext();
 
 const NUMERIC_FIELDS = new Set(["oneRM", "sixRM", "threeRM", "same_weight_value"]);
 const LOCAL_SETTINGS_KEY = "p1k-settings-fallback";
+
+/** Push changes that were waiting on a migration, now that the columns exist. */
+const syncPending = async (uid, supported) => {
+  const pending = getPending(uid);
+  let synced = 0;
+  for (const table of ["exercises", "workouts"]) {
+    if (!supported[table]) continue;
+    for (const [id, fields] of Object.entries(pending[table])) {
+      const { error } = await supabase.from(table).update(fields).match({ id, user_id: uid });
+      if (!error) {
+        clearPending(uid, table, id);
+        synced++;
+      }
+    }
+  }
+  if (synced) toast.success(`Synced ${synced} change${synced === 1 ? "" : "s"} saved on this device`);
+};
+
+/** Error from an upsert whose ON CONFLICT target has no unique constraint (migration 002 not run). */
+const isMissingConflictTarget = (error) => !!error && (error.code === "42P10" || /ON CONFLICT/i.test(error.message || ""));
 
 const readLocalSettings = () => {
   try {
@@ -38,7 +69,16 @@ export const WorkoutProvider = ({ children }) => {
   const [customFormats, setCustomFormats] = useState([]);
   const [liftHistory, setLiftHistory] = useState([]);
   const [subscription, setSubscription] = useState(null);
-  const [schemaStatus, setSchemaStatus] = useState({ formats: true, settings: true, history: true, subscriptions: true });
+  const [schemaStatus, setSchemaStatus] = useState({
+    formats: true,
+    settings: true,
+    history: true,
+    subscriptions: true,
+    exerciseColumns: true,
+    workoutColumns: true,
+    schedulesPerUser: true,
+  });
+  const [pendingCount, setPendingCount] = useState(0); // changes saved on this device, waiting for a migration
   const [exercisesLoading, setExercisesLoading] = useState(true);
   const [workoutsLoading, setWorkoutsLoading] = useState(true);
   const [globalLoading, setGlobalLoading] = useState(false);
@@ -107,9 +147,24 @@ export const WorkoutProvider = ({ children }) => {
         await supabase.from("profiles").update({ timezone: getUserTimezone() }).eq("id", uid);
         profile.timezone = getUserTimezone();
       }
-      const settingsColumn = profile && Object.prototype.hasOwnProperty.call(profile, "settings");
+      const settingsColumn = !!profile && Object.prototype.hasOwnProperty.call(profile, "settings");
       setSchemaStatus((s) => ({ ...s, settings: settingsColumn }));
-      if (!settingsColumn) profile.settings = readLocalSettings() || {};
+      const localSettings = readLocalSettings();
+      profile = sanitizeProfile(profile, uid);
+      if (!settingsColumn) {
+        profile.settings = localSettings || {};
+      } else if (localSettings && !Object.keys(profile.settings).length) {
+        // Settings saved on this device before the column existed: move them up
+        const { error } = await supabase.from("profiles").update({ settings: localSettings }).eq("id", uid);
+        if (!error) {
+          profile.settings = localSettings;
+          try {
+            localStorage.removeItem(LOCAL_SETTINGS_KEY);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
 
       // Load everything before rendering, so workouts never flash their
       // default format before custom formats arrive.
@@ -122,15 +177,33 @@ export const WorkoutProvider = ({ children }) => {
         loadOptional("subscriptions", supabase.from("subscriptions").select("*").eq("user_id", uid), "subscriptions"),
       ]);
       if (exRes.error || wkRes.error || schedRes.error) throw exRes.error || wkRes.error || schedRes.error;
+
+      // Does the database have the columns added by migration 001? (null = can't
+      // tell yet because there are no rows; writes find out and fall back.)
+      const columnsPresent = (rows, table) => (rows?.length ? NEW_COLUMNS[table].every((c) => c in rows[0]) : null);
+      const exCols = columnsPresent(exRes.data, "exercises");
+      const wkCols = columnsPresent(wkRes.data, "workouts");
+      setSchemaStatus((s) => ({ ...s, exerciseColumns: exCols !== false, workoutColumns: wkCols !== false }));
+
+      // Clean every row, then layer on any changes waiting for a migration
+      let exRows = cleanList(exRes.data, sanitizeExercise);
+      let wkRows = cleanList(wkRes.data, sanitizeWorkout);
+      if (exCols === true || wkCols === true) await syncPending(uid, { exercises: exCols === true, workouts: wkCols === true });
+      exRows = applyPending(uid, "exercises", exRows);
+      wkRows = applyPending(uid, "workouts", wkRows).map(sanitizeWorkout);
+      setPendingCount(Object.keys(getPending(uid).exercises).length + Object.keys(getPending(uid).workouts).length);
+
       const schedObj = {};
-      (schedRes.data || []).forEach((r) => {
-        schedObj[scheduleDateOf(r)] = r;
+      cleanList(schedRes.data, sanitizeSchedule).forEach((r) => {
+        // Two rows for one day (possible before migration 002): keep the completed / newest one
+        const prev = schedObj[r.date];
+        if (!prev || (r.completed && !prev.completed) || (!prev.completed && String(r.created_at) > String(prev.created_at))) schedObj[r.date] = r;
       });
-      setCustomFormats(formatsRows.map(normalizeFormat));
-      setLiftHistory(historyRows);
+      setCustomFormats(cleanList(formatsRows, sanitizeFormatRow).map(normalizeFormat));
+      setLiftHistory(cleanList(historyRows, sanitizeHistory));
       setSubscription(subRows[0] || null);
-      setExercises(exRes.data || []);
-      setWorkouts(wkRes.data || []);
+      setExercises(exRows);
+      setWorkouts(wkRows);
       setSchedule(schedObj);
       setExercisesLoading(false);
       setWorkoutsLoading(false);
@@ -165,7 +238,7 @@ export const WorkoutProvider = ({ children }) => {
   const reloadProfileData = useCallback(async () => {
     if (!userId) return;
     const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-    if (data) setProfileData((prev) => ({ ...prev, ...data, settings: data.settings ?? prev?.settings }));
+    if (data) setProfileData((prev) => ({ ...prev, ...data, settings: data.settings !== undefined ? sanitizeProfile(data).settings : prev?.settings }));
   }, [userId]);
 
   const logout = async () => {
@@ -224,6 +297,53 @@ export const WorkoutProvider = ({ children }) => {
     if (entries.length) setLiftHistory((h) => [...h, ...entries]);
   };
 
+  // ---------------------------------------------------------------------------
+  // Writes that survive a database missing the newer columns.
+  // Supported fields go to Supabase; the rest are kept on this device
+  // (pendingSync) and pushed up automatically once the migration has run.
+  // ---------------------------------------------------------------------------
+  const warnedLocal = useRef(false);
+  const noteSavedLocally = () => {
+    setPendingCount(Object.keys(getPending(userId).exercises).length + Object.keys(getPending(userId).workouts).length);
+    if (warnedLocal.current) return;
+    warnedLocal.current = true;
+    toast("Saved on this device — it syncs once the database update is applied", { icon: "💾" });
+  };
+
+  const writeRow = async (table, { insert = false, id = null, payload }) => {
+    const uid = requireUserId();
+    const statusKey = table === "exercises" ? "exerciseColumns" : "workoutColumns";
+    const split = (supported) => {
+      const s = splitPayload(table, payload, supported ? undefined : false);
+      // Without format_overrides, don't touch the legacy bench_variant either
+      if (!supported && table === "workouts" && "bench_variant" in s.now) {
+        s.later.bench_variant = s.now.bench_variant;
+        delete s.now.bench_variant;
+      }
+      return s;
+    };
+    const run = (now) =>
+      insert
+        ? supabase.from(table).insert([now]).select().single()
+        : Object.keys(now).length
+          ? supabase.from(table).update(now).match({ id, user_id: uid })
+          : Promise.resolve({ data: null, error: null });
+
+    let { now, later } = split(schemaStatus[statusKey]);
+    let res = await run(now);
+    if (res.error && isMissingSchemaError(res.error) && schemaStatus[statusKey]) {
+      // Found out the hard way that the columns are missing: retry without them
+      setSchemaStatus((s) => ({ ...s, [statusKey]: false }));
+      ({ now, later } = split(false));
+      res = await run(now);
+    }
+    if (!res.error && Object.keys(later).length) {
+      stashPending(uid, table, insert ? res.data?.id : id, later);
+      noteSavedLocally();
+    }
+    return { ...res, later };
+  };
+
   const addExercise = async (exercise) => {
     try {
       const uid = requireUserId();
@@ -233,16 +353,12 @@ export const WorkoutProvider = ({ children }) => {
       for (const f of NUMERIC_FIELDS) if (f in payload) payload[f] = toNumber(payload[f]);
       if (payload.oneRM && !payload.starting_onerm) payload.starting_onerm = payload.oneRM;
       if (payload.sixRM && !payload.starting_sixrm) payload.starting_sixrm = payload.sixRM;
-      let { data, error } = await supabase.from("exercises").insert([payload]).select().single();
-      if (error && isMissingSchemaError(error)) {
-        // Pre-migration database: retry without the new columns
-        const { format_id, category, starting_threerm, starting_weight, ...legacy } = payload;
-        ({ data, error } = await supabase.from("exercises").insert([legacy]).select().single());
-      }
+      const { data, error, later } = await writeRow("exercises", { insert: true, payload });
       if (error) throw error;
-      setExercises((prev) => [...prev, data]);
-      recordHistoryLocally({ id: data.id }, data);
-      return data;
+      const row = sanitizeExercise({ ...data, ...later });
+      setExercises((prev) => [...prev, row]);
+      recordHistoryLocally({ id: row.id }, row);
+      return row;
     } catch (err) {
       console.error("addExercise", err);
       toast.error("Couldn't create exercise");
@@ -254,12 +370,12 @@ export const WorkoutProvider = ({ children }) => {
     const parsed = { ...patch };
     for (const f of Object.keys(parsed)) if (NUMERIC_FIELDS.has(f)) parsed[f] = toNumber(parsed[f]);
     const before = exercisesRef.current.find((e) => e.id === id);
-    setExercises((prev) => prev.map((e) => (e.id === id ? { ...e, ...parsed } : e)));
+    setExercises((prev) => prev.map((e) => (e.id === id ? sanitizeExercise({ ...e, ...parsed }) : e)));
     recordHistoryLocally(before || { id }, parsed);
-    const { error } = await supabase.from("exercises").update(parsed).match({ id, user_id: requireUserId() });
+    const { error } = await writeRow("exercises", { id, payload: parsed });
     if (error) {
       console.error("updateExercise", error);
-      toast.error(isMissingSchemaError(error) ? "Database update required for this feature" : "Couldn't save exercise");
+      toast.error("Couldn't save exercise");
       if (before) setExercises((prev) => prev.map((e) => (e.id === id ? before : e)));
       return false;
     }
@@ -294,23 +410,16 @@ export const WorkoutProvider = ({ children }) => {
   // ---------------------------------------------------------------------------
   // Workouts
   // ---------------------------------------------------------------------------
-  const stripUnsupportedWorkoutCols = (payload) => {
-    if (schemaStatus.formats) return payload;
-    // Pre-migration database: overrides can't be stored, so leave the legacy
-    // bench_variant untouched rather than wiping it.
-    const { format_overrides, bench_variant, ...rest } = payload;
-    return rest;
-  };
-
   const addWorkout = async (workout) => {
     try {
       const uid = requireUserId();
-      const payload = stripUnsupportedWorkoutCols({ format_overrides: {}, ...workout, user_id: uid });
+      const payload = { format_overrides: {}, ...workout, user_id: uid };
       delete payload.id;
-      const { data, error } = await supabase.from("workouts").insert([payload]).select().single();
+      const { data, error, later } = await writeRow("workouts", { insert: true, payload });
       if (error) throw error;
-      setWorkouts((prev) => [...prev, data]);
-      return data;
+      const row = sanitizeWorkout({ ...data, ...later });
+      setWorkouts((prev) => [...prev, row]);
+      return row;
     } catch (err) {
       console.error("addWorkout", err);
       toast.error("Couldn't create workout");
@@ -319,11 +428,8 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const updateWorkout = async (id, updates, { silent = false } = {}) => {
-    setWorkouts((prev) => prev.map((w) => (w.id === id ? { ...w, ...updates } : w)));
-    const { error } = await supabase
-      .from("workouts")
-      .update(stripUnsupportedWorkoutCols(updates))
-      .match({ id, user_id: requireUserId() });
+    setWorkouts((prev) => prev.map((w) => (w.id === id ? sanitizeWorkout({ ...w, ...updates }) : w)));
+    const { error } = await writeRow("workouts", { id, payload: updates });
     if (error) {
       console.error("updateWorkout", error);
       toast.error("Couldn't save workout");
@@ -356,11 +462,35 @@ export const WorkoutProvider = ({ children }) => {
   // ---------------------------------------------------------------------------
   const upsertScheduleRow = async (dateKey, fields) => {
     const uid = requireUserId();
-    const row = { user_id: uid, date: dateKey, ...fields };
-    const { data, error } = await supabase.from("schedules").upsert([row], { onConflict: "user_id,date" }).select().single();
-    if (error) throw error;
-    setSchedule((prev) => ({ ...prev, [dateKey]: data }));
-    return data;
+    const existing = schedule[dateKey];
+    let res;
+    if (schemaStatus.schedulesPerUser) {
+      res = await supabase
+        .from("schedules")
+        .upsert([{ user_id: uid, date: dateKey, ...fields }], { onConflict: "user_id,date" })
+        .select()
+        .single();
+    }
+    if (!schemaStatus.schedulesPerUser || isMissingConflictTarget(res?.error)) {
+      // Migration 002 not run: the (user_id, date) constraint doesn't exist.
+      // Fall back to the original layout (the date is the row id).
+      setSchemaStatus((s) => ({ ...s, schedulesPerUser: false }));
+      res = await supabase
+        .from("schedules")
+        .upsert([{ id: existing?.id || dateKey, user_id: uid, date: dateKey, ...fields }], { onConflict: "id" })
+        .select()
+        .single();
+    }
+    if (res.error) throw res.error;
+    const row = sanitizeSchedule(res.data) || { ...res.data, date: dateKey };
+    setSchedule((prev) => ({ ...prev, [dateKey]: row }));
+    return row;
+  };
+
+  /** Match a day's row by its real id when we have it (legacy rows have no `date`). */
+  const scheduleMatch = (dateKey) => {
+    const row = schedule[dateKey];
+    return row?.id ? { id: row.id, user_id: requireUserId() } : { user_id: requireUserId(), date: dateKey };
   };
 
   const saveSchedule = async (dateKey, workoutId, data = {}) => {
@@ -377,19 +507,22 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const setDeload = async (dateKey, deload) => {
-    const uid = requireUserId();
-    const { data, error } = await supabase.from("schedules").update({ deload }).match({ user_id: uid, date: dateKey }).select().single();
+    const before = schedule[dateKey];
+    setSchedule((prev) => (prev[dateKey] ? { ...prev, [dateKey]: { ...prev[dateKey], deload } } : prev));
+    const { data, error } = await supabase.from("schedules").update({ deload }).match(scheduleMatch(dateKey)).select().single();
     if (error) {
-      toast.error("Failed to update deload setting");
+      toast.error(isMissingSchemaError(error) ? "Deload needs a database update" : "Failed to update deload setting");
+      setSchedule((prev) => ({ ...prev, [dateKey]: before }));
       return null;
     }
-    setSchedule((prev) => ({ ...prev, [dateKey]: data }));
-    return data;
+    const row = sanitizeSchedule(data) || { ...before, deload };
+    setSchedule((prev) => ({ ...prev, [dateKey]: row }));
+    return row;
   };
 
   const setScheduleWorkout = async (dateKey, workoutId, { silent = false } = {}) => {
-    const uid = requireUserId();
     const prevRow = schedule[dateKey];
+    const match = scheduleMatch(dateKey);
     const label = new Date(`${dateKey}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     if (workoutId === null) {
       setSchedule((prev) => {
@@ -405,8 +538,11 @@ export const WorkoutProvider = ({ children }) => {
           /* ignore */
         }
       }
-      const { error } = await supabase.from("schedules").delete().match({ user_id: uid, date: dateKey });
-      if (error) toast.error("Couldn't remove workout");
+      const { error } = await supabase.from("schedules").delete().match(match);
+      if (error) {
+        toast.error("Couldn't remove workout");
+        setSchedule((prev) => ({ ...prev, [dateKey]: prevRow }));
+      }
       else if (!silent) toast.success(`Workout removed from ${label}`);
       return;
     }
@@ -458,7 +594,7 @@ export const WorkoutProvider = ({ children }) => {
       toast.error("Couldn't save format");
       return null;
     }
-    const normalized = normalizeFormat(data);
+    const normalized = normalizeFormat(sanitizeFormatRow(data) || data);
     setCustomFormats((prev) => [...prev, normalized]);
     toast.success("Format created");
     return normalized;
@@ -512,6 +648,12 @@ export const WorkoutProvider = ({ children }) => {
     [customFormats, settings.rounding]
   );
 
+  // Everything the UI lists is alphabetical. (A workout's own exercise order and
+  // dates stay as they are — those orders mean something.)
+  const sortedExercises = useMemo(() => byName(exercises), [exercises]);
+  const sortedWorkouts = useMemo(() => byName(workouts), [workouts]);
+  const sortedFormats = useMemo(() => byName(customFormats), [customFormats]);
+
   const big3 = useMemo(() => getBig3Summary(exercises, settings, liftHistory), [exercises, settings, liftHistory]);
 
   const access = useMemo(
@@ -545,13 +687,14 @@ export const WorkoutProvider = ({ children }) => {
         access,
         refreshSubscription,
         schemaStatus,
-        // data
-        exercises,
+        pendingCount,
+        // data (alphabetical)
+        exercises: sortedExercises,
         exercisesLoading,
-        workouts,
+        workouts: sortedWorkouts,
         workoutsLoading,
         schedule,
-        customFormats,
+        customFormats: sortedFormats,
         liftHistory,
         big3,
         // exercises

@@ -4,13 +4,15 @@ import { Trophy, Plus } from "lucide-react";
 import Sparkline from "../Sparkline";
 import { formatWeight } from "../../lib/settings";
 
-// Validated categorical trio (dataviz validator, light surface, all-pairs):
-// worst CVD ΔE 14.4, normal-vision ΔE 24.0. Aqua is < 3:1 on white, so every
+// Validated categorical trio per theme (dataviz validator, all-pairs). Values live in
+// src/index.css as --lift-* tokens. Light: worst CVD ΔE 14.4, normal ΔE 24.0. Dark
+// (#1c1c1e surface): worst CVD ΔE 11.1, normal ΔE 20.9, all >= 3:1. Light-mode
+// aqua is < 3:1 on white, so every
 // lift always carries a visible text label (relief rule).
 export const LIFT_COLORS = {
-  bench: { fill: "#2a78d6", ink: "#ffffff" },
-  squat: { fill: "#BC3908", ink: "#ffffff" },
-  deadlift: { fill: "#1baf7a", ink: "#0b0b0b" },
+  bench: { fill: "var(--lift-bench)", ink: "#ffffff" },
+  squat: { fill: "var(--lift-squat)", ink: "#ffffff" },
+  deadlift: { fill: "var(--lift-deadlift)", ink: "var(--lift-deadlift-ink)" },
 };
 
 const SegmentedTotal = ({ summary, settings }) => {
@@ -57,7 +59,7 @@ const SegmentedTotal = ({ summary, settings }) => {
         {remainingPct > 0 && (
           <div
             className="h-full rounded-[4px] flex items-center justify-end px-2 text-xs text-gray-dark"
-            style={{ width: `${remainingPct}%`, background: "#ececec" }}
+            style={{ width: `${remainingPct}%`, background: "var(--grid-soft)" }}
             title={`${formatWeight(summary.remaining, settings)} to go`}
           >
             {remainingPct > 14 && <span className="truncate">{formatWeight(summary.remaining, settings, { withUnit: false })} to go</span>}
@@ -73,7 +75,7 @@ const SegmentedTotal = ({ summary, settings }) => {
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm" style={{ background: "#ececec", outline: "1px solid #c6c6c6" }} />
+          <span className="w-2.5 h-2.5 rounded-sm" style={{ background: "var(--grid-soft)", outline: "1px solid var(--grid)" }} />
           Remaining
         </span>
       </div>

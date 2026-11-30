@@ -6,6 +6,13 @@
     <title>Project 1,000 — Strength Training Tracker</title>
     <meta name="description" content="The no-BS strength app that calculates every set from your maxes and tracks your road to the 1,000 lb club." />
     <meta name="theme-color" content="#BC3908" />
+    <script>
+      // Apply the saved appearance before first paint (see src/lib/theme.js)
+      try {
+        var t = localStorage.getItem("p1k-theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />

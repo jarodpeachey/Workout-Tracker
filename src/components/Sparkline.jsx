@@ -40,12 +40,12 @@ const Sparkline = ({ points, color = "var(--text-muted)", width = 120, height = 
       >
         <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {active !== null && <line x1={x(active)} x2={x(active)} y1={0} y2={height} stroke="var(--grid)" strokeWidth="1" />}
-        <circle cx={x(active ?? last)} cy={y(points[active ?? last].value)} r="4" fill={color} stroke="#fff" strokeWidth="2" />
+        <circle cx={x(active ?? last)} cy={y(points[active ?? last].value)} r="4" fill={color} stroke="rgb(var(--c-white))" strokeWidth="2" />
       </svg>
       {active !== null && (
         <div
           className="absolute z-20 -top-9 px-2 py-1 rounded-md text-xs whitespace-nowrap pointer-events-none"
-          style={{ left: Math.min(Math.max(x(active) - 40, -20), width - 60), background: "#151515", color: "#fff" }}
+          style={{ left: Math.min(Math.max(x(active) - 40, -20), width - 60), background: "var(--tooltip-bg)", color: "var(--tooltip-ink)" }}
         >
           <strong>{format(points[active].value)}</strong>{" "}
           <span className="opacity-70">{new Date(points[active].at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" })}</span>

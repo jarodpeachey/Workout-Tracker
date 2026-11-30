@@ -4,11 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        white: "#ffffff",
-        black: "#151515",
-        gray: "#c6c6c6",
-        "gray-dark": "#888888",
-        "gray-light": "#ececec",
+        // Theme-aware neutrals (defined in src/index.css, flipped in dark mode).
+        // "white" = surface, "black" = ink, so existing classes follow the theme.
+        white: "rgb(var(--c-white) / <alpha-value>)",
+        black: "rgb(var(--c-black) / <alpha-value>)",
+        gray: "rgb(var(--c-gray) / <alpha-value>)",
+        "gray-dark": "rgb(var(--c-gray-dark) / <alpha-value>)",
+        "gray-light": "rgb(var(--c-gray-light) / <alpha-value>)",
+        // Constant white for text on brand-colored fills, in both themes
+        "on-accent": "#ffffff",
         // Brand colors
         primary: {
           DEFAULT: "#BC3908",

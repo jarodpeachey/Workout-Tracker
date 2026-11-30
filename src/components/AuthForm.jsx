@@ -44,7 +44,7 @@ const AuthForm = () => {
           options: { emailRedirectTo: `${window.location.origin}/` },
         });
         if (error) throw error;
-        if (data?.session) navigate("/welcome", { replace: true });
+        if (data?.session) navigate("/", { replace: true });
         else setSent("confirm");
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });

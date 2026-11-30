@@ -14,8 +14,7 @@ const ExerciseList = ({ onAdd }) => {
     const q = query.trim().toLowerCase();
     const filtered = exercises
       .filter((ex) => !q || ex.name.toLowerCase().includes(q))
-      .filter((ex) => !category || getExerciseCategory(ex) === category)
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .filter((ex) => !category || getExerciseCategory(ex) === category);
     const byCat = {};
     for (const ex of filtered) (byCat[getExerciseCategory(ex)] ||= []).push(ex);
     return [...CATEGORIES, "Other"].filter((c) => byCat[c]).map((c) => [c, byCat[c]]);

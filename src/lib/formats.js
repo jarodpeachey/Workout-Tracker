@@ -16,6 +16,8 @@
 // the Update button edits, the number progress/history tracks, and what every
 // set's weight is calculated from.
 
+import { byName } from "./sort.js";
+
 export const BASES = {
   oneRM: {
     key: "oneRM",
@@ -80,7 +82,7 @@ const s = (reps, pct, kind = "work") => ({ reps, pct, kind });
 // Built-in formats (available to every user, not editable)
 // Ids match the legacy `exercises.type` values so old rows resolve directly.
 // ---------------------------------------------------------------------------
-export const BUILT_IN_FORMATS = [
+export const BUILT_IN_FORMATS = byName([
   {
     id: "reverse",
     builtIn: true,
@@ -143,14 +145,14 @@ export const BUILT_IN_FORMATS = [
     ],
     progression: { tip: "Retest your 1RM every 4–8 weeks with a 1RM test day.", increment: 5 },
   },
-];
+]);
 
 // ---------------------------------------------------------------------------
 // Templates: starting points in the custom format builder. The first four are
 // also the "legacy" formats older accounts used before custom formats existed;
 // unmigrated rows still resolve to them so nothing breaks before the migration.
 // ---------------------------------------------------------------------------
-export const FORMAT_TEMPLATES = [
+export const FORMAT_TEMPLATES = byName([
   {
     id: "legacy:topset",
     legacyKey: "topset",
@@ -222,7 +224,7 @@ export const FORMAT_TEMPLATES = [
     sets: [s(5, 40, "warmup"), s(3, 60, "warmup"), s(2, 75, "warmup"), s(1, 90, "top"), s(5, 75, "backoff"), s(5, 75, "backoff"), s(5, 75, "backoff")],
     progression: { tip: "When the single feels easy (RPE 7 or less), add 5 lbs to your 1RM.", increment: 5 },
   },
-];
+]);
 
 const LEGACY_BY_KEY = Object.fromEntries(
   FORMAT_TEMPLATES.filter((t) => t.legacyKey).map((t) => [t.legacyKey, t])
@@ -353,7 +355,12 @@ export const resolveFormat = (exercise, { workout = null, customFormats = [] } =
   let format = overrideId ? findFormat(overrideId, customFormats) : null;
   let source = format ? "override" : "exercise";
   if (!format) {
-    format = findFormat(getExerciseFormatId(exercise), customFormats) || BUILT_IN_BY_ID.tensets;
+    // A dangling format_id (custom format deleted / not loaded) falls back to the
+    // exercise's original legacy type, then to UFpwrLifter.
+    format =
+      findFormat(getExerciseFormatId(exercise), customFormats) ||
+      findFormat(getExerciseFormatId({ ...exercise, format_id: null }), customFormats) ||
+      BUILT_IN_BY_ID.tensets;
   }
   // 1RM test days replace every rep-max based format with the test ramp.
   const is1RM = workout?.is_1rm || workout?.is1rm;
@@ -401,17 +408,73 @@ export const getTopSetIndex = (format) => {
   return best;
 };
 
+// ---------------------------------------------------------------------------
+// Per-exercise set overrides ("Advanced" tab)
+// exercises.set_overrides = { "<format id>": [ { pct?, reps? } | null, ... ] }
+// Index-aligned with the format's sets; only the fields a user changed are
+// stored, so later edits to a custom format still flow through elsewhere.
+// ---------------------------------------------------------------------------
+export const getSetOverrides = (exercise, formatId) => {
+  let all = exercise?.set_overrides;
+  if (typeof all === "string") {
+    try {
+      all = JSON.parse(all);
+    } catch {
+      all = null;
+    }
+  }
+  const list = all && typeof all === "object" ? all[formatId] : null;
+  return Array.isArray(list) ? list : [];
+};
+
+/** The format with this exercise's per-set tweaks applied (same object if none). */
+export const applySetOverrides = (format, exercise) => {
+  const overrides = getSetOverrides(exercise, format?.id);
+  if (!overrides.some(Boolean)) return format;
+  return {
+    ...format,
+    customized: true,
+    sets: format.sets.map((set, i) => {
+      const o = overrides[i];
+      if (!o) return set;
+      return {
+        ...set,
+        ...(o.pct !== undefined && o.pct !== null && o.pct !== "" ? { pct: Number(o.pct) } : {}),
+        ...(o.reps !== undefined && o.reps !== null && o.reps !== "" ? { reps: o.reps } : {}),
+      };
+    }),
+  };
+};
+
+/** Formats this exercise can run in: its own, workout overrides, and 1RM test days. */
+export const formatsUsedBy = (exercise, workouts = [], customFormats = []) => {
+  const ids = [getExerciseFormatId(exercise)];
+  let test = false;
+  for (const w of workouts) {
+    if (!(w.exerciseIds || []).includes(exercise.id)) continue;
+    const o = getWorkoutOverrideId(exercise, w);
+    if (o && !ids.includes(o)) ids.push(o);
+    if (w.is_1rm || w.is1rm) test = true;
+  }
+  const list = ids.map((id) => findFormat(id, customFormats)).filter(Boolean);
+  if (test && list.some((f) => f.basis !== "none" && f.basis !== "weight")) list.push(ONE_RM_TEST_FORMAT);
+  return list;
+};
+
 /** Plan for an exercise inside a workout (resolves overrides, 1RM test days, deload). */
 export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false } = {}) => {
-  const { format, source, baseFormat } = resolveFormat(exercise, { workout, customFormats });
+  const resolved = resolveFormat(exercise, { workout, customFormats });
+  const format = applySetOverrides(resolved.format, exercise);
+  const baseFormat = applySetOverrides(resolved.baseFormat, exercise);
+  const isTest = resolved.format.id === ONE_RM_TEST_FORMAT.id;
   return {
     format,
     baseFormat,
-    source,
+    source: resolved.source,
     basis: BASES[format.basis] || BASES.none,
     basisValue: getBasisValue(exercise, format.basis),
     plan: buildPlan(format, exercise, { rounding, deload: deload && format.basis !== "none" }),
-    topSetIndex: format === ONE_RM_TEST_FORMAT ? ONE_RM_TEST_FORMAT.attemptIndex : getTopSetIndex(format),
+    topSetIndex: isTest ? ONE_RM_TEST_FORMAT.attemptIndex : getTopSetIndex(format),
   };
 };
 

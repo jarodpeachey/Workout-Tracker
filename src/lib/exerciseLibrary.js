@@ -2,7 +2,14 @@
 // `format` is the suggested default format; users can change it.
 // `big3` marks the lifts that count toward the 1,000 lb total.
 
-export const CATEGORIES = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Full Body"];
+import { byName, compareText } from "./sort.js";
+
+// Alphabetical; "Other" (custom exercises) always goes last where it appears.
+export const CATEGORIES = ["Arms", "Back", "Chest", "Core", "Full Body", "Legs", "Shoulders"];
+export const CATEGORIES_WITH_OTHER = [...CATEGORIES, "Other"];
+
+// Heavy rest for barbell compounds (and machine leg work); light for the rest.
+const HEAVY_REST = new Set(["Chest", "Back", "Legs", "Shoulders", "Full Body"]);
 
 const e = (name, category, equipment, format = "reverse", extra = {}) => ({
   key: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
@@ -10,10 +17,14 @@ const e = (name, category, equipment, format = "reverse", extra = {}) => ({
   category,
   equipment,
   format,
+  rest:
+    extra.big3 || (equipment === "Barbell" && HEAVY_REST.has(category)) || ["Leg Press", "Hack Squat"].includes(name)
+      ? "heavy"
+      : "light",
   ...extra,
 });
 
-export const EXERCISE_LIBRARY = [
+export const EXERCISE_LIBRARY = byName([
   // Big 3
   e("Bench Press", "Chest", "Barbell", "tensets", { big3: "bench", aliases: ["flat bench", "barbell bench"] }),
   e("Squat", "Legs", "Barbell", "tensets", { big3: "squat", aliases: ["back squat", "barbell squat"] }),
@@ -112,7 +123,7 @@ export const EXERCISE_LIBRARY = [
   e("Power Clean", "Full Body", "Barbell", "reverse"),
   e("Sled Push", "Full Body", "Machine", "standard"),
   e("Burpees", "Full Body", "Bodyweight", "bodyweight"),
-];
+]);
 
 const normalize = (str) =>
   String(str || "")
@@ -151,7 +162,7 @@ export const searchLibrary = (query, category = null) => {
   const q = normalize(query);
   return EXERCISE_LIBRARY.filter((item) => !category || item.category === category)
     .map((item) => {
-      if (!q) return { item, score: item.big3 ? 2 : 1 };
+      if (!q) return { item, score: 1 };
       const names = [item.name, ...(item.aliases || [])].map(normalize);
       let score = 0;
       for (const c of names) {
@@ -163,7 +174,7 @@ export const searchLibrary = (query, category = null) => {
       return { item, score };
     })
     .filter((r) => r.score > 0)
-    .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
+    .sort((a, b) => b.score - a.score || compareText(a.item.name, b.item.name))
     .map((r) => r.item);
 };
 

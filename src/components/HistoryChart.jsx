@@ -22,18 +22,22 @@ const HistoryChart = ({ points, format = (v) => v, color = "#BC3908", height = 2
   const span = vMaxRaw - vMinRaw || Math.max(vMaxRaw * 0.1, 10);
   const vMin = Math.max(0, Math.floor((vMinRaw - span * 0.15) / 5) * 5);
   const vMax = Math.ceil((vMaxRaw + span * 0.15) / 5) * 5;
-  const x = (t) => pad.l + ((t - tMin) / (tMax - tMin || 1)) * (W - pad.l - pad.r);
+  // Points with no real time span (e.g. all imported at once) are spaced evenly
+  // instead of stacking on one x position.
+  const sameTime = tMax === tMin;
+  const xAt = (i) =>
+    pad.l + (sameTime ? i / (times.length - 1) : (times[i] - tMin) / (tMax - tMin)) * (W - pad.l - pad.r);
   const y = (v) => pad.t + (1 - (v - vMin) / (vMax - vMin || 1)) * (H - pad.t - pad.b);
   const ticks = [0, 0.5, 1].map((f) => Math.round(vMin + f * (vMax - vMin)));
-  const d = points.map((p, i) => `${i ? "L" : "M"}${x(times[i]).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+  const d = points.map((p, i) => `${i ? "L" : "M"}${xAt(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
   const fmtDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" });
 
   const onMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * W;
     let best = 0;
-    times.forEach((t, i) => {
-      if (Math.abs(x(t) - px) < Math.abs(x(times[best]) - px)) best = i;
+    times.forEach((_, i) => {
+      if (Math.abs(xAt(i) - px) < Math.abs(xAt(best) - px)) best = i;
     });
     setHover(best);
   };
@@ -51,27 +55,27 @@ const HistoryChart = ({ points, format = (v) => v, color = "#BC3908", height = 2
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#ececec" strokeWidth="1" />
-            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#707070" style={{ fontVariantNumeric: "tabular-nums" }}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--grid-soft)" strokeWidth="1" />
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)" style={{ fontVariantNumeric: "tabular-nums" }}>
               {t}
             </text>
           </g>
         ))}
-        <text x={pad.l} y={H - 6} fontSize="11" fill="#707070">
+        <text x={pad.l} y={H - 6} fontSize="11" fill="var(--text-muted)">
           {fmtDate(tMin)}
         </text>
-        <text x={W - pad.r} y={H - 6} fontSize="11" fill="#707070" textAnchor="end">
+        <text x={W - pad.r} y={H - 6} fontSize="11" fill="var(--text-muted)" textAnchor="end">
           {fmtDate(tMax)}
         </text>
         <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {hover !== null && <line x1={x(times[hover])} x2={x(times[hover])} y1={pad.t} y2={H - pad.b} stroke="#c6c6c6" strokeWidth="1" />}
+        {hover !== null && <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--grid)" strokeWidth="1" />}
         {/* endpoint + hovered point */}
-        <circle cx={x(times[hover ?? times.length - 1])} cy={y(values[hover ?? values.length - 1])} r="5" fill={color} stroke="#fff" strokeWidth="2" />
+        <circle cx={xAt(hover ?? times.length - 1)} cy={y(values[hover ?? values.length - 1])} r="5" fill={color} stroke="rgb(var(--c-white))" strokeWidth="2" />
       </svg>
       {hover !== null && (
         <div
           className="absolute top-0 px-2 py-1 rounded-md text-xs bg-black text-white pointer-events-none whitespace-nowrap"
-          style={{ left: `clamp(0px, calc(${(x(times[hover]) / W) * 100}% - 50px), calc(100% - 110px))` }}
+          style={{ left: `clamp(0px, calc(${(xAt(hover) / W) * 100}% - 50px), calc(100% - 110px))` }}
         >
           <strong>{format(values[hover])}</strong> <span className="opacity-70">{fmtDate(times[hover])}</span>
         </div>
