@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowUp, ArrowDown, X, Search, Plus, Settings2, Target } from "lucide-react";
+import { X, Search, Plus, Settings2, Target } from "lucide-react";
 import Sheet from "./Sheet";
+import SortableList from "./SortableList";
 import FormatSelect from "./FormatSelect";
 import AddExerciseSheet from "./AddExerciseSheet";
 import { useWorkout } from "../context/WorkoutContext";
@@ -54,14 +55,6 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
       .filter((e) => !selected.includes(e.id))
       .filter((e) => !q || e.name.toLowerCase().includes(q) || getExerciseCategory(e).toLowerCase().includes(q));
   }, [exercises, selected, query]);
-
-  const move = (i, dir) => {
-    const next = [...selected];
-    const j = i + dir;
-    if (j < 0 || j >= next.length) return;
-    [next[i], next[j]] = [next[j], next[i]];
-    setSelected(next);
-  };
 
   const remove = (id) => {
     setSelected((s) => s.filter((x) => x !== id));
@@ -119,9 +112,11 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           <p className="font-semibold mb-2">
             Exercises <span className="text-gray-dark font-normal">({selected.length})</span>
           </p>
-          {selected.length === 0 && <p className="text-sm text-gray-dark mb-2">Pick exercises below. They'll run in this order.</p>}
+          {selected.length === 0 && <p className="text-sm text-gray-dark mb-2">Pick exercises below. They'll run in this order — drag the grip to rearrange.</p>}
           <ol className="space-y-2">
-            {selected.map((id, i) => {
+            <SortableList ids={selected} onReorder={setSelected} getLabel={(id) => exercises.find((e) => e.id === id)?.name || "exercise"}>
+            {(id, { itemProps, handle }) => {
+              const i = selected.indexOf(id);
               const ex = exercises.find((e) => e.id === id);
               if (!ex) return null;
               const own = findFormat(getExerciseFormatId(ex), customFormats);
@@ -129,8 +124,9 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
               const testable = canTestOneRM(override || own);
               const isTest = tests.has(id) && testable;
               return (
-                <li key={id} className="border border-gray rounded-md">
+                <li {...itemProps} className="border border-gray rounded-md bg-white">
                   <div className="flex items-center gap-2 px-3 py-2">
+                    {handle}
                     <span className="text-gray-dark text-sm w-5">{i + 1}.</span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{ex.name}</p>
@@ -154,12 +150,6 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                     <button aria-label="Change format for this workout" onClick={() => setExpanded(expanded === id ? null : id)} className="p-1.5 rounded hover:bg-gray-light">
                       <Settings2 className="w-4 h-4" />
                     </button>
-                    <button aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0} className="p-1.5 rounded hover:bg-gray-light disabled:opacity-30">
-                      <ArrowUp className="w-4 h-4" />
-                    </button>
-                    <button aria-label="Move down" onClick={() => move(i, 1)} disabled={i === selected.length - 1} className="p-1.5 rounded hover:bg-gray-light disabled:opacity-30">
-                      <ArrowDown className="w-4 h-4" />
-                    </button>
                     <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="p-1.5 rounded hover:bg-gray-light text-danger">
                       <X className="w-4 h-4" />
                     </button>
@@ -178,7 +168,8 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                   )}
                 </li>
               );
-            })}
+            }}
+            </SortableList>
           </ol>
         </div>
 

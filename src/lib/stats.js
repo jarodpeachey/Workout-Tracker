@@ -1,6 +1,9 @@
 import { estimateOneRM, toNumber, getPlanFor, BASES } from "./formats.js";
 import { restAfterSet } from "./rest.js";
 
+/** Workout-completion stats (completed count, streaks, completion %) are hidden in the UI for now. Flip to bring them back. */
+export const SHOW_COMPLETION_STATS = false;
+
 export const BIG3 = [
   { key: "bench", label: "Bench", fullName: "Bench Press", match: ["bench press", "bench"], exclude: ["incline", "decline", "dumbbell", "db ", "close grip", "paused"] },
   { key: "squat", label: "Squat", fullName: "Squat", match: ["squat", "back squat"], exclude: ["goblet", "hack", "split", "front", "bulgarian", "paused", "jump", "sissy", "box"] },
@@ -217,4 +220,71 @@ export const getTrackedValue = (exercise, ctx = {}) => {
     current: basisValue,
     starting: toNumber(exercise[basis.startField]),
   };
+};
+
+// ---------------------------------------------------------------------------
+// Sets by category (Progress page breakdown)
+// ---------------------------------------------------------------------------
+/** Time ranges for the breakdown: rolling windows ending today. */
+export const SET_RANGES = [
+  ["week", "Week", 7, "Last 7 days"],
+  ["month", "Month", 30, "Last 30 days"],
+  ["year", "Year", 365, "Last 12 months"],
+  ["all", "All time", null, "All time"],
+];
+
+/**
+ * Count completed sets per exercise category across completed workouts.
+ * A workout's saved session (what was actually ticked off) is used when there is
+ * one; workouts finished before sessions were saved are counted from their
+ * workout plan instead (reported as `estimated`).
+ *
+ * @param categoryOf (exercise | { name }) -> category name
+ * @param getPlan    (exercise, { workout }) -> { plan }
+ * @returns { counts: { [category]: n }, total, workouts, estimated }
+ */
+export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], exercises = [], getPlan, categoryOf, range = "all", includeWarmups = false, today = new Date() }) => {
+  const days = SET_RANGES.find(([k]) => k === range)?.[2] ?? null;
+  const todayKey = toKey(today);
+  let fromKey = null;
+  if (days) {
+    const from = new Date(today);
+    from.setDate(from.getDate() - (days - 1));
+    fromKey = toKey(from);
+  }
+  const counts = {};
+  let total = 0;
+  let workoutCount = 0;
+  let estimated = 0;
+  const add = (cat, n) => {
+    if (!n) return;
+    counts[cat] = (counts[cat] || 0) + n;
+    total += n;
+  };
+  const keep = (kind) => includeWarmups || kind !== "warmup";
+
+  for (const row of Object.values(schedule || {})) {
+    if (!row?.completed || !row.workout_id) continue;
+    const key = scheduleDateOf(row);
+    if (!key || key > todayKey || (fromKey && key < fromKey)) continue;
+    const session = sessions[key];
+    if (session && Array.isArray(session.performed)) {
+      workoutCount++;
+      for (const item of session.performed) {
+        const ex = exercises.find((e) => String(e.id) === String(item.exercise_id)) || { name: item.name };
+        add(categoryOf(ex), (item.sets || []).filter((s) => s?.done && keep(s.kind)).length);
+      }
+      continue;
+    }
+    const workout = workouts.find((w) => w.id === row.workout_id);
+    if (!workout) continue;
+    workoutCount++;
+    estimated++;
+    for (const id of workout.exerciseIds || []) {
+      const ex = exercises.find((e) => e.id === id);
+      if (!ex) continue;
+      add(categoryOf(ex), (getPlan(ex, { workout }).plan || []).filter((s) => keep(s.kind)).length);
+    }
+  }
+  return { counts, total, workouts: workoutCount, estimated };
 };

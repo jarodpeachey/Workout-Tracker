@@ -1,20 +1,26 @@
 import React, { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Plus, X, ArrowUp, ArrowDown, Copy } from "lucide-react";
+import { Plus, X, Copy } from "lucide-react";
 import Sheet from "./Sheet";
+import SortableList from "./SortableList";
 import PlanPreview from "./PlanPreview";
 import { useWorkout } from "../context/WorkoutContext";
-import { BASES, SET_KINDS, FORMAT_TEMPLATES, BUILT_IN_FORMATS, validateFormat, buildPlan, getTopSetIndex, summarizeFormat } from "../lib/formats";
-import { unitLabel } from "../lib/settings";
+import { BASES, SET_KINDS, FORMAT_TEMPLATES, BUILT_IN_FORMATS, validateFormat, buildPlan, getTopSetIndex, summarizeFormat, toNumber } from "../lib/formats";
+import { unitLabel, formatWeight } from "../lib/settings";
+import { findBig3Exercise } from "../lib/stats";
+
+// Each set in the editor carries a temporary _key so it can be dragged; it's stripped before saving.
+let keySeq = 0;
+const nk = () => `set-${++keySeq}`;
 
 const blank = () => ({
   name: "",
   description: "",
   basis: "oneRM",
   sets: [
-    { reps: 5, pct: 50, kind: "warmup" },
-    { reps: 3, pct: 70, kind: "warmup" },
-    { reps: 5, pct: 85, kind: "top" },
+    { reps: 5, pct: 50, kind: "warmup", _key: nk() },
+    { reps: 3, pct: 70, kind: "warmup", _key: nk() },
+    { reps: 5, pct: 85, kind: "top", _key: nk() },
   ],
   progression: { tip: "", increment: 5 },
 });
@@ -23,7 +29,7 @@ const copyOf = (f) => ({
   name: f.name,
   description: f.description || "",
   basis: f.basis,
-  sets: f.sets.map((s) => ({ reps: s.reps ?? "", pct: s.pct, kind: s.kind || "work" })),
+  sets: f.sets.map((s) => ({ reps: s.reps ?? "", pct: s.pct, kind: s.kind || "work", _key: nk() })),
   progression: { tip: f.progression?.tip || "", increment: f.progression?.increment ?? 5 },
 });
 
@@ -31,29 +37,23 @@ const copyOf = (f) => ({
 const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
   const { addFormat, updateFormat, exercises, settings } = useWorkout();
   const [draft, setDraft] = useState(() => (format ? copyOf(format) : template ? { ...copyOf(template), name: `${template.name} (custom)` } : blank()));
-  const [sampleId, setSampleId] = useState("");
   const [saving, setSaving] = useState(false);
   const basis = BASES[draft.basis];
 
-  // Preview against one of the user's exercises that has this weight, or a sample value
-  const candidates = exercises.filter((e) => basis.field && e[basis.field]);
-  const sample = candidates.find((e) => e.id === sampleId) || candidates[0] || null;
-  const sampleExercise = sample || (basis.field ? { [basis.field]: settings.units === "kg" ? 100 : 225 } : {});
+  // Preview always uses your Bench Press (the Big 3 bench), with its weight for this
+  // format's basis. No bench, or no weight of that kind on it -> a sample weight.
+  const bench = findBig3Exercise("bench", exercises, settings);
+  const benchValue = basis.field ? toNumber(bench?.[basis.field]) : null;
+  const sampleValue = benchValue ?? (settings.units === "kg" ? 100 : 225);
+  const sampleExercise = basis.field ? { [basis.field]: sampleValue } : {};
   const normalized = useMemo(
-    () => ({ ...draft, sets: draft.sets.map((s) => ({ ...s, reps: s.reps === "" ? null : isNaN(Number(s.reps)) ? s.reps : Number(s.reps), pct: Number(s.pct) })) }),
+    () => ({ ...draft, sets: draft.sets.map(({ _key, ...s }) => ({ ...s, reps: s.reps === "" ? null : isNaN(Number(s.reps)) ? s.reps : Number(s.reps), pct: Number(s.pct) })) }),
     [draft]
   );
   const preview = buildPlan(normalized, sampleExercise, { rounding: settings.rounding });
 
   const setSet = (i, patch) => setDraft((d) => ({ ...d, sets: d.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
-  const moveSet = (i, dir) =>
-    setDraft((d) => {
-      const sets = [...d.sets];
-      const j = i + dir;
-      if (j < 0 || j >= sets.length) return d;
-      [sets[i], sets[j]] = [sets[j], sets[i]];
-      return { ...d, sets };
-    });
+  const reorderSets = (keys) => setDraft((d) => ({ ...d, sets: keys.map((k) => d.sets.find((x) => x._key === k)) }));
 
   const save = async () => {
     const error = validateFormat(normalized);
@@ -145,9 +145,14 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
             <p className="text-xs text-gray-dark">{summarizeFormat(normalized)}</p>
           </div>
           <div className="space-y-2">
-            {draft.sets.map((set, i) => (
-              <div key={i} className="flex items-center gap-2 flex-wrap sm:flex-nowrap border border-gray-light rounded-md p-2">
-                <span className="text-sm text-gray-dark w-10">#{i + 1}</span>
+            <SortableList ids={draft.sets.map((x) => x._key)} onReorder={reorderSets} getLabel={(k) => `set ${draft.sets.findIndex((x) => x._key === k) + 1}`}>
+            {(k, { itemProps, handle }) => {
+              const i = draft.sets.findIndex((x) => x._key === k);
+              const set = draft.sets[i];
+              return (
+              <div {...itemProps} className="flex items-center gap-2 flex-wrap sm:flex-nowrap border border-gray-light rounded-md p-2 bg-white">
+                {handle}
+                <span className="text-sm text-gray-dark w-8">#{i + 1}</span>
                 <label className="sr-only" htmlFor={`set-${i}-reps`}>
                   Reps
                 </label>
@@ -173,13 +178,7 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
                   ))}
                 </select>
                 <div className="flex">
-                  <button aria-label="Move set up" onClick={() => moveSet(i, -1)} className="p-1.5 hover:bg-gray-light rounded">
-                    <ArrowUp className="w-4 h-4" />
-                  </button>
-                  <button aria-label="Move set down" onClick={() => moveSet(i, 1)} className="p-1.5 hover:bg-gray-light rounded">
-                    <ArrowDown className="w-4 h-4" />
-                  </button>
-                  <button aria-label="Duplicate set" onClick={() => setDraft((d) => ({ ...d, sets: [...d.sets.slice(0, i + 1), { ...set }, ...d.sets.slice(i + 1)] }))} className="p-1.5 hover:bg-gray-light rounded">
+                  <button aria-label="Duplicate set" onClick={() => setDraft((d) => ({ ...d, sets: [...d.sets.slice(0, i + 1), { ...set, _key: nk() }, ...d.sets.slice(i + 1)] }))} className="p-1.5 hover:bg-gray-light rounded">
                     <Copy className="w-4 h-4" />
                   </button>
                   <button aria-label="Remove set" onClick={() => setDraft((d) => ({ ...d, sets: d.sets.filter((_, j) => j !== i) }))} className="p-1.5 hover:bg-gray-light rounded text-danger">
@@ -187,10 +186,12 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            }}
+            </SortableList>
           </div>
           <button
-            onClick={() => setDraft((d) => ({ ...d, sets: [...d.sets, { ...(d.sets[d.sets.length - 1] || { reps: 5, pct: 75 }), kind: "work" }] }))}
+            onClick={() => setDraft((d) => ({ ...d, sets: [...d.sets, { ...(d.sets[d.sets.length - 1] || { reps: 5, pct: 75 }), kind: "work", _key: nk() }] }))}
             className="mt-2 text-sm text-primary inline-flex items-center gap-1 hover:underline"
           >
             <Plus className="w-4 h-4" /> Add set
@@ -229,19 +230,10 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
           <div className="bg-gray-light/60 rounded-md p-3">
             <div className="flex items-center justify-between gap-2 mb-2">
               <p className="text-xs uppercase tracking-wider text-gray-dark">Preview</p>
-              {candidates.length > 0 ? (
-                <select aria-label="Preview with exercise" value={sample?.id || ""} onChange={(e) => setSampleId(e.target.value)} className="input-sm text-sm max-w-[60%]">
-                  {candidates.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name} ({basis.short} {e[basis.field]})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="text-xs text-gray-dark">
-                  with a {basis.short} of {sampleExercise[basis.field]}
-                </span>
-              )}
+              <span className="text-xs text-gray-dark" data-testid="preview-basis">
+                Bench Press · {benchValue !== null ? "" : "sample "}
+                {basis.short} {formatWeight(sampleValue, settings)}
+              </span>
             </div>
             <PlanPreview plan={preview} compact topSetIndex={getTopSetIndex(normalized)} />
           </div>

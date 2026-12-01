@@ -4,7 +4,7 @@ import { Play, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, D
 import GettingStartedGuide, { SLIDES, useSetupProgress } from "../components/GettingStartedGuide";
 import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
-import { getConsistencyStats, getWeekStrip, estimateWorkoutMinutes, formatDuration } from "../lib/stats";
+import { getConsistencyStats, getWeekStrip, SHOW_COMPLETION_STATS, estimateWorkoutMinutes, formatDuration } from "../lib/stats";
 import { isOneRMTestWorkout } from "../lib/formats";
 import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
@@ -187,6 +187,7 @@ const DashboardPage = () => {
 
       <Big3Overview summary={big3} settings={settings} />
 
+      {SHOW_COMPLETION_STATS && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <StatTile icon={CheckCircle2} label="Workouts completed" value={stats.totalCompleted.toLocaleString()} sub="all time" />
         <StatTile
@@ -202,6 +203,7 @@ const DashboardPage = () => {
           sub={stats.last30Rate === null ? "no scheduled workouts" : `${stats.last30Done} workouts completed`}
         />
       </div>
+      )}
 
       <nav className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Quick links">
         {[

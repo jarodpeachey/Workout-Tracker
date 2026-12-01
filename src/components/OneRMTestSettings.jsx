@@ -4,6 +4,7 @@ import { useWorkout } from "../context/WorkoutContext";
 import { buildOneRMTestFormat, buildPlan, oneRMTestConfig, DEFAULT_ONE_RM_TEST, MAX_WARMUPS } from "../lib/formats";
 import { unitLabel } from "../lib/settings";
 import PlanPreview from "./PlanPreview";
+import Section from "./SettingsSection";
 
 const ATTEMPTS = [100, 102.5, 105, 107.5, 110, 112.5, 115];
 
@@ -21,13 +22,13 @@ const OneRMTestSettings = () => {
   const changed = JSON.stringify(draft) !== JSON.stringify(saved);
 
   return (
-    <section id="onerm" className="card scroll-mt-24" aria-labelledby="onerm-title">
-      <h3 id="onerm-title" className="mb-1 flex items-center gap-2">
-        <Target className="w-5 h-5" /> 1RM test format
-      </h3>
-      <p className="text-sm text-gray-dark mb-4">
-        Used for any exercise marked “1RM” in a workout. Fine-tune a single exercise's test in its Advanced tab.
-      </p>
+    <Section
+      id="onerm"
+      title="1RM test format"
+      icon={<Target className="w-5 h-5" />}
+      description="Used for any exercise marked “1RM” in a workout. Fine-tune a single exercise's test in its Advanced tab."
+      keywords="1rm one rep max test attempt pr warm-ups jumps percentage"
+    >
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label htmlFor="onerm-warmups" className="block mb-1">
@@ -97,7 +98,7 @@ const OneRMTestSettings = () => {
           Reset to default
         </button>
       </div>
-    </section>
+    </Section>
   );
 };
 

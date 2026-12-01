@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Minimize2, Maximize2, X, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { REST_TIER_LABELS } from "../lib/rest";
 import { playTick, playDone } from "../lib/sound";
@@ -117,7 +118,7 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
   const C = 2 * Math.PI * R;
   const progress = total ? remaining / total : 0;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[85] flex items-center justify-center p-5 backdrop-blur-sm" style={{ background: "rgb(var(--c-black) / 0.35)" }}>
       <div
         role="dialog"
@@ -190,12 +191,13 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
           <button onClick={() => adjust(15)} className="rounded-xl border border-gray py-3 text-sm hover:bg-gray-light" aria-label="15 seconds more">
             +15s
           </button>
-          <button onClick={skip} className="rounded-xl py-3 text-sm bg-black text-white hover:opacity-90 flex items-center justify-center gap-1">
+          <button onClick={skip} className="btn rounded-xl py-3 text-sm flex items-center justify-center gap-1">
             <SkipForward className="w-4 h-4" /> {done ? "Close" : "Skip"}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

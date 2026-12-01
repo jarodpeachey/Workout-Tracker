@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { CheckCircle2, Flame, Percent, Trophy } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase } from "../utils/supabaseClient";
-import { getConsistencyStats, scheduleDateOf } from "../lib/stats";
+import { getConsistencyStats, scheduleDateOf, SHOW_COMPLETION_STATS, countSetsByCategory } from "../lib/stats";
+import CategorySetsChart from "../components/CategorySetsChart";
 import { formatWeight } from "../lib/settings";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
 import { toNumber, BASES } from "../lib/formats";
@@ -20,7 +22,7 @@ const Tile = ({ icon: Icon, label, value, sub }) => (
 );
 
 const ProfilePage = () => {
-  const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser } = useWorkout();
+  const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser, getPlan } = useWorkout();
   const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
   const [selectedId, setSelectedId] = useState(null);
   const [sessions, setSessions] = useState({});
@@ -72,16 +74,44 @@ const ProfilePage = () => {
       });
   }, [authUser, completed.length]);
 
+  // Sets by muscle group (range + warm-ups remembered on this device)
+  const [setRange, setSetRange] = useState(() => {
+    try {
+      return localStorage.getItem("p1k-sets-range") || "month";
+    } catch {
+      return "month";
+    }
+  });
+  const [withWarmups, setWithWarmups] = useState(false);
+  const pickRange = (r) => {
+    setSetRange(r);
+    try {
+      localStorage.setItem("p1k-sets-range", r);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const setsByCategory = useMemo(
+    () => countSetsByCategory({ schedule, sessions, workouts, exercises, getPlan, categoryOf: getExerciseCategory, range: setRange, includeWarmups: withWarmups }),
+    [schedule, sessions, workouts, exercises, getPlan, setRange, withWarmups]
+  );
+
   return (
     <div className="max-w-4xl mx-auto p-4 pt-6 space-y-5">
       <h2>Progress</h2>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className={`grid gap-3 ${SHOW_COMPLETION_STATS ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1 sm:grid-cols-2"}`}>
         <Tile icon={Trophy} label="Big 3 total" value={big3.total ? formatWeight(big3.total, settings) : "—"} sub={big3.gained ? `${big3.gained > 0 ? "+" : ""}${big3.gained} since start` : null} />
-        <Tile icon={CheckCircle2} label="Completed" value={stats.totalCompleted} sub="workouts" />
-        <Tile icon={Flame} label="Streak" value={stats.streak} sub="workouts in a row" />
-        <Tile icon={Percent} label="Completion" value={stats.completionRate === null ? "—" : `${stats.completionRate}%`} sub="of scheduled workouts" />
+        {SHOW_COMPLETION_STATS && (
+          <>
+            <Tile icon={CheckCircle2} label="Completed" value={stats.totalCompleted} sub="workouts" />
+            <Tile icon={Flame} label="Streak" value={stats.streak} sub="workouts in a row" />
+            <Tile icon={Percent} label="Completion" value={stats.completionRate === null ? "—" : `${stats.completionRate}%`} sub="of scheduled workouts" />
+          </>
+        )}
       </div>
+
+      <CategorySetsChart data={setsByCategory} range={setRange} onRange={pickRange} includeWarmups={withWarmups} onIncludeWarmups={setWithWarmups} />
 
       {selected && (
         <section className="card" aria-labelledby="chart-title">
@@ -96,6 +126,11 @@ const ProfilePage = () => {
                   </option>
                 ))}
             </select>
+          </div>
+          <div className="flex justify-end -mt-1 mb-1">
+            <Link to={`/settings/1rm-history?exercise=${selected.ex.id}`} className="text-xs text-primary hover:underline">
+              Edit 1RM history
+            </Link>
           </div>
           <HistoryChart points={selected.history} format={(v) => formatWeight(v, settings)} label={`${selected.ex.name} ${selected.basis.short}`} />
         </section>

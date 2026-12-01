@@ -142,7 +142,7 @@ const Big3Overview = ({ summary, settings }) => {
           </h3>
           <p className="text-sm text-gray-dark">Bench + Squat + Deadlift (1 rep max)</p>
         </div>
-        <div className="text-right">
+        <div className="sm:text-right">
           <p className="font-semibold leading-none text-gradient" style={{ fontSize: 48, filter: "drop-shadow(0 0 22px rgb(34 211 238 / 0.25))" }}>
             {summary.total ? summary.total.toLocaleString() : "—"}
             <span className="text-lg text-gray-dark font-normal"> / {summary.goal.toLocaleString()}</span>

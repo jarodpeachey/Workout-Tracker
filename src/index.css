@@ -14,57 +14,69 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-white: 13 19 33; /* card surface  #0d1321 */
-  --c-black: 226 234 245; /* ink           #e2eaf5 */
-  --c-gray: 37 50 74; /* borders       #25324a */
-  --c-gray-dark: 138 155 184; /* muted text    #8a9bb8 */
-  --c-gray-light: 22 31 50; /* subtle fills  #161f32 */
+  --c-white: 10 13 20; /* card surface  #0a0d14 */
+  --c-black: 243 246 251; /* ink           #f3f6fb */
+  --c-gray: 38 46 62; /* borders       #262e3e */
+  --c-gray-dark: 156 168 190; /* muted text    #9ca8be */
+  --c-gray-light: 20 25 36; /* subtle fills  #141924 */
   --c-primary: 59 130 246; /* #3b82f6 */
   --c-primary-dim: 37 99 235;
   --c-secondary: 52 211 153; /* #34d399 */
   --c-secondary-dim: 16 185 129;
   --c-success: 34 197 94;
   --c-danger: 244 63 94;
-  --page-bg: #070b14;
-  --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(59 130 246 / 0.16), transparent 70%),
-    radial-gradient(55% 40% at 100% 100%, rgb(16 185 129 / 0.11), transparent 70%);
+  --page-bg: #020306;
+  --page-glow: radial-gradient(55% 40% at 0% 0%, rgb(59 130 246 / 0.12), transparent 70%),
+    radial-gradient(50% 36% at 100% 100%, rgb(16 185 129 / 0.08), transparent 70%);
   --brand-gradient: linear-gradient(135deg, #3b82f6 0%, #06b6d4 55%, #10b981 100%);
   --danger-gradient: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
-  --glow: 0 0 0 1px rgb(34 211 238 / 0.16), 0 10px 28px -10px rgb(34 211 238 / 0.55);
-  --glow-strong: 0 0 0 1px rgb(34 211 238 / 0.3), 0 12px 36px -8px rgb(34 211 238 / 0.7);
-  --btn-secondary-bg: rgb(255 255 255 / 0.06);
-  --btn-secondary-bg-hover: rgb(255 255 255 / 0.11);
-  --card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 14px 34px -18px rgb(0 0 0 / 0.75);
+  /* Solid fill behind a completed exercise card; white text on it is ~5:1 */
+  --complete-bg: linear-gradient(135deg, #15803d 0%, #047857 100%);
+  /* Solid fill behind a missed workout day; white text on it is ~6:1 */
+  --missed-bg: linear-gradient(135deg, #b91c1c 0%, #9f1239 100%);
+  --glow: 0 0 0 1px rgb(34 211 238 / 0.22), 0 8px 20px -10px rgb(34 211 238 / 0.55);
+  --glow-strong: 0 0 0 1px rgb(34 211 238 / 0.38), 0 10px 28px -8px rgb(34 211 238 / 0.65);
+  --btn-secondary-bg: rgb(255 255 255 / 0.05);
+  --btn-secondary-bg-hover: rgb(255 255 255 / 0.1);
+  --card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.05), 0 1px 0 0 rgb(0 0 0 / 0.6), 0 12px 28px -16px rgb(0 0 0 / 0.95);
   --focus-ring: 0 0 0 3px rgb(59 130 246 / 0.35);
-  /* charts (dataviz-validated against #0d1321) */
-  --text-muted: #8a9bb8;
-  --grid: #2a3854;
-  --grid-soft: #1a2438;
-  --tooltip-bg: #e2eaf5;
+  /* charts (dataviz-validated against #0a0d14) */
+  --text-muted: #9ca8be;
+  --grid: #283247;
+  --grid-soft: #161c29;
+  --tooltip-bg: #f3f6fb;
   --tooltip-ink: #0b1220;
   --lift-bench: #3987e5;
   --lift-squat: #d95926;
   --lift-deadlift: #199e70;
   --lift-deadlift-ink: #0b0b0b;
+  /* exercise categories, fixed slot order (dataviz-validated, adjacent pairs, dark #0a0d14) */
+  --cat-1: #338ced;
+  --cat-2: #e76624;
+  --cat-3: #00a888;
+  --cat-4: #d28e05;
+  --cat-5: #e24d8b;
+  --cat-6: #0aac23;
+  --cat-7: #9887ef;
+  --cat-8: #eb6263;
+  --cat-other: #6b7280;
 }
 
-/* Light. Also pinned on the marketing pages (.theme-light), whose own design
-   is light-on-black and relies on text-white staying white. */
-:root[data-theme="light"],
-.theme-light {
+/* Light. (Marketing pages use the same tokens and follow the visitor's theme.) */
+:root[data-theme="light"] {
   color-scheme: light;
   --c-white: 255 255 255;
-  --c-black: 11 18 32;
-  --c-gray: 213 222 235;
-  --c-gray-dark: 91 107 133;
-  --c-gray-light: 238 242 248;
+  --c-black: 5 8 15;
+  --c-gray: 199 209 224;
+  --c-gray-dark: 71 85 105;
+  --c-gray-light: 233 238 245;
   --c-primary: 37 99 235; /* #2563eb */
   --c-primary-dim: 29 78 216;
   --c-secondary: 5 150 105; /* #059669 */
   --c-secondary-dim: 4 120 87;
   --c-success: 22 163 74;
   --c-danger: 225 29 72;
-  --page-bg: #eef3f9;
+  --page-bg: #e8edf4;
   --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(59 130 246 / 0.12), transparent 70%),
     radial-gradient(55% 40% at 100% 100%, rgb(16 185 129 / 0.09), transparent 70%);
   --brand-gradient: linear-gradient(135deg, #2563eb 0%, #0891b2 55%, #059669 100%);
@@ -73,18 +85,28 @@
   --glow-strong: 0 10px 30px -8px rgb(37 99 235 / 0.65);
   --btn-secondary-bg: rgb(15 23 42 / 0.07);
   --btn-secondary-bg-hover: rgb(15 23 42 / 0.12);
-  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 30px -18px rgb(15 23 42 / 0.28);
+  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.1), 0 10px 24px -16px rgb(15 23 42 / 0.38);
   --focus-ring: 0 0 0 3px rgb(37 99 235 / 0.25);
   /* charts (dataviz-validated against #ffffff) */
-  --text-muted: #5b6b85;
-  --grid: #cbd5e1;
+  --text-muted: #475569;
+  --grid: #c3cdda;
   --grid-soft: #e8eef6;
-  --tooltip-bg: #0b1220;
+  --tooltip-bg: #05080f;
   --tooltip-ink: #ffffff;
   --lift-bench: #2a78d6;
   --lift-squat: #eb6834;
   --lift-deadlift: #1baf7a;
   --lift-deadlift-ink: #0b0b0b;
+  /* exercise categories, fixed slot order (dataviz-validated, adjacent pairs, light #ffffff) */
+  --cat-1: #257de0;
+  --cat-2: #f47230;
+  --cat-3: #00b894;
+  --cat-4: #f2a600;
+  --cat-5: #ee7fac;
+  --cat-6: #008a17;
+  --cat-7: #6a4ce2;
+  --cat-8: #ec4647;
+  --cat-other: #9ca3af;
 }
 
 /* "Match my device": light tokens when the OS is in light mode */
@@ -92,17 +114,17 @@
   :root[data-theme="system"] {
     color-scheme: light;
     --c-white: 255 255 255;
-    --c-black: 11 18 32;
-    --c-gray: 213 222 235;
-    --c-gray-dark: 91 107 133;
-    --c-gray-light: 238 242 248;
+    --c-black: 5 8 15;
+    --c-gray: 199 209 224;
+    --c-gray-dark: 71 85 105;
+    --c-gray-light: 233 238 245;
     --c-primary: 37 99 235;
     --c-primary-dim: 29 78 216;
     --c-secondary: 5 150 105;
     --c-secondary-dim: 4 120 87;
     --c-success: 22 163 74;
     --c-danger: 225 29 72;
-    --page-bg: #eef3f9;
+    --page-bg: #e8edf4;
     --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(59 130 246 / 0.12), transparent 70%),
       radial-gradient(55% 40% at 100% 100%, rgb(16 185 129 / 0.09), transparent 70%);
     --brand-gradient: linear-gradient(135deg, #2563eb 0%, #0891b2 55%, #059669 100%);
@@ -111,17 +133,27 @@
     --glow-strong: 0 10px 30px -8px rgb(37 99 235 / 0.65);
     --btn-secondary-bg: rgb(15 23 42 / 0.07);
     --btn-secondary-bg-hover: rgb(15 23 42 / 0.12);
-    --card-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 30px -18px rgb(15 23 42 / 0.28);
+    --card-shadow: 0 1px 2px rgb(15 23 42 / 0.1), 0 10px 24px -16px rgb(15 23 42 / 0.38);
     --focus-ring: 0 0 0 3px rgb(37 99 235 / 0.25);
-    --text-muted: #5b6b85;
-    --grid: #cbd5e1;
+    --text-muted: #475569;
+    --grid: #c3cdda;
     --grid-soft: #e8eef6;
-    --tooltip-bg: #0b1220;
+    --tooltip-bg: #05080f;
     --tooltip-ink: #ffffff;
     --lift-bench: #2a78d6;
     --lift-squat: #eb6834;
     --lift-deadlift: #1baf7a;
     --lift-deadlift-ink: #0b0b0b;
+    /* exercise categories, fixed slot order (dataviz-validated, adjacent pairs, light #ffffff) */
+    --cat-1: #257de0;
+    --cat-2: #f47230;
+    --cat-3: #00b894;
+    --cat-4: #f2a600;
+    --cat-5: #ee7fac;
+    --cat-6: #008a17;
+    --cat-7: #6a4ce2;
+    --cat-8: #ec4647;
+    --cat-other: #9ca3af;
   }
 }
 
@@ -294,6 +326,11 @@
     font-size: 12px;
   }
 
+  .btn.btn-lg {
+    @apply py-3.5 rounded-lg;
+    font-size: 16px;
+  }
+
   .btn.btn-text {
     @apply bg-transparent text-primary border-0 px-0 py-0 text-sm font-medium normal-case tracking-normal transition-colors duration-150;
     box-shadow: none;
@@ -449,4 +486,80 @@ input[type="number"]::-webkit-outer-spin-button {
 /* The logo PNG is drawn in orange; shift it into the blue/cyan range with a soft glow */
 .logo-tint {
   filter: hue-rotate(185deg) saturate(1.15) drop-shadow(0 0 10px rgb(34 211 238 / 0.35));
+}
+
+/* ---- Completion rules (shared by every set list) ----
+   .set-check     a set's checkbox: green when ticked, whatever state the exercise is in
+   .ex-complete   a finished exercise card: green border
+   .ex-complete-fill  the body of a finished, expanded card: subtle green wash */
+input[type="checkbox"].set-check {
+  accent-color: rgb(var(--c-success));
+}
+.ex-complete {
+  border-color: rgb(var(--c-success) / 0.65) !important;
+}
+.ex-complete-fill {
+  background-color: rgb(var(--c-success) / 0.08);
+}
+/* Past day, exercise not finished: red counterparts */
+.ex-missed {
+  border-color: rgb(var(--c-danger) / 0.55) !important;
+}
+.ex-missed-fill {
+  background-color: rgb(var(--c-danger) / 0.08);
+}
+
+/* Selected chip / segmented-control option: brand gradient, white text, soft glow (both themes) */
+.chip-active {
+  background: var(--brand-gradient);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: var(--glow);
+  font-weight: 600;
+}
+
+/* ---- Landing page motion ---------------------------------------------------
+   .reveal: fades/slides in when scrolled into view (LandingPage adds .in).
+   Everything is static for people who prefer reduced motion. */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--delay, 0ms);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+@keyframes lp-float {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-12px) rotate(var(--tilt, 0deg)); }
+}
+.lp-float {
+  animation: lp-float 7s ease-in-out infinite;
+  animation-delay: var(--float-delay, 0s);
+}
+@keyframes lp-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(4%, -3%) scale(1.08); }
+}
+.lp-blob {
+  animation: lp-drift 16s ease-in-out infinite;
+}
+.lp-grid {
+  background-image: linear-gradient(rgb(var(--c-gray) / 0.35) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--c-gray) / 0.35) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(70% 60% at 50% 30%, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+.lp-tilt {
+  transform: perspective(1600px) rotateX(14deg) scale(0.96);
+  transition: transform 1100ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lp-tilt.in {
+  transform: perspective(1600px) rotateX(0deg) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .lp-tilt { opacity: 1; transform: none; transition: none; }
+  .lp-float, .lp-blob { animation: none; }
 }

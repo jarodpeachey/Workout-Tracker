@@ -5,7 +5,7 @@ import { sandboxInfo, resetSandbox } from "../sandbox/fakeSupabase";
 const SandboxBanner = () => {
   const info = sandboxInfo();
   return (
-    <div className="sticky top-0 z-[70] bg-black text-white text-xs px-3 py-1.5 flex items-center justify-between gap-3">
+    <div data-sandbox-banner className="sticky top-0 z-[70] bg-black text-white text-xs px-3 py-1.5 flex items-center justify-between gap-3">
       <span>
         <strong className="text-secondary">SANDBOX</strong> · local copy{info.seedEmail ? ` of ${info.seedEmail}` : ""} · changes stay in this browser, Supabase is never touched
       </span>

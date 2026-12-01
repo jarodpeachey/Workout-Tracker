@@ -64,12 +64,12 @@ const AuthForm = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#0a0a0a" }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }}>
       <div className="w-full max-w-md">
         <Link to="/" className="flex justify-center mb-6">
           <img src={logo} alt="Project 1,000 home" className="h-14 logo-tint" />
         </Link>
-        <div className="bg-white rounded-lg p-6 sm:p-8 shadow-xl">
+        <div className="card glow p-6 sm:p-8">
           {sent ? (
             <div className="text-center py-4">
               <MailCheck className="w-10 h-10 mx-auto text-success mb-3" />
@@ -91,7 +91,8 @@ const AuthForm = () => {
                     ["signin", "Sign in"],
                     ["signup", "Create account"],
                   ].map(([m, label]) => (
-                    <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`py-2 rounded text-sm font-medium ${mode === m ? "bg-white shadow-sm" : "text-gray-dark"}`}>
+                    <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`py-2 rounded text-sm font-medium ${mode === m ? "text-on-accent shadow-md" : "text-gray-dark hover:text-black"}`}
+                      style={mode === m ? { background: "var(--brand-gradient)" } : undefined}>
                       {label}
                     </button>
                   ))}

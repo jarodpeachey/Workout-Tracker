@@ -111,7 +111,7 @@ const SchedulePage = () => {
                 }
                 setView(v);
               }}
-              className={`px-4 py-1.5 rounded text-sm capitalize ${view === v ? "bg-black text-white" : "hover:bg-gray-light"}`}
+              className={`px-4 py-1.5 rounded text-sm capitalize ${view === v ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
             >
               {v === "daily" ? "Day" : "Week"}
             </button>

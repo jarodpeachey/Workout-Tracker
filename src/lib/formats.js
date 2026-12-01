@@ -408,7 +408,15 @@ export const isOneRMTestWorkout = (workout) =>
  * Build the list of sets with weights for an exercise in a format.
  * Every set: { reps, weight, pct, kind, notes }
  */
-export const buildPlan = (format, exercise, { rounding = 5, deload = false } = {}) => {
+/** Deload: how much lighter (in %) a deload day is. Settings → Preferences; default 25%. */
+export const DEFAULT_DELOAD_PCT = 25;
+export const DELOAD_OPTIONS = [10, 15, 20, 25, 30, 35, 40, 45, 50];
+export const deloadPercent = (pct) => {
+  const n = Number(pct);
+  return Number.isFinite(n) && n >= 5 && n <= 60 ? n : DEFAULT_DELOAD_PCT;
+};
+
+export const buildPlan = (format, exercise, { rounding = 5, deload = false, deloadPct = DEFAULT_DELOAD_PCT } = {}) => {
   if (!format) return [];
   const basisValue = getBasisValue(exercise, format.basis);
   const notes = format.usesNotes ? exercise?.set_notes || exercise?.target_reps || "" : "";
@@ -418,7 +426,7 @@ export const buildPlan = (format, exercise, { rounding = 5, deload = false } = {
       weight = format.basis === "weight" && Number(set.pct) === 100
         ? basisValue
         : roundTo((basisValue * Number(set.pct)) / 100, rounding);
-      if (deload) weight = roundTo(weight * 0.75, rounding);
+      if (deload) weight = roundTo(weight * (1 - deloadPercent(deloadPct) / 100), rounding);
     }
     return {
       reps: set.reps === "" || set.reps === undefined ? null : set.reps,
@@ -547,7 +555,7 @@ export const applyWarmupCount = (format, exercise) => {
 };
 
 /** Plan for an exercise inside a workout (resolves overrides, 1RM test days, deload). */
-export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false, testConfig = null } = {}) => {
+export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false, deloadPct = DEFAULT_DELOAD_PCT, testConfig = null } = {}) => {
   const resolved = resolveFormat(exercise, { workout, customFormats, testConfig });
   const isTest = resolved.format.id === ONE_RM_TEST_FORMAT.id;
   // Per-set % tweaks are index-aligned to the format, so they go first. A 1RM
@@ -562,7 +570,7 @@ export const getPlanFor = (exercise, { workout = null, customFormats = [], round
     source: resolved.source,
     basis: BASES[format.basis] || BASES.none,
     basisValue: getBasisValue(exercise, format.basis),
-    plan: buildPlan(format, exercise, { rounding, deload: deload && format.basis !== "none" }),
+    plan: buildPlan(format, exercise, { rounding, deload: deload && format.basis !== "none", deloadPct }),
     topSetIndex: isTest ? (format.attemptIndex ?? ONE_RM_TEST_FORMAT.attemptIndex) : getTopSetIndex(format),
   };
 };

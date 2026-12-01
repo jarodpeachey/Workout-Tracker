@@ -12,6 +12,15 @@ import App from "../App";
 import { IS_SANDBOX, supabase } from "../utils/supabaseClient";
 import { resetSandbox, sandboxInfo, sandboxTable } from "../sandbox/fakeSupabase";
 
+// Day-view exercise cards start collapsed (except the one you're on); open one by name.
+const openExercise = async (name) => {
+  const section = (await screen.findByRole("heading", { name, level: 5 }, { timeout: 4000 })).closest("section");
+  const toggle = within(section).queryByRole("button", { name: `Show sets for ${name}` });
+  if (toggle) fireEvent.click(toggle);
+  return section;
+};
+
+
 const hasSeed = fs.existsSync(path.resolve(__dirname, "../sandbox/seed.local.json"));
 
 const renderAt = (route) => {
@@ -65,13 +74,13 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     const squatSets = within(squat).getAllByRole("listitem").map((li) => li.textContent);
     expect(squatSets.join("|")).toMatch(/80 lbs × 10.*135 lbs × 10.*195 lbs × 5.*220 lbs × 3.*200 lbs × 6.*200 lbs × 6.*185 lbs × 8-10/);
 
-    const bench = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
+    const bench = await openExercise("Bench Press");
     expect(within(bench).getByText(/^Bench 3x6-8 · 6RM 185 lbs$/)).toBeTruthy(); // Monday override
     expect(within(bench).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(
       /55 lbs × 5.*95 lbs × 5.*130 lbs × 3.*185 lbs × 6-8.*185 lbs × 6-8.*185 lbs × 6-8/
     );
 
-    const legExt = screen.getByRole("heading", { name: "Leg Extension", level: 5 }).closest("section");
+    const legExt = await openExercise("Leg Extension");
     expect(within(legExt).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(
       /65 lbs × 5.*85 lbs × 5.*105 lbs × 5.*210 lbs × 6-8.*190 lbs × 8-10.*170 lbs × 10-12/
     );
@@ -94,7 +103,7 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
 
   it("update the basis weight from the workout and the plan follows", async () => {
     renderAt("/schedule?view=daily");
-    const legExt = (await screen.findByRole("heading", { name: "Leg Extension", level: 5 }, { timeout: 4000 })).closest("section");
+    const legExt = await openExercise("Leg Extension");
     fireEvent.click(within(legExt).getByRole("button", { name: "Update weight for Leg Extension" }));
     const input = await screen.findByLabelText(/6 Rep Max/);
     fireEvent.change(input, { target: { value: "220" } });
@@ -189,7 +198,7 @@ describe("new user", () => {
     fireEvent.click(await within(guide).findByRole("button", { name: "Start training" }));
 
     // Lands on today's workout (Mon Nov 30), Big 3 is on the books
-    const squat = (await screen.findByRole("heading", { name: "Squat", level: 5 }, { timeout: 4000 })).closest("section");
+    const squat = await openExercise("Squat");
     expect(within(squat).getByText(/Heavy rest 5:00/)).toBeTruthy();
 
     const uid = (await supabase.auth.getUser()).data.user.id;

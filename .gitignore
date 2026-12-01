@@ -17,3 +17,6 @@ ios/App/App/public
 
 # Sandbox seed (contains a real account snapshot)
 src/sandbox/*.local.json
+
+# Demo seed is generated (npm run dev:demo); fictional data, dates relative to today
+src/sandbox/demoSeed.json

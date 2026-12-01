@@ -21,6 +21,7 @@ import SettingsPage from "./pages/SettingsPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import PaywallPage from "./pages/PaywallPage";
 import LegalPage from "./pages/LegalPage";
+import OneRMHistoryPage from "./pages/OneRMHistoryPage";
 
 const Spinner = () => (
   <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
@@ -67,6 +68,7 @@ const AppShell = () => {
               <Route path="/stats" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/formats" element={<SettingsPage />} />
+              <Route path="/settings/1rm-history" element={<OneRMHistoryPage />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

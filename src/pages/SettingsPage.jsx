@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { deloadPercent, DELOAD_OPTIONS, DEFAULT_DELOAD_PCT } from "../lib/formats";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles } from "lucide-react";
+import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Search, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { resetSandbox } from "../sandbox/fakeSupabase";
@@ -16,16 +17,8 @@ import OneRMTestSettings from "../components/OneRMTestSettings";
 import { THEMES, getThemePref, applyTheme } from "../lib/theme";
 import { restSecondsFromSettings } from "../lib/rest";
 import Sheet from "../components/Sheet";
+import Section, { SettingsSearchContext } from "../components/SettingsSection";
 
-const Section = ({ id, title, description, children }) => (
-  <section id={id} className="card scroll-mt-24" aria-labelledby={`${id}-title`}>
-    <h3 id={`${id}-title`} className="mb-1">
-      {title}
-    </h3>
-    {description && <p className="text-sm text-gray-dark mb-4">{description}</p>}
-    {children}
-  </section>
-);
 
 export const FormatsSection = () => {
   const { customFormats, exercises, workouts, deleteFormat, schemaStatus } = useWorkout();
@@ -41,7 +34,7 @@ export const FormatsSection = () => {
   };
 
   return (
-    <Section id="formats" title="Workout formats" description="A format decides how an exercise's sets are built. Standard formats are available to everyone; make your own for anything else.">
+    <Section id="formats" title="Workout formats" keywords="format formats sets reps percentages % warm-ups custom template builder" description="A format decides how an exercise's sets are built. Standard formats are available to everyone; make your own for anything else.">
       {editing && (
         <FormatBuilder
           open
@@ -167,6 +160,17 @@ export const FormatsSection = () => {
 const SettingsPage = () => {
   const { authUser, settings, updateSettings, exercises, workouts, schedule, customFormats, liftHistory, access, logout, refreshSubscription } = useWorkout();
   const location = useLocation();
+  // Settings search: each section reports whether it matches
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState({});
+  const search = useMemo(
+    () => ({
+      query: query.trim(),
+      report: (id, m) => setMatches((prev) => (prev[id] === m ? prev : { ...prev, [id]: m })),
+    }),
+    [query]
+  );
+  const noResults = !!search.query && Object.values(matches).length > 0 && Object.values(matches).every((m) => !m);
   const [params] = useSearchParams();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -202,6 +206,7 @@ const SettingsPage = () => {
       restTimerAuto: !!prefs.restTimerAuto,
       restSound: prefs.restSound !== false,
       barWeight: Number(prefs.barWeight) || UNIT_PRESETS[prefs.units].barWeight,
+      deloadPct: deloadPercent(prefs.deloadPct),
     });
 
   const changePassword = async () => {
@@ -253,9 +258,32 @@ const SettingsPage = () => {
   return (
     <div className="max-w-3xl mx-auto p-4 pt-6 space-y-5">
       <h2>Settings</h2>
+      <div className="sticky top-[3.75rem] z-30">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+          placeholder="Search settings — e.g. deload, dark mode, rest"
+          aria-label="Search settings"
+          className="w-full pl-9 pr-9 shadow-md"
+        />
+        {query && (
+          <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-gray-light text-gray-dark">
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      {noResults && (
+        <p className="card text-sm text-center text-gray-dark" role="status">
+          No settings match “{search.query}”.
+        </p>
+      )}
       <DatabaseNotice />
+      <SettingsSearchContext.Provider value={search}>
 
-      <Section id="billing" title="Subscription">
+      <Section id="billing" title="Subscription" keywords="billing payment plan price upgrade lifetime stripe card">
         {!BILLING_ENABLED ? (
           <p className="text-sm text-gray-dark">Billing isn't switched on yet — everything is unlocked.</p>
         ) : (
@@ -277,7 +305,7 @@ const SettingsPage = () => {
         )}
       </Section>
 
-      <Section id="training" title="Training preferences">
+      <Section id="training" title="Training preferences" keywords="units kg lbs pounds kilograms rounding plates barbell bar goal 1000 deload lighter preferences">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="units" className="block mb-1">
@@ -321,6 +349,19 @@ const SettingsPage = () => {
             </label>
             <input id="bar" type="number" value={prefs.barWeight} onChange={(e) => setPrefs({ ...prefs, barWeight: e.target.value })} className="w-full" />
           </div>
+          <div>
+            <label htmlFor="deload-pct" className="block mb-1">
+              Deload (% lighter)
+            </label>
+            <select id="deload-pct" value={deloadPercent(prefs.deloadPct)} onChange={(e) => setPrefs({ ...prefs, deloadPct: Number(e.target.value) })} className="w-full">
+              {DELOAD_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  {p}% lighter{p === DEFAULT_DELOAD_PCT ? " (default)" : ""}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-gray-dark mt-1">Turn deload on for a day from the daily view.</p>
+          </div>
         </div>
         <button className="btn btn-sm mt-4" onClick={savePrefs}>
           Save preferences
@@ -330,6 +371,7 @@ const SettingsPage = () => {
       <Section
         id="timers"
         title="Rest timers"
+        keywords="rest timer timers sound vibrate countdown warm-up light medium heavy break"
         description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page), and any 1–3 rep set at 85%+ automatically gets heavy rest."
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -369,7 +411,13 @@ const SettingsPage = () => {
 
       <OneRMTestSettings />
 
-      <Section id="appearance" title="Appearance">
+      <Section id="history" title="1RM history" keywords="1rm one rep max history chart progress dates backdate edit" description="Add the days you hit past maxes, or fix an entry, so your Progress charts show real progress.">
+        <Link to="/settings/1rm-history" className="btn btn-sm btn-secondary inline-flex items-center gap-1">
+          Edit 1RM history
+        </Link>
+      </Section>
+
+      <Section id="appearance" title="Appearance" keywords="theme dark mode light mode night colors display">
         <div className="grid grid-cols-3 gap-2 max-w-md" role="radiogroup" aria-label="Theme">
           {THEMES.map(([value, label]) => (
             <button
@@ -389,7 +437,7 @@ const SettingsPage = () => {
         <p className="text-xs text-gray-dark mt-2">Dark is the default. Saved on this device.</p>
       </Section>
 
-      <Section id="big3" title="Big 3 lifts" description="Which exercises count toward your total. We guess from the names; change them here.">
+      <Section id="big3" title="Big 3 lifts" keywords="bench squat deadlift total 1000 club" description="Which exercises count toward your total. We guess from the names; change them here.">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {BIG3.map((lift) => (
             <div key={lift.key}>
@@ -416,7 +464,7 @@ const SettingsPage = () => {
 
       <FormatsSection />
 
-      <Section id="account" title="Account">
+      <Section id="account" title="Account" keywords="email password sign out log out logout export download data">
         <p className="text-sm mb-4">
           Signed in as <strong>{authUser?.email}</strong>
         </p>
@@ -458,7 +506,7 @@ const SettingsPage = () => {
         </Section>
       )}
 
-      <Section id="danger" title="Delete account">
+      <Section id="danger" title="Delete account" keywords="delete remove close account erase">
         <p className="text-sm text-gray-dark mb-3 flex items-start gap-2">
           <ShieldAlert className="w-4 h-4 text-danger shrink-0 mt-0.5" /> Permanently deletes your account, history and subscription. This can't be undone.
         </p>
@@ -479,6 +527,7 @@ const SettingsPage = () => {
           </button>
         </div>
       </Section>
+      </SettingsSearchContext.Provider>
 
       <p className="text-xs text-gray-dark text-center pb-4">
         <Link to="/privacy" className="hover:underline">

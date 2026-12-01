@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   restTimerAuto: true, // start rest timer when a set is checked off
   restSound: true, // ticks + chime + vibration when rest ends
   barWeight: 45, // for the plate calculator
+  deloadPct: 25, // deload days lighten every weight by this %
   onboardedAt: null,
 };
 

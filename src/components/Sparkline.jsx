@@ -15,6 +15,8 @@ const Sparkline = ({ points, color = "var(--text-muted)", width = 120, height = 
   const y = (v) => (max === min ? height / 2 : pad + (height - pad * 2) * (1 - (v - min) / (max - min)));
   const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
   const last = points.length - 1;
+  // Small dots wherever the value changed (each one a new max)
+  const jumps = values.map((v, i) => i === 0 || v !== values[i - 1]);
   const active = hover ?? null;
 
   const onMove = (e) => {
@@ -39,6 +41,7 @@ const Sparkline = ({ points, color = "var(--text-muted)", width = 120, height = 
         className="overflow-visible outline-none"
       >
         <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {values.map((v, i) => (jumps[i] && i !== last ? <circle key={i} data-jump={i} cx={x(i)} cy={y(v)} r="2.5" fill={color} stroke="rgb(var(--c-white))" strokeWidth="1.25" /> : null))}
         {active !== null && <line x1={x(active)} x2={x(active)} y1={0} y2={height} stroke="var(--grid)" strokeWidth="1" />}
         <circle cx={x(active ?? last)} cy={y(points[active ?? last].value)} r="4" fill={color} stroke="rgb(var(--c-white))" strokeWidth="2" />
       </svg>

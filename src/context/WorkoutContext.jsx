@@ -427,6 +427,79 @@ export const WorkoutProvider = ({ children }) => {
     return true;
   };
 
+  // ---------------------------------------------------------------------------
+  // 1RM history editing (Settings → 1RM history). Every 1RM change is already
+  // logged automatically (database trigger) with the time it was saved; these
+  // let you add the dates you actually hit a max, fix a value, or remove one.
+  // Inserting/updating rows needs migration 005 (owner insert/update policies).
+  // ---------------------------------------------------------------------------
+  const refreshHistory = async () => {
+    const { data, error } = await supabase.from("lift_history").select("*").eq("user_id", requireUserId());
+    if (!error) setLiftHistory(cleanList(data || [], sanitizeHistory));
+  };
+  const historyError = (error) => {
+    console.error("liftHistory", error);
+    const denied = error?.code === "42501" || error?.code === "PGRST116" || /row-level security/i.test(error?.message || "");
+    toast.error(denied ? "Editing 1RM history needs database update 005" : "Couldn't save that 1RM");
+  };
+  // A date key (YYYY-MM-DD) stored as local noon, so it never slips a day across time zones
+  const atNoon = (dateKey) => new Date(`${dateKey}T12:00:00`).toISOString();
+  const todayKeyLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  /** Add a 1RM on a date. setCurrent also makes it the exercise's current 1RM. */
+  const addOneRMEntry = async (exerciseId, { value, date, setCurrent = false }) => {
+    const uid = requireUserId();
+    const v = toNumber(value);
+    if (v === null || v <= 0) return toast.error("Enter a weight"), false;
+    const ex = exercisesRef.current.find((e) => e.id === exerciseId);
+    if (setCurrent && v !== toNumber(ex?.oneRM)) {
+      // Saving the 1RM logs it (trigger) as "now"; then move that entry to the real date
+      const ok = await updateExerciseFields(exerciseId, { oneRM: v }, { silent: true });
+      if (!ok) return false;
+      if (date !== todayKeyLocal()) {
+        const { data: latest } = await supabase
+          .from("lift_history")
+          .select("*")
+          .eq("user_id", uid)
+          .eq("exercise_id", exerciseId)
+          .eq("field", "oneRM")
+          .eq("value", v) // the row the trigger just wrote (not just "the newest" — clocks differ)
+          .order("recorded_at", { ascending: false })
+          .limit(1);
+        if (latest?.[0]) {
+          const { data: moved, error } = await supabase.from("lift_history").update({ recorded_at: atNoon(date) }).eq("id", latest[0].id).select();
+          if (error || !moved?.length) historyError(error || { code: "PGRST116" });
+        }
+      }
+    } else {
+      const { error } = await supabase.from("lift_history").insert({ user_id: uid, exercise_id: exerciseId, field: "oneRM", value: v, recorded_at: atNoon(date) });
+      if (error) return historyError(error), false;
+    }
+    await refreshHistory();
+    toast.success("1RM saved");
+    return true;
+  };
+
+  const updateOneRMEntry = async (id, { value, date }) => {
+    const v = toNumber(value);
+    if (v === null || v <= 0) return toast.error("Enter a weight"), false;
+    const { data, error } = await supabase.from("lift_history").update({ value: v, recorded_at: atNoon(date) }).eq("id", id).select();
+    if (error || !data?.length) return historyError(error || { code: "PGRST116" }), false;
+    await refreshHistory();
+    toast.success("1RM updated");
+    return true;
+  };
+
+  const deleteOneRMEntry = async (id) => {
+    const { error } = await supabase.from("lift_history").delete().eq("id", id);
+    if (error) return historyError(error), false;
+    setLiftHistory((h) => h.filter((x) => x.id !== id));
+    return true;
+  };
+
   // Back-compat signature used across the app
   const updateExercise = (id, field, value) => updateExerciseFields(id, { [field]: value });
 
@@ -688,8 +761,8 @@ export const WorkoutProvider = ({ children }) => {
   // ---------------------------------------------------------------------------
   const getPlan = useCallback(
     (exercise, { workout = null, deload = false } = {}) =>
-      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, testConfig: settings.oneRMTest }),
-    [customFormats, settings.rounding, settings.oneRMTest]
+      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest }),
+    [customFormats, settings.rounding, settings.oneRMTest, settings.deloadPct]
   );
 
   // Everything the UI lists is alphabetical. (A workout's own exercise order and
@@ -740,6 +813,9 @@ export const WorkoutProvider = ({ children }) => {
         schedule,
         customFormats: sortedFormats,
         liftHistory,
+        addOneRMEntry,
+        updateOneRMEntry,
+        deleteOneRMEntry,
         big3,
         // exercises
         addExercise,
@@ -784,6 +860,16 @@ export const WorkoutProvider = ({ children }) => {
       {children}
     </WorkoutContext.Provider>
   );
+};
+
+/**
+ * Swap parts of the workout context for a subtree, e.g. the public /demo page
+ * runs the real day view on an in-memory workout (nothing touches Supabase).
+ * Everything not overridden comes from the surrounding provider.
+ */
+export const WorkoutOverride = ({ value, children }) => {
+  const parent = useContext(WorkoutContext);
+  return <WorkoutContext.Provider value={{ ...parent, ...value }}>{children}</WorkoutContext.Provider>;
 };
 
 export const useWorkout = () => {

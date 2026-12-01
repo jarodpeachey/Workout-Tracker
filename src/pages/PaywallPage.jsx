@@ -29,7 +29,7 @@ const PaywallPage = () => {
   };
   return (
     <div className="max-w-lg mx-auto p-4 pt-10">
-      <div className="card text-center">
+      <div className="card glow text-center">
         <Lock className="w-8 h-8 mx-auto text-primary mb-2" />
         <h2 className="mb-2">Your free trial has ended</h2>
         <p className="text-gray-dark">

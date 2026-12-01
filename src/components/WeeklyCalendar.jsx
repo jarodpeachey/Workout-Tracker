@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Play, CheckCircle2, Moon } from "lucide-react";
+import { Play, CheckCircle2, XCircle, Moon } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import WorkoutPicker from "./WorkoutPicker";
@@ -13,7 +13,7 @@ const startOfDay = (d) => {
 };
 
 const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
-  const { workouts, schedule, setScheduleWorkout, setDeload, profileData, exercises, customFormats, settings } = useWorkout();
+  const { workouts, schedule, setScheduleWorkout, profileData, exercises, customFormats, settings } = useWorkout();
   const [pickerDay, setPickerDay] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(null);
   const today = startOfDay(new Date());
@@ -64,13 +64,24 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
           const isPast = day < today;
           const done = !!entry?.completed && !!workout;
           const editable = !isPast && !done;
+          const missed = isPast && !done && !!workout;
+          // Finished days: solid green; missed days: solid red. White text, translucent white for secondary bits.
+          const filled = done || missed;
 
           return (
             <div
               key={key}
+              data-status={done ? "complete" : missed ? "missed" : undefined}
               className={`rounded-lg border p-3 flex md:flex-col gap-3 md:gap-2 items-center md:items-stretch transition ${
-                isToday ? "border-primary border-2 bg-white" : done ? "border-success bg-success/5" : isPast ? "border-gray-light bg-gray-light/50" : "border-gray bg-white"
+                filled
+                  ? `border-transparent text-on-accent shadow-md ${isToday ? "ring-2 ring-primary ring-offset-2 ring-offset-white" : ""}`
+                  : isToday
+                  ? "border-primary border-2 bg-white"
+                  : isPast
+                  ? "border-gray-light bg-gray-light/50"
+                  : "border-gray bg-white"
               }`}
+              style={filled ? { background: done ? "var(--complete-bg)" : "var(--missed-bg)" } : undefined}
             >
               <button
                 onClick={() => editable && setPickerDay(date)}
@@ -78,10 +89,10 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 className={`flex-1 text-left min-w-0 ${editable ? "cursor-pointer" : "cursor-default"}`}
                 aria-label={`${date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}: ${workout ? workout.name : "rest day"}${editable ? ". Change workout" : ""}`}
               >
-                <p className={`text-xs ${isToday ? "text-primary font-semibold" : "text-gray-dark"}`}>
+                <p className={`text-xs ${filled ? `text-on-accent/75 ${isToday ? "font-semibold" : ""}` : isToday ? "text-primary font-semibold" : "text-gray-dark"}`}>
                   {isToday ? "Today" : date.toLocaleDateString("en-US", { weekday: "short" })} · {date.getDate()}
                 </p>
-                <p className={`font-semibold truncate ${isPast && !done ? "text-gray-dark" : ""}`}>
+                <p className={`font-semibold truncate ${isPast && !filled ? "text-gray-dark" : ""}`}>
                   {workout ? workout.name : <span className="text-gray-dark font-normal inline-flex items-center gap-1"><Moon className="w-3.5 h-3.5" /> Rest</span>}
                 </p>
                 {workout && !done && !isPast && (
@@ -91,31 +102,26 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 )}
                 <p className="text-xs mt-0.5">
                   {done ? (
-                    <span className="text-success inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 bg-on-accent/20 text-on-accent font-semibold">
                       <CheckCircle2 className="w-3 h-3" /> Done
                     </span>
-                  ) : isPast && workout ? (
-                    <span className="text-danger">Missed</span>
+                  ) : missed ? (
+                    <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 bg-on-accent/20 text-on-accent font-semibold">
+                      <XCircle className="w-3 h-3" /> Missed
+                    </span>
                   ) : editable ? (
                     <span className="text-primary">{workout ? "Change" : "Add workout"}</span>
                   ) : null}
                 </p>
               </button>
-              {workout && editable && (
-                <div className="flex md:flex-col items-end md:items-stretch gap-2 shrink-0">
-                  <label className="flex items-center gap-1.5 text-xs cursor-pointer text-gray-dark">
-                    <input type="checkbox" checked={!!entry?.deload} onChange={(e) => setDeload(key, e.target.checked)} className="w-3.5 h-3.5" />
-                    Deload
-                  </label>
-                  {isToday && (
-                    <button onClick={() => onStartWorkout(idx)} className="btn btn-sm flex items-center justify-center gap-1">
-                      <Play className="w-3.5 h-3.5" /> Start
-                    </button>
-                  )}
-                </div>
+              {/* Deload is set from the daily view only */}
+              {workout && editable && isToday && (
+                <button onClick={() => onStartWorkout(idx)} className="btn btn-sm flex items-center justify-center gap-1 shrink-0">
+                  <Play className="w-3.5 h-3.5" /> Start
+                </button>
               )}
               {workout && (done || isPast) && (
-                <button onClick={() => onStartWorkout(idx)} className="text-xs text-gray-dark hover:text-black shrink-0">
+                <button onClick={() => onStartWorkout(idx)} className="text-xs text-on-accent/75 hover:text-on-accent hover:underline shrink-0">
                   View
                 </button>
               )}

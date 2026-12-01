@@ -24,8 +24,8 @@ const ResetPasswordPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#0a0a0a" }}>
-      <form onSubmit={submit} className="bg-white rounded-lg p-6 sm:p-8 w-full max-w-md space-y-4">
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }}>
+      <form onSubmit={submit} className="card glow p-6 sm:p-8 w-full max-w-md space-y-4">
         <h3>Choose a new password</h3>
         {authChecked && !authUser ? (
           <p className="text-sm text-danger">This reset link has expired. Request a new one from the sign-in page.</p>

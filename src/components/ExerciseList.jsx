@@ -59,7 +59,7 @@ const ExerciseList = ({ onAdd }) => {
                 key={c || "all"}
                 onClick={() => setCategory(c)}
                 aria-pressed={category === c}
-                className={`px-3 py-1 rounded-full text-sm whitespace-nowrap border ${category === c ? "bg-black text-white border-black" : "border-gray bg-white hover:bg-gray-light"}`}
+                className={`px-3 py-1 rounded-full text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray bg-white hover:bg-gray-light"}`}
               >
                 {c || "All"}
               </button>

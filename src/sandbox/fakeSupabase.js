@@ -100,9 +100,15 @@ let schema = { missingTables: [], missingColumns: {}, noUserDateConstraint: fals
  * on = true      -> production before any migration
  * on = "pre004"  -> migrations 001-003 applied, 004 not yet (no warmup_sets
  *                   column, rest_timer may not be "medium")
+ * on = "pre005"  -> 001-004 applied, 005 not yet (no insert/update policies
+ *                   on lift_history: inserts are refused, updates match 0 rows)
  * on = false     -> fully migrated
  */
 export const simulateLegacySchema = (on = true) => {
+  if (on === "pre005") {
+    schema = { missingTables: [], missingColumns: {}, noUserDateConstraint: false, noHistoryWrites: true };
+    return;
+  }
   if (on === "pre004") {
     schema = { missingTables: [], missingColumns: { exercises: ["warmup_sets"] }, noUserDateConstraint: false, noMediumRest: true };
     return;
@@ -271,6 +277,12 @@ class Query {
     }
     if (this.op === "upsert" && schema.noUserDateConstraint && this.table === "schedules" && this.conflict.join(",") === "user_id,date") {
       return { data: null, error: { message: "there is no unique or exclusion constraint matching the ON CONFLICT specification", code: "42P10" }, status: 400 };
+    }
+    if (schema.noHistoryWrites && this.table === "lift_history") {
+      // Row-level security with no insert/update policy (like Postgres): insert errors, update silently matches nothing
+      if (this.op === "insert" || this.op === "upsert")
+        return { data: null, error: { message: 'new row violates row-level security policy for table "lift_history"', code: "42501" }, status: 403 };
+      if (this.op === "update") return { data: this.single_ ? null : [], error: null, status: 200 };
     }
     const result = this.execInner(rows);
     if (result.data) {

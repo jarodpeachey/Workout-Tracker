@@ -5,7 +5,12 @@
 import { byName, compareText } from "./sort.js";
 
 // Alphabetical; "Other" (custom exercises) always goes last where it appears.
-export const CATEGORIES = ["Arms", "Back", "Chest", "Core", "Full Body", "Legs", "Shoulders"];
+export const CATEGORIES = ["Back", "Biceps", "Chest", "Core", "Full Body", "Legs", "Shoulders", "Triceps"];
+
+/** "Arms" was split into Biceps / Triceps. Same rule as migration 005: triceps
+ *  movements by name, everything else (curls etc.) is Biceps. */
+const TRICEPS = /(tricep|skull|push ?-?down|dip|close.?grip|kickback|overhead.*extension|french press|jm press)/i;
+export const splitArms = (name) => (TRICEPS.test(name || "") ? "Triceps" : "Biceps");
 export const CATEGORIES_WITH_OTHER = [...CATEGORIES, "Other"];
 
 // Default rest tier (see src/lib/rest.js):
@@ -104,18 +109,18 @@ export const EXERCISE_LIBRARY = byName([
   e("Front Raise", "Shoulders", "Dumbbell", "standard"),
 
   // Arms
-  e("Barbell Curl", "Arms", "Barbell", "reverse", { aliases: ["barbell curls"] }),
-  e("Dumbbell Curl", "Arms", "Dumbbell", "reverse", { aliases: ["dumbbell curls", "bicep curls"] }),
-  e("Hammer Curl", "Arms", "Dumbbell", "reverse", { aliases: ["hammer curls"] }),
-  e("Preacher Curl", "Arms", "Machine", "reverse", { aliases: ["preacher curls"] }),
-  e("Cable Curl", "Arms", "Cable", "reverse", { aliases: ["cable curls"] }),
-  e("Incline Dumbbell Curl", "Arms", "Dumbbell", "reverse"),
-  e("Reverse Grip Curl", "Arms", "Barbell", "reverse", { aliases: ["reverse curls"] }),
-  e("Tricep Pushdown", "Arms", "Cable", "reverse", { aliases: ["tricep pushdowns", "triceps pushdown", "tricep pulldown", "tricep pulldowns", "reverse tricep pushdown"] }),
-  e("Overhead Tricep Extension", "Arms", "Cable", "reverse", { aliases: ["overhead tricep extensions"] }),
-  e("Skullcrushers", "Arms", "Barbell", "reverse", { aliases: ["skull crushers", "lying tricep extension"] }),
-  e("Tricep Dips", "Arms", "Bodyweight", "bodyweight"),
-  e("Close Grip Push-ups", "Arms", "Bodyweight", "bodyweight"),
+  e("Barbell Curl", "Biceps", "Barbell", "reverse", { aliases: ["barbell curls"] }),
+  e("Dumbbell Curl", "Biceps", "Dumbbell", "reverse", { aliases: ["dumbbell curls", "bicep curls"] }),
+  e("Hammer Curl", "Biceps", "Dumbbell", "reverse", { aliases: ["hammer curls"] }),
+  e("Preacher Curl", "Biceps", "Machine", "reverse", { aliases: ["preacher curls"] }),
+  e("Cable Curl", "Biceps", "Cable", "reverse", { aliases: ["cable curls"] }),
+  e("Incline Dumbbell Curl", "Biceps", "Dumbbell", "reverse"),
+  e("Reverse Grip Curl", "Biceps", "Barbell", "reverse", { aliases: ["reverse curls"] }),
+  e("Tricep Pushdown", "Triceps", "Cable", "reverse", { aliases: ["tricep pushdowns", "triceps pushdown", "tricep pulldown", "tricep pulldowns", "reverse tricep pushdown"] }),
+  e("Overhead Tricep Extension", "Triceps", "Cable", "reverse", { aliases: ["overhead tricep extensions"] }),
+  e("Skullcrushers", "Triceps", "Barbell", "reverse", { aliases: ["skull crushers", "lying tricep extension"] }),
+  e("Tricep Dips", "Triceps", "Bodyweight", "bodyweight"),
+  e("Close Grip Push-ups", "Triceps", "Bodyweight", "bodyweight"),
 
   // Core
   e("Cable Crunch", "Core", "Cable", "reverse", { aliases: ["ab crunches", "cable crunches"] }),
@@ -162,8 +167,10 @@ export const matchLibraryExercise = (name) => {
   return bestScore >= 34 ? best : null;
 };
 
-export const getExerciseCategory = (exercise) =>
-  exercise?.category || matchLibraryExercise(exercise?.name)?.category || "Other";
+export const getExerciseCategory = (exercise) => {
+  if (exercise?.category === "Arms") return splitArms(exercise.name); // saved before the split
+  return exercise?.category || matchLibraryExercise(exercise?.name)?.category || "Other";
+};
 
 /** Search the library; returns entries sorted by relevance. */
 export const searchLibrary = (query, category = null) => {

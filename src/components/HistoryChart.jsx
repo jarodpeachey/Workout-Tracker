@@ -30,6 +30,8 @@ const HistoryChart = ({ points, format = (v) => v, color = "rgb(var(--c-primary)
   const y = (v) => pad.t + (1 - (v - vMin) / (vMax - vMin || 1)) * (H - pad.t - pad.b);
   const ticks = [0, 0.5, 1].map((f) => Math.round(vMin + f * (vMax - vMin)));
   const d = points.map((p, i) => `${i ? "L" : "M"}${xAt(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+  // A dot wherever the value changed (and at the start): each one is a new max
+  const jumps = values.map((v, i) => i === 0 || v !== values[i - 1]);
   const fmtDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" });
 
   const onMove = (e) => {
@@ -69,15 +71,26 @@ const HistoryChart = ({ points, format = (v) => v, color = "rgb(var(--c-primary)
         </text>
         <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {hover !== null && <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--grid)" strokeWidth="1" />}
+        {/* value jumps: 8px dots with a 2px surface ring so they stand off the line */}
+        {values.map((v, i) =>
+          jumps[i] ? <circle key={i} data-jump={i} cx={xAt(i)} cy={y(v)} r="4" fill={color} stroke="rgb(var(--c-white))" strokeWidth="2" /> : null
+        )}
         {/* endpoint + hovered point */}
-        <circle cx={xAt(hover ?? times.length - 1)} cy={y(values[hover ?? values.length - 1])} r="5" fill={color} stroke="rgb(var(--c-white))" strokeWidth="2" />
+        <circle cx={xAt(hover ?? times.length - 1)} cy={y(values[hover ?? values.length - 1])} r="6" fill={color} stroke="rgb(var(--c-white))" strokeWidth="2" />
       </svg>
       {hover !== null && (
         <div
           className="absolute top-0 px-2 py-1 rounded-md text-xs bg-black text-white pointer-events-none whitespace-nowrap"
-          style={{ left: `clamp(0px, calc(${(xAt(hover) / W) * 100}% - 50px), calc(100% - 110px))` }}
+          style={{ left: `clamp(0px, calc(${(xAt(hover) / W) * 100}% - 70px), calc(100% - 170px))` }}
         >
-          <strong>{format(values[hover])}</strong> <span className="opacity-70">{fmtDate(times[hover])}</span>
+          <strong>{format(values[hover])}</strong>
+          {hover > 0 && values[hover] !== values[hover - 1] && (
+            <span className="ml-1">
+              {values[hover] > values[hover - 1] ? "+" : "−"}
+              {format(Math.abs(values[hover] - values[hover - 1]))}
+            </span>
+          )}{" "}
+          <span className="opacity-70">{fmtDate(times[hover])}</span>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { X, Check, ChevronLeft, ChevronRight, Plus, Timer, Layers, Dumbbell, CalendarDays, ListChecks, Sparkles } from "lucide-react";
@@ -6,6 +7,7 @@ import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
 import WeightInput from "./WeightInput";
 import AddExerciseSheet from "./AddExerciseSheet";
+import SortableList from "./SortableList";
 import { UNIT_PRESETS } from "../lib/settings";
 import { BIG3 } from "../lib/stats";
 import { EXERCISE_LIBRARY } from "../lib/exerciseLibrary";
@@ -78,6 +80,9 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
     setPickTouched(true);
     setPicked(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
   };
+  // Workout order: drag to rearrange (new exercises join at the bottom)
+  const [pickOrder, setPickOrder] = useState([]);
+  const orderIds = [...pickOrder.filter((id) => exercises.some((e) => e.id === id)), ...exercises.map((e) => e.id).filter((id) => !pickOrder.includes(id))];
   useEffect(() => {
     if (!scheduleWorkoutId && workouts.length) setScheduleWorkoutId(workouts[0].id);
   }, [workouts, scheduleWorkoutId]);
@@ -124,7 +129,7 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
   const createWorkout = async () => {
     if (!workoutName.trim() || !selectedIds.length) return toast.error("Name it and pick at least one exercise");
     setBusy(true);
-    const ordered = exercises.filter((e) => selectedIds.includes(e.id)).map((e) => e.id);
+    const ordered = orderIds.filter((id) => selectedIds.includes(id));
     const w = await addWorkout({ name: workoutName.trim(), exerciseIds: ordered, is_1rm: false, format_overrides: {}, bench_variant: "upf" });
     setBusy(false);
     if (w) {
@@ -159,15 +164,15 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
   // Don't call a step done (or allow leaving the slide) while it's still saving
   const stepDone = !busy && { exercises: progress.exercises, workout: progress.workout, schedule: progress.schedule }[slide.key];
 
-  return (
-    <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center sm:p-4" style={{ background: "rgba(0,0,0,0.5)" }}>
+  return createPortal(
+    <div className="fixed inset-0 z-[55] flex items-center justify-center p-3 sm:p-4 backdrop-blur-[2px]" style={{ background: "rgba(0,0,0,0.6)" }}>
       <AddExerciseSheet
         open={adding}
         onClose={() => setAdding(false)}
         // Adding an exercise completes step 1 too: move on behind the sheet
         onAdded={() => slide.key === "exercises" && goTo(slideIndex("workout"))}
       />
-      <div role="dialog" aria-modal="true" aria-label="Getting started" className="bg-white w-full sm:max-w-lg sm:rounded-xl rounded-t-xl shadow-2xl flex flex-col max-h-[92vh]">
+      <div role="dialog" aria-modal="true" aria-label="Getting started" className="bg-white w-full max-w-lg rounded-xl border border-gray shadow-2xl flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh]">
         {/* Header: progress dots + close */}
         <div className="flex items-center justify-between px-5 pt-4">
           <div className="flex gap-1.5" aria-label={`Slide ${i + 1} of ${SLIDES.length}`}>
@@ -293,7 +298,7 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
 
           {slide.key === "workout" && (
             <div className="space-y-4 mt-3">
-              <p className="text-sm text-gray-dark">A workout is a list of exercises you do in one session, like “Push” or “Legs”. You can make more later.</p>
+              <p className="text-sm text-gray-dark">A workout is a list of exercises you do in one session, like “Push” or “Legs”. Tick what's in it and drag the grip to set the order. You can make more later.</p>
               {exercises.length === 0 ? (
                 <p className="text-sm bg-gray-light rounded-md px-3 py-2">Add an exercise first (step 1).</p>
               ) : (
@@ -305,17 +310,20 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
                     <input id="guide-wk-name" value={workoutName} onChange={(e) => setWorkoutName(e.target.value)} className="w-full" />
                   </div>
                   <div className="max-h-48 overflow-y-auto border border-gray-light rounded-md divide-y divide-gray-light">
-                    {exercises.map((e) => (
-                      <label key={e.id} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-gray-light">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(e.id)}
-                          onChange={() => togglePick(e.id)}
-                          className="w-4 h-4"
-                        />
-                        {e.name}
-                      </label>
-                    ))}
+                    <SortableList ids={orderIds} onReorder={setPickOrder} getLabel={(id) => exercises.find((e) => e.id === id)?.name || "exercise"}>
+                      {(id, { itemProps, handle }) => {
+                        const e = exercises.find((x) => x.id === id);
+                        return (
+                          <div {...itemProps} className="flex items-center gap-2 pl-3 pr-3 py-1 bg-white">
+                            {handle}
+                            <label className="flex flex-1 items-center gap-3 py-1 cursor-pointer">
+                              <input type="checkbox" checked={selectedIds.includes(id)} onChange={() => togglePick(id)} className="w-4 h-4" />
+                              {e.name}
+                            </label>
+                          </div>
+                        );
+                      }}
+                    </SortableList>
                   </div>
                   <button className="btn btn-sm" onClick={createWorkout} disabled={busy}>
                     {busy ? "Creating…" : "Create workout"}
@@ -353,7 +361,7 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
                           key={d}
                           aria-pressed={days.includes(n)}
                           onClick={() => setDays((c) => (c.includes(n) ? c.filter((x) => x !== n) : [...c, n]))}
-                          className={`flex-1 py-2 rounded-md text-xs border ${days.includes(n) ? "bg-black text-white border-black" : "border-gray"}`}
+                          className={`flex-1 py-2 rounded-md text-xs border ${days.includes(n) ? "chip-active" : "border-gray"}`}
                         >
                           {d}
                         </button>
@@ -506,7 +514,8 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

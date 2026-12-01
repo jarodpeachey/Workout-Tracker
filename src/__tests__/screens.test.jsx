@@ -118,6 +118,9 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     const dialog = await screen.findByRole("dialog", { name: "Edit Top Set + Back-Off Sets" });
     expect(within(dialog).getByText(/3 warm-ups · 1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%/)).toBeTruthy();
     expect(within(dialog).getByText("Preview")).toBeTruthy();
+    // Always previews on Bench Press, with no exercise picker
+    expect(within(dialog).queryByRole("combobox", { name: "Preview with exercise" })).toBeNull();
+    expect(within(dialog).getByTestId("preview-basis").textContent).toBe("Bench Press · 1RM 240 lbs");
   });
 });
 
@@ -144,6 +147,35 @@ describe("signed-out screens", () => {
     renderAt("/");
     expect(await screen.findByText("Simple pricing")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start free trial" })).toBeTruthy();
+  });
+  it("landing page: hero, the 1,000 lb meter and the feature showcase with app screenshots", async () => {
+    renderAt("/");
+    expect(await screen.findByRole("heading", { level: 1, name: /Project.*1,000/i })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /985 of 1,000 pounds/ })).toBeTruthy();
+    for (const h of ["One set at a time. Eyes up, not on your phone.", "See the work add up.", "A week you can actually stick to."])
+      expect(screen.getByRole("heading", { name: h })).toBeTruthy();
+    // Every screenshot is described
+    const shots = screen.getAllByRole("img").filter((i) => i.tagName === "IMG");
+    expect(shots.length).toBeGreaterThanOrEqual(8);
+    expect(shots.every((i) => i.getAttribute("alt"))).toBe(true);
+  });
+  it("demo: a real, working Push day with no account", async () => {
+    renderAt("/demo");
+    expect(await screen.findByRole("heading", { name: /Try a real Push Day/ })).toBeTruthy();
+    for (const name of ["Bench Press", "Chest Fly", "Tricep Pushdown", "Lateral Raise"]) expect(screen.getByRole("heading", { name, level: 5 })).toBeTruthy();
+    // Bench is open with its sets; ticking one starts a rest timer
+    fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }));
+    expect(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }).checked).toBe(true);
+    expect(await screen.findByRole("dialog", { name: /Warm-up rest/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Skip/ }));
+    // Changing the 1RM recalculates every set
+    const bench = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
+    expect(bench.textContent).toMatch(/1RM 225 lbs/);
+    fireEvent.click(within(bench).getByRole("button", { name: "Update weight for Bench Press" }));
+    const sheet = await screen.findByRole("dialog", { name: "Update 1RM" });
+    fireEvent.change(within(sheet).getByRole("spinbutton"), { target: { value: "245" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section").textContent).toMatch(/1RM 245 lbs/));
   });
   it("sign in shows a friendly error for a wrong account", async () => {
     renderAt("/login");

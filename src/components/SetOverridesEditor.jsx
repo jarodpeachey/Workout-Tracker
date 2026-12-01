@@ -83,7 +83,7 @@ const SetOverridesEditor = ({ exercise }) => {
                 dirty.current = false;
                 setFormatId(f.id);
               }}
-              className={`px-3 py-1 rounded-full text-sm border ${f.id === format.id ? "bg-black text-white border-black" : "border-gray hover:bg-gray-light"}`}
+              className={`px-3 py-1 rounded-full text-sm border ${f.id === format.id ? "chip-active" : "border-gray hover:bg-gray-light"}`}
             >
               {f.name}
               {getSetOverrides(exercise, f.id).some(Boolean) ? " •" : ""}

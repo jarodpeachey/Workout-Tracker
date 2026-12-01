@@ -121,7 +121,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
                 role="tab"
                 aria-selected={category === c}
                 onClick={() => setCategory(c)}
-                className={`px-3 py-1 rounded-full text-sm whitespace-nowrap border ${category === c ? "bg-black text-white border-black" : "border-gray hover:bg-gray-light"}`}
+                className={`px-3 py-1 rounded-full text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
               >
                 {c || "All"}
               </button>

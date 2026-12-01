@@ -8,6 +8,15 @@ import { WorkoutProvider } from "../context/WorkoutContext";
 import App from "../App";
 import { resetSandbox, sandboxTable, simulateLegacySchema, loadSandboxFixture } from "../sandbox/fakeSupabase";
 
+// Day-view exercise cards start collapsed (except the one you're on); open one by name.
+const openExercise = async (name) => {
+  const section = (await screen.findByRole("heading", { name, level: 5 }, { timeout: 4000 })).closest("section");
+  const toggle = within(section).queryByRole("button", { name: `Show sets for ${name}` });
+  if (toggle) fireEvent.click(toggle);
+  return section;
+};
+
+
 const hasSeed = fs.existsSync(path.resolve(__dirname, "../sandbox/seed.local.json"));
 
 const renderAt = (route) => {
@@ -33,6 +42,36 @@ afterEach(() => {
 });
 
 describe.skipIf(!hasSeed)("live workout (real account)", () => {
+  it("day view: exercises are expandable cards showing partial and complete", async () => {
+    renderAt("/schedule?view=daily");
+    const squat = await openExercise("Squat");
+    const sections = [...document.querySelectorAll("section[data-status]")];
+    const next = sections[sections.indexOf(squat) + 1];
+    const nextName = within(next).getByRole("heading", { level: 5 }).textContent;
+    // Only the exercise you're on starts open
+    expect(squat.dataset.status).toBe("todo");
+    expect(within(squat).getByRole("button", { name: "Hide sets for Squat" }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(next).getByRole("button", { name: `Show sets for ${nextName}` })).toBeTruthy();
+    expect(within(next).queryAllByRole("checkbox")).toHaveLength(0);
+
+    // One set done -> partial
+    const boxes = within(squat).getAllByRole("checkbox");
+    fireEvent.click(boxes[0]);
+    expect(squat.dataset.status).toBe("partial");
+    expect(within(squat).getByText(`1/${boxes.length} sets`)).toBeTruthy();
+
+    // All sets done -> complete, folds away, and the next exercise opens
+    boxes.slice(1).forEach((b) => fireEvent.click(b));
+    await waitFor(() => expect(squat.dataset.status).toBe("complete"));
+    expect(within(squat).getByText("Complete")).toBeTruthy();
+    expect(within(squat).queryAllByRole("checkbox")).toHaveLength(0);
+    expect(within(next).getByRole("button", { name: `Hide sets for ${nextName}` })).toBeTruthy();
+
+    // A finished card can still be reopened
+    fireEvent.click(within(squat).getByRole("button", { name: "Show sets for Squat" }));
+    expect(within(squat).getAllByRole("checkbox").every((b) => b.checked)).toBe(true);
+  });
+
   it("dashboard Start opens the lyrics-style view; Done starts a full-screen rest timer showing what's next", async () => {
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /start workout/i }, { timeout: 4000 }));
@@ -84,6 +123,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     renderAt("/schedule?view=daily");
     expect(await screen.findByText(/0\/\d+ sets · ~\d/, {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByText(/done ≈/)).toBeTruthy();
+    await openExercise("Leg Extension");
     expect(screen.getByRole("button", { name: "Update weight for Leg Extension" })).toBeTruthy();
   });
 
@@ -148,7 +188,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     simulateLegacySchema(false); // migration 004 runs
     renderAt("/");
     await waitFor(() => expect(row().rest_timer).toBe("medium"), { timeout: 4000 });
-    expect(row().warmup_sets).toBe(4);
+    await waitFor(() => expect(row().warmup_sets).toBe(4), { timeout: 4000 }); // columns sync independently
   });
 });
 

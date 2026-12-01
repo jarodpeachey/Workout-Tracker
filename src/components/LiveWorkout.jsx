@@ -131,7 +131,7 @@ const LiveWorkout = ({
             Exercise {exIndex + 1} of {items.length}
           </p>
           <div className="flex items-end justify-between gap-3">
-            <h2 className="leading-tight truncate" style={{ fontSize: 30 }}>
+            <h2 className="leading-tight line-clamp-2 break-words" style={{ fontSize: 30 }}>
               {current.exercise.name}
             </h2>
             {!locked && current.basis?.field && (

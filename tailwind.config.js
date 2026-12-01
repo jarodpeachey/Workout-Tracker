@@ -44,13 +44,13 @@ export default {
       },
       borderRadius: {
         none: "0",
-        sm: "6px",
-        md: "10px",
-        lg: "14px",
-        xl: "18px",
-        "2xl": "22px",
+        sm: "4px",
+        md: "6px",
+        lg: "10px",
+        xl: "12px",
+        "2xl": "16px",
         gym: "0",
-        DEFAULT: "6px",
+        DEFAULT: "4px",
       },
       fontFamily: {
         display: ["Bebas Neue", "sans-serif"], // For PROJECT 1,000 and main titles
