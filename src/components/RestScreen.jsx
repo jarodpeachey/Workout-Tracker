@@ -2,7 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minimize2, Maximize2, X, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { REST_TIER_LABELS } from "../lib/rest";
-import { playTick, playDone } from "../lib/sound";
+import { playTick, playDone, unlockAudio } from "../lib/sound";
+
+// Ring geometry
+const R = 108;
+const C = 2 * Math.PI * R;
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -18,6 +22,8 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
   const [minimized, setMinimized] = useState(false);
   const endRef = useRef(0);
   const lastTick = useRef(null);
+  const totalRef = useRef(0);
+  const ringRef = useRef(null);
   const soundRef = useRef(sound);
   soundRef.current = sound;
 
@@ -25,6 +31,7 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
     if (!request?.id || !request.seconds) return;
     endRef.current = Date.now() + request.seconds * 1000;
     lastTick.current = null;
+    totalRef.current = request.seconds;
     setTotal(request.seconds);
     setRemaining(request.seconds);
     setMinimized(false);
@@ -57,6 +64,24 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
     return () => clearInterval(t);
   }, [open]);
 
+  // Smooth ring: drain it every frame from the exact time left, written straight
+  // to the SVG (the number above only needs to change once a second)
+  useEffect(() => {
+    if (!open || hidden || minimized) return undefined;
+    let raf;
+    const frame = () => {
+      const el = ringRef.current;
+      const totalMs = totalRef.current * 1000;
+      if (el && totalMs) {
+        const frac = Math.min(1, Math.max(0, (endRef.current - Date.now()) / totalMs));
+        el.setAttribute("stroke-dashoffset", String(C * (1 - frac)));
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [open, hidden, minimized]);
+
   // Close a moment after "Go"
   useEffect(() => {
     if (!open || remaining > 0) return;
@@ -83,10 +108,12 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
   if (!open || hidden) return null;
 
   const adjust = (delta) => {
+    unlockAudio();
     endRef.current = Math.max(Date.now(), endRef.current + delta * 1000);
     const left = Math.max(0, Math.ceil((endRef.current - Date.now()) / 1000));
     setRemaining(left);
-    setTotal((t) => Math.max(t + delta, left, 1));
+    totalRef.current = Math.max(totalRef.current + delta, left, 1);
+    setTotal(totalRef.current);
   };
   const skip = () => setOpen(false);
   const done = remaining === 0;
@@ -113,10 +140,7 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
     );
   }
 
-  // Ring geometry
-  const R = 108;
-  const C = 2 * Math.PI * R;
-  const progress = total ? remaining / total : 0;
+  const progress = total ? Math.min(1, Math.max(0, (endRef.current - Date.now()) / (total * 1000))) : 0;
 
   return createPortal(
     <div className="fixed inset-0 z-[85] flex items-center justify-center p-5 backdrop-blur-sm" style={{ background: "rgb(var(--c-black) / 0.35)" }}>
@@ -131,7 +155,7 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
           <span className="text-[11px] uppercase tracking-[0.18em] text-gray-dark">{tierLabel}</span>
           <div className="flex">
             {onToggleSound && (
-              <button aria-label={sound ? "Mute timer sounds" : "Unmute timer sounds"} onClick={onToggleSound} className="p-2 rounded-full hover:bg-gray-light text-gray-dark">
+              <button aria-label={sound ? "Mute timer sounds" : "Unmute timer sounds"} onClick={() => { unlockAudio(); onToggleSound(); }} className="p-2 rounded-full hover:bg-gray-light text-gray-dark">
                 {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               </button>
             )}
@@ -146,13 +170,14 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
           <svg viewBox="0 0 240 240" className="w-full h-full -rotate-90 overflow-visible" aria-hidden>
             <defs>
               <linearGradient id="rest-ring" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" style={{ stopColor: "#3b82f6" }} />
-                <stop offset="55%" style={{ stopColor: "#06b6d4" }} />
-                <stop offset="100%" style={{ stopColor: "#10b981" }} />
+                <stop offset="0%" style={{ stopColor: "var(--accent-1)" }} />
+                <stop offset="55%" style={{ stopColor: "var(--accent-2)" }} />
+                <stop offset="100%" style={{ stopColor: "var(--accent-3)" }} />
               </linearGradient>
             </defs>
             <circle cx="120" cy="120" r={R} fill="none" stroke="rgb(var(--c-gray-light))" strokeWidth="6" />
             <circle
+              ref={ringRef}
               cx="120"
               cy="120"
               r={R}
@@ -162,7 +187,7 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
               strokeLinecap="round"
               strokeDasharray={C}
               strokeDashoffset={C * (1 - progress)}
-              style={{ transition: "stroke-dashoffset 250ms linear", filter: "drop-shadow(0 0 8px rgb(34 211 238 / 0.55))" }}
+              style={{ filter: "drop-shadow(0 0 8px rgb(var(--c-glow) / 0.55))" }}
             />
           </svg>
           <div role="timer" aria-live="polite" className="absolute inset-0 flex flex-col items-center justify-center">
@@ -185,11 +210,11 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
         )}
 
         <div className="grid grid-cols-3 gap-2 mt-5">
-          <button onClick={() => adjust(-15)} className="rounded-xl border border-gray py-3 text-sm hover:bg-gray-light" aria-label="15 seconds less">
-            −15s
-          </button>
           <button onClick={() => adjust(15)} className="rounded-xl border border-gray py-3 text-sm hover:bg-gray-light" aria-label="15 seconds more">
             +15s
+          </button>
+          <button onClick={() => adjust(-15)} className="rounded-xl border border-gray py-3 text-sm hover:bg-gray-light" aria-label="15 seconds less">
+            −15s
           </button>
           <button onClick={skip} className="btn rounded-xl py-3 text-sm flex items-center justify-center gap-1">
             <SkipForward className="w-4 h-4" /> {done ? "Close" : "Skip"}

@@ -98,11 +98,17 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     );
   });
 
-  it("settings: two rest timers and an appearance switch that applies dark mode", async () => {
+  it("settings: tabs, rest timers, light/dark switch and color themes", async () => {
     renderAt("/settings");
-    const timers = await screen.findByRole("region", { name: "Rest timers" }, { timeout: 4000 });
+    // Training is the first tab; other tabs' sections are hidden until picked
+    const trainingTab = await screen.findByRole("tab", { name: "Training" }, { timeout: 4000 });
+    expect(trainingTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Rest timers" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Workouts & timers" }));
+    const timers = await screen.findByRole("region", { name: "Rest timers" });
     expect(within(timers).getByLabelText("Light rest")).toBeTruthy();
     expect(within(timers).getByLabelText("Heavy rest")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Display & appearance" }));
     // Dark is the default; Light and "Match my device" are explicit choices
     expect(screen.getByRole("radio", { name: "Dark" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Light" }));
@@ -110,6 +116,16 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Match my device" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("system");
     expect(localStorage.getItem("p1k-theme")).toBe("system");
+    // Color theme: Glow is the default (no attribute); others set data-accent
+    expect(screen.getByRole("radio", { name: "Glow" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Ember" }));
+    expect(document.documentElement.getAttribute("data-accent")).toBe("ember");
+    expect(localStorage.getItem("p1k-accent")).toBe("ember");
+    fireEvent.click(screen.getByRole("radio", { name: "Glow" }));
+    expect(document.documentElement.hasAttribute("data-accent")).toBe(false);
+    // Search looks across every tab
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "deload" } });
+    expect(await screen.findByRole("region", { name: "Training preferences" })).toBeTruthy();
   });
 
   it("format builder previews against a real exercise", async () => {

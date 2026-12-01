@@ -121,7 +121,7 @@ const LiveWorkout = ({
       </header>
       {/* Progress */}
       <div className="h-[3px] bg-gray-light max-w-2xl w-full mx-auto rounded-full overflow-hidden" aria-hidden>
-        <div className="h-full transition-all duration-500" style={{ background: "var(--brand-gradient)", boxShadow: "0 0 12px rgb(34 211 238 / 0.6)", width: `${lines.length ? (doneCount / lines.length) * 100 : 0}%` }} />
+        <div className="h-full transition-all duration-500" style={{ background: "var(--brand-gradient)", boxShadow: "0 0 12px rgb(var(--c-glow) / 0.6)", width: `${lines.length ? (doneCount / lines.length) * 100 : 0}%` }} />
       </div>
 
       {/* "Now playing" */}
@@ -177,7 +177,7 @@ const LiveWorkout = ({
                         }}
                         aria-label={`Set ${i + 1}: ${setText(set, { weight: weightFor(l), basis: it.basis, settings })}${done ? ", done" : ""}`}
                       >
-                        <span className={`block font-semibold tracking-tight leading-tight ${state === "active" ? "text-gradient" : ""}`} style={{ fontSize: state === "active" ? 34 : 26, filter: state === "active" ? "drop-shadow(0 0 18px rgb(34 211 238 / 0.35))" : undefined }}>
+                        <span className={`block font-semibold tracking-tight leading-tight ${state === "active" ? "text-gradient" : ""}`} style={{ fontSize: state === "active" ? 34 : 26, filter: state === "active" ? "drop-shadow(0 0 18px rgb(var(--c-glow) / 0.35))" : undefined }}>
                           {setText(set, { weight: weightFor(l), basis: it.basis, settings })}
                           {done && <Check className="inline w-6 h-6 ml-2 -mt-1 text-success check-pop" aria-hidden />}
                         </span>

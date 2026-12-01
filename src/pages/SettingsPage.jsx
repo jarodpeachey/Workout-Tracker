@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { deloadPercent, DELOAD_OPTIONS, DEFAULT_DELOAD_PCT } from "../lib/formats";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Search, X } from "lucide-react";
+import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Search, X, Dumbbell, Timer, Palette, UserRound, Check } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { resetSandbox } from "../sandbox/fakeSupabase";
@@ -14,11 +14,70 @@ import { startCheckout, openBillingPortal, deleteAccount } from "../lib/billingA
 import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
 import OneRMTestSettings from "../components/OneRMTestSettings";
-import { THEMES, getThemePref, applyTheme } from "../lib/theme";
+import { THEMES, getThemePref, applyTheme, ACCENTS, getAccentPref, applyAccent } from "../lib/theme";
 import { restSecondsFromSettings } from "../lib/rest";
 import Sheet from "../components/Sheet";
 import Section, { SettingsSearchContext } from "../components/SettingsSection";
 
+
+// Settings tabs: [id, label, icon, section ids inside it (for #hash deep links)]
+export const SETTINGS_TABS = [
+  ["training", "Training", Dumbbell, ["training", "big3", "onerm", "history"]],
+  ["workouts", "Workouts & timers", Timer, ["timers", "formats"]],
+  ["display", "Display & appearance", Palette, ["appearance", "color-theme"]],
+  ["account", "Account & billing", UserRound, ["account", "billing", "sandbox", "danger"]],
+];
+const TAB_IDS = SETTINGS_TABS.map(([id]) => id);
+const tabOfSection = (sectionId) => SETTINGS_TABS.find(([, , , ids]) => ids.includes(sectionId))?.[0];
+
+// One tab's sections. While searching, every tab shows and each section filters itself.
+const SettingsTab = ({ id, active, searching, children }) => (
+  <div role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={!searching && !active} className="space-y-5">
+    {children}
+  </div>
+);
+
+const ColorThemeSection = () => {
+  const [accent, setAccent] = useState(getAccentPref());
+  return (
+    <Section id="color-theme" title="Color theme" keywords="color colour accent theme palette orange purple blue gray grey glow ember violet ocean steel" description="Changes buttons, highlights, glows and the logo. Saved on this device.">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" role="radiogroup" aria-label="Color theme">
+        {ACCENTS.map(([id, label, stops]) => {
+          const on = accent === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              data-accent-option={id}
+              onClick={() => {
+                setAccent(id);
+                applyAccent(id);
+              }}
+              className={`relative rounded-lg border p-2 text-left transition ${on ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
+            >
+              <span
+                className="block h-12 rounded-md"
+                style={{ background: `linear-gradient(135deg, ${stops[0]} 0%, ${stops[1]} 55%, ${stops[2]} 100%)`, boxShadow: on ? `0 6px 18px -8px ${stops[1]}` : undefined }}
+                aria-hidden
+              />
+              <span className="flex items-center justify-between mt-2 text-sm">
+                <span className={on ? "font-semibold" : ""}>{label}</span>
+                {on && <Check className="w-4 h-4 text-primary" aria-hidden />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3" aria-hidden>
+        <span className="btn btn-sm pointer-events-none">Preview</span>
+        <span className="text-gradient font-display text-3xl leading-none">1,000</span>
+        <span className="h-2 w-28 rounded-full overflow-hidden bg-gray-light"><span className="block h-full w-2/3" style={{ background: "var(--brand-gradient)" }} /></span>
+      </div>
+    </Section>
+  );
+};
 
 export const FormatsSection = () => {
   const { customFormats, exercises, workouts, deleteFormat, schemaStatus } = useWorkout();
@@ -171,7 +230,31 @@ const SettingsPage = () => {
     [query]
   );
   const noResults = !!search.query && Object.values(matches).length > 0 && Object.values(matches).every((m) => !m);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const sectionFromUrl = location.pathname.endsWith("/formats") ? "formats" : location.hash.slice(1);
+  const tab = TAB_IDS.includes(params.get("tab")) ? params.get("tab") : tabOfSection(sectionFromUrl) || "training";
+  const selectTab = (id) => {
+    setQuery("");
+    const next = new URLSearchParams(params);
+    next.set("tab", id);
+    setParams(next, { replace: true });
+  };
+  // Keep the selected tab visible in the sideways-scrolling phone bar
+  const navRef = useRef(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = document.getElementById(`settings-tab-${tab}`);
+    if (!nav || !el || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollTo?.({ left: el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
+  }, [tab]);
+  const onTabKey = (e) => {
+    const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const id = TAB_IDS[(TAB_IDS.indexOf(tab) + dir + TAB_IDS.length) % TAB_IDS.length];
+    selectTab(id);
+    document.getElementById(`settings-tab-${id}`)?.focus();
+  };
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState("");
@@ -256,7 +339,7 @@ const SettingsPage = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-4 pt-6 space-y-5">
+    <div className="max-w-5xl mx-auto p-4 pt-6 space-y-4">
       <h2>Settings</h2>
       <div className="sticky top-[3.75rem] z-30">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
@@ -280,254 +363,298 @@ const SettingsPage = () => {
           No settings match “{search.query}”.
         </p>
       )}
+      <div className="md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-6 md:items-start">
+        {/* Top bar on phones (scrolls sideways), sidebar from md up */}
+        <nav
+          role="tablist"
+          aria-label="Settings sections"
+          aria-orientation="vertical"
+          ref={navRef}
+          onKeyDown={onTabKey}
+          className="sticky top-[6.9rem] md:top-[7.5rem] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
+          style={{ background: "var(--page-bg)" }}
+        >
+          {SETTINGS_TABS.map(([id, label, Icon]) => {
+            const on = tab === id && !search.query;
+            return (
+              <button
+                key={id}
+                id={`settings-tab-${id}`}
+                role="tab"
+                type="button"
+                aria-selected={on}
+                aria-controls={`settings-panel-${id}`}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => selectTab(id)}
+                className={`shrink-0 flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap text-left border transition ${
+                  on ? "chip-active font-semibold" : "border-transparent text-gray-dark hover:text-black hover:bg-gray-light"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden />
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="min-w-0 space-y-5">
+      {search.query && !noResults && <p className="text-xs text-gray-dark">Showing matches from every tab.</p>}
       <DatabaseNotice />
       <SettingsSearchContext.Provider value={search}>
 
-      <Section id="billing" title="Subscription" keywords="billing payment plan price upgrade lifetime stripe card">
-        {!BILLING_ENABLED ? (
-          <p className="text-sm text-gray-dark">Billing isn't switched on yet — everything is unlocked.</p>
-        ) : (
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div>
-              <p className="font-semibold">{access.label}</p>
-              <p className="text-sm text-gray-dark">Project 1,000 Pro · {PRICE_LABEL}</p>
-            </div>
-            {access.status === "lifetime" ? null : ["active", "past_due"].includes(access.status) ? (
-              <button className="btn btn-secondary btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(openBillingPortal)}>
-                <CreditCard className="w-4 h-4" /> Manage billing
-              </button>
-            ) : (
-              <button className="btn btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(startCheckout)}>
-                <CreditCard className="w-4 h-4" /> Subscribe
-              </button>
-            )}
-          </div>
-        )}
-      </Section>
-
-      <Section id="training" title="Training preferences" keywords="units kg lbs pounds kilograms rounding plates barbell bar goal 1000 deload lighter preferences">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="units" className="block mb-1">
-              Units
-            </label>
-            <select
-              id="units"
-              value={prefs.units}
-              onChange={(e) => {
-                const p = UNIT_PRESETS[e.target.value];
-                setPrefs({ ...prefs, units: p.units, rounding: p.rounding, goalTotal: p.goalTotal, barWeight: p.barWeight });
-              }}
-              className="w-full"
-            >
-              <option value="lb">Pounds (lbs)</option>
-              <option value="kg">Kilograms (kg)</option>
-            </select>
-            <p className="text-xs text-gray-dark mt-1">Changes labels and rounding. Saved weights aren't converted.</p>
-          </div>
-          <div>
-            <label htmlFor="rounding" className="block mb-1">
-              Round weights to nearest ({unitLabel(prefs)})
-            </label>
-            <select id="rounding" value={prefs.rounding} onChange={(e) => setPrefs({ ...prefs, rounding: Number(e.target.value) })} className="w-full">
-              {[1, 1.25, 2.5, 5, 10].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="goal" className="block mb-1">
-              Big 3 goal ({unitLabel(prefs)})
-            </label>
-            <input id="goal" type="number" value={prefs.goalTotal} onChange={(e) => setPrefs({ ...prefs, goalTotal: e.target.value })} className="w-full" />
-          </div>
-          <div>
-            <label htmlFor="bar" className="block mb-1">
-              Barbell weight ({unitLabel(prefs)})
-            </label>
-            <input id="bar" type="number" value={prefs.barWeight} onChange={(e) => setPrefs({ ...prefs, barWeight: e.target.value })} className="w-full" />
-          </div>
-          <div>
-            <label htmlFor="deload-pct" className="block mb-1">
-              Deload (% lighter)
-            </label>
-            <select id="deload-pct" value={deloadPercent(prefs.deloadPct)} onChange={(e) => setPrefs({ ...prefs, deloadPct: Number(e.target.value) })} className="w-full">
-              {DELOAD_OPTIONS.map((p) => (
-                <option key={p} value={p}>
-                  {p}% lighter{p === DEFAULT_DELOAD_PCT ? " (default)" : ""}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-gray-dark mt-1">Turn deload on for a day from the daily view.</p>
-          </div>
-        </div>
-        <button className="btn btn-sm mt-4" onClick={savePrefs}>
-          Save preferences
-        </button>
-      </Section>
-
-      <Section
-        id="timers"
-        title="Rest timers"
-        keywords="rest timer timers sound vibrate countdown warm-up light medium heavy break"
-        description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page), and any 1–3 rep set at 85%+ automatically gets heavy rest."
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {[
-            ["restWarmupSeconds", "Warm-up", "After every warm-up set"],
-            ["restLightSeconds", "Light", "Accessories & isolation — curls, raises, cable work"],
-            ["restMediumSeconds", "Medium", "Compound lifts — bench, presses, rows, pull-ups"],
-            ["restHeavySeconds", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts, 1–3 rep sets"],
-          ].map(([key, label, help]) => (
-            <div key={key}>
-              <label htmlFor={key} className="block mb-1">
-                {label} rest
-              </label>
-              <p className="text-xs text-gray-dark mb-1">{help}</p>
-              <select id={key} value={restSecondsFromSettings(prefs)[key.replace(/^rest|Seconds$/g, "").toLowerCase()]} onChange={(e) => setPrefs({ ...prefs, [key]: Number(e.target.value) })} className="w-full">
-                {[15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600].map((s) => (
-                  <option key={s} value={s}>
-                    {s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-          <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
-            <input type="checkbox" checked={!!prefs.restTimerAuto} onChange={(e) => setPrefs({ ...prefs, restTimerAuto: e.target.checked })} className="w-5 h-5" />
-            Start the rest timer automatically when I check off a set
-          </label>
-          <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
-            <input type="checkbox" checked={prefs.restSound !== false} onChange={(e) => setPrefs({ ...prefs, restSound: e.target.checked })} className="w-5 h-5" />
-            Play a sound (and vibrate) for the last 3 seconds and when rest is over
-          </label>
-        </div>
-        <button className="btn btn-sm mt-4" onClick={savePrefs}>
-          Save timers
-        </button>
-      </Section>
-
-      <OneRMTestSettings />
-
-      <Section id="history" title="1RM history" keywords="1rm one rep max history chart progress dates backdate edit" description="Add the days you hit past maxes, or fix an entry, so your Progress charts show real progress.">
-        <Link to="/settings/1rm-history" className="btn btn-sm btn-secondary inline-flex items-center gap-1">
-          Edit 1RM history
-        </Link>
-      </Section>
-
-      <Section id="appearance" title="Appearance" keywords="theme dark mode light mode night colors display">
-        <div className="grid grid-cols-3 gap-2 max-w-md" role="radiogroup" aria-label="Theme">
-          {THEMES.map(([value, label]) => (
-            <button
-              key={value}
-              role="radio"
-              aria-checked={theme === value}
-              onClick={() => {
-                setTheme(value);
-                applyTheme(value);
-              }}
-              className={`rounded-md border px-3 py-2 text-sm ${theme === value ? "border-primary bg-primary/10 font-semibold" : "border-gray hover:bg-gray-light"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-gray-dark mt-2">Dark is the default. Saved on this device.</p>
-      </Section>
-
-      <Section id="big3" title="Big 3 lifts" keywords="bench squat deadlift total 1000 club" description="Which exercises count toward your total. We guess from the names; change them here.">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {BIG3.map((lift) => (
-            <div key={lift.key}>
-              <label htmlFor={`big3-${lift.key}`} className="block mb-1">
-                {lift.fullName}
-              </label>
-              <select
-                id={`big3-${lift.key}`}
-                value={big3Ids[lift.key]}
-                onChange={(e) => updateSettings({ big3: { ...settings.big3, [lift.key]: e.target.value || null } })}
-                className="w-full"
-              >
-                <option value="">— Not tracked —</option>
-                {exercises.map((ex) => (
-                    <option key={ex.id} value={ex.id}>
-                      {ex.name}
+        <SettingsTab id="training" active={tab === "training"} searching={!!search.query}>
+          <Section id="training" title="Training preferences" keywords="units kg lbs pounds kilograms rounding plates barbell bar goal 1000 deload lighter preferences">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="units" className="block mb-1">
+                  Units
+                </label>
+                <select
+                  id="units"
+                  value={prefs.units}
+                  onChange={(e) => {
+                    const p = UNIT_PRESETS[e.target.value];
+                    setPrefs({ ...prefs, units: p.units, rounding: p.rounding, goalTotal: p.goalTotal, barWeight: p.barWeight });
+                  }}
+                  className="w-full"
+                >
+                  <option value="lb">Pounds (lbs)</option>
+                  <option value="kg">Kilograms (kg)</option>
+                </select>
+                <p className="text-xs text-gray-dark mt-1">Changes labels and rounding. Saved weights aren't converted.</p>
+              </div>
+              <div>
+                <label htmlFor="rounding" className="block mb-1">
+                  Round weights to nearest ({unitLabel(prefs)})
+                </label>
+                <select id="rounding" value={prefs.rounding} onChange={(e) => setPrefs({ ...prefs, rounding: Number(e.target.value) })} className="w-full">
+                  {[1, 1.25, 2.5, 5, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
                     </option>
                   ))}
-              </select>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="goal" className="block mb-1">
+                  Big 3 goal ({unitLabel(prefs)})
+                </label>
+                <input id="goal" type="number" value={prefs.goalTotal} onChange={(e) => setPrefs({ ...prefs, goalTotal: e.target.value })} className="w-full" />
+              </div>
+              <div>
+                <label htmlFor="bar" className="block mb-1">
+                  Barbell weight ({unitLabel(prefs)})
+                </label>
+                <input id="bar" type="number" value={prefs.barWeight} onChange={(e) => setPrefs({ ...prefs, barWeight: e.target.value })} className="w-full" />
+              </div>
+              <div>
+                <label htmlFor="deload-pct" className="block mb-1">
+                  Deload (% lighter)
+                </label>
+                <select id="deload-pct" value={deloadPercent(prefs.deloadPct)} onChange={(e) => setPrefs({ ...prefs, deloadPct: Number(e.target.value) })} className="w-full">
+                  {DELOAD_OPTIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}% lighter{p === DEFAULT_DELOAD_PCT ? " (default)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-dark mt-1">Turn deload on for a day from the daily view.</p>
+              </div>
             </div>
-          ))}
-        </div>
-      </Section>
+            <button className="btn btn-sm mt-4" onClick={savePrefs}>
+              Save preferences
+            </button>
+          </Section>
 
-      <FormatsSection />
+          <Section id="big3" title="Big 3 lifts" keywords="bench squat deadlift total 1000 club" description="Which exercises count toward your total. We guess from the names; change them here.">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {BIG3.map((lift) => (
+                <div key={lift.key}>
+                  <label htmlFor={`big3-${lift.key}`} className="block mb-1">
+                    {lift.fullName}
+                  </label>
+                  <select
+                    id={`big3-${lift.key}`}
+                    value={big3Ids[lift.key]}
+                    onChange={(e) => updateSettings({ big3: { ...settings.big3, [lift.key]: e.target.value || null } })}
+                    className="w-full"
+                  >
+                    <option value="">— Not tracked —</option>
+                    {exercises.map((ex) => (
+                        <option key={ex.id} value={ex.id}>
+                          {ex.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </Section>
 
-      <Section id="account" title="Account" keywords="email password sign out log out logout export download data">
-        <p className="text-sm mb-4">
-          Signed in as <strong>{authUser?.email}</strong>
-        </p>
-        <div className="flex items-end gap-2 max-w-md">
-          <div className="flex-1">
-            <label htmlFor="newpw" className="block mb-1">
-              New password
-            </label>
-            <input id="newpw" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full" />
-          </div>
-          <button className="btn btn-sm btn-secondary mb-0.5" onClick={changePassword} disabled={busy || !password}>
-            Update
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2 mt-5">
-          <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={exportData}>
-            <Download className="w-4 h-4" /> Export my data
-          </button>
-          <Link to="/?tour=1" className="btn btn-sm btn-secondary flex items-center gap-2">
-            <Sparkles className="w-4 h-4" /> Replay getting-started guide
-          </Link>
-          <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={logout}>
-            <LogOut className="w-4 h-4" /> Sign out
-          </button>
-        </div>
-      </Section>
+          <OneRMTestSettings />
 
-      {IS_SANDBOX && (
-        <Section id="sandbox" title="Sandbox" description="You're running against a local copy of the data. Nothing here touches Supabase.">
-          <button
-            className="btn btn-sm btn-secondary"
-            onClick={() => {
-              resetSandbox();
-              window.location.assign("/");
-            }}
+          <Section id="history" title="1RM history" keywords="1rm one rep max history chart progress dates backdate edit" description="Add the days you hit past maxes, or fix an entry, so your Progress charts show real progress.">
+            <Link to="/settings/1rm-history" className="btn btn-sm btn-secondary inline-flex items-center gap-1">
+              Edit 1RM history
+            </Link>
+          </Section>
+        </SettingsTab>
+        <SettingsTab id="workouts" active={tab === "workouts"} searching={!!search.query}>
+          <Section
+            id="timers"
+            title="Rest timers"
+            keywords="rest timer timers sound vibrate countdown warm-up light medium heavy break"
+            description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page), and any 1–3 rep set at 85%+ automatically gets heavy rest."
           >
-            Reset sandbox to seed data
-          </button>
-        </Section>
-      )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                ["restWarmupSeconds", "Warm-up", "After every warm-up set"],
+                ["restLightSeconds", "Light", "Accessories & isolation — curls, raises, cable work"],
+                ["restMediumSeconds", "Medium", "Compound lifts — bench, presses, rows, pull-ups"],
+                ["restHeavySeconds", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts, 1–3 rep sets"],
+              ].map(([key, label, help]) => (
+                <div key={key}>
+                  <label htmlFor={key} className="block mb-1">
+                    {label} rest
+                  </label>
+                  <p className="text-xs text-gray-dark mb-1">{help}</p>
+                  <select id={key} value={restSecondsFromSettings(prefs)[key.replace(/^rest|Seconds$/g, "").toLowerCase()]} onChange={(e) => setPrefs({ ...prefs, [key]: Number(e.target.value) })} className="w-full">
+                    {[15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600].map((s) => (
+                      <option key={s} value={s}>
+                        {s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+              <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
+                <input type="checkbox" checked={!!prefs.restTimerAuto} onChange={(e) => setPrefs({ ...prefs, restTimerAuto: e.target.checked })} className="w-5 h-5" />
+                Start the rest timer automatically when I check off a set
+              </label>
+              <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
+                <input type="checkbox" checked={prefs.restSound !== false} onChange={(e) => setPrefs({ ...prefs, restSound: e.target.checked })} className="w-5 h-5" />
+                Play a sound (and vibrate) for the last 3 seconds and when rest is over
+              </label>
+            </div>
+            <button className="btn btn-sm mt-4" onClick={savePrefs}>
+              Save timers
+            </button>
+          </Section>
 
-      <Section id="danger" title="Delete account" keywords="delete remove close account erase">
-        <p className="text-sm text-gray-dark mb-3 flex items-start gap-2">
-          <ShieldAlert className="w-4 h-4 text-danger shrink-0 mt-0.5" /> Permanently deletes your account, history and subscription. This can't be undone.
-        </p>
-        <div className="flex items-end gap-2 max-w-md">
-          <div className="flex-1">
-            <label htmlFor="confirm-delete" className="block mb-1">
-              Type DELETE to confirm
-            </label>
-            <input id="confirm-delete" value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} className="w-full" />
-          </div>
-          <button
-            className="btn btn-sm mb-0.5"
-            style={{ background: "var(--danger-gradient)" }}
-            disabled={confirmDelete !== "DELETE" || busy}
-            onClick={doDelete}
-          >
-            Delete
-          </button>
-        </div>
-      </Section>
+          <FormatsSection />
+        </SettingsTab>
+        <SettingsTab id="display" active={tab === "display"} searching={!!search.query}>
+          <Section id="appearance" title="Light or dark" keywords="appearance theme dark mode light mode night display system device">
+            <div className="grid grid-cols-3 gap-2 max-w-md" role="radiogroup" aria-label="Theme">
+              {THEMES.map(([value, label]) => (
+                <button
+                  key={value}
+                  role="radio"
+                  aria-checked={theme === value}
+                  onClick={() => {
+                    setTheme(value);
+                    applyTheme(value);
+                  }}
+                  className={`rounded-md border px-3 py-2 text-sm ${theme === value ? "border-primary bg-primary/10 font-semibold" : "border-gray hover:bg-gray-light"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-gray-dark mt-2">Dark is the default. Saved on this device.</p>
+          </Section>
+          <ColorThemeSection />
+        </SettingsTab>
+        <SettingsTab id="account" active={tab === "account"} searching={!!search.query}>
+          <Section id="account" title="Account" keywords="email password sign out log out logout export download data">
+            <p className="text-sm mb-4">
+              Signed in as <strong>{authUser?.email}</strong>
+            </p>
+            <div className="flex items-end gap-2 max-w-md">
+              <div className="flex-1">
+                <label htmlFor="newpw" className="block mb-1">
+                  New password
+                </label>
+                <input id="newpw" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full" />
+              </div>
+              <button className="btn btn-sm btn-secondary mb-0.5" onClick={changePassword} disabled={busy || !password}>
+                Update
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 mt-5">
+              <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={exportData}>
+                <Download className="w-4 h-4" /> Export my data
+              </button>
+              <Link to="/?tour=1" className="btn btn-sm btn-secondary flex items-center gap-2">
+                <Sparkles className="w-4 h-4" /> Replay getting-started guide
+              </Link>
+              <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={logout}>
+                <LogOut className="w-4 h-4" /> Sign out
+              </button>
+            </div>
+          </Section>
+
+          <Section id="billing" title="Subscription" keywords="billing payment plan price upgrade lifetime stripe card">
+            {!BILLING_ENABLED ? (
+              <p className="text-sm text-gray-dark">Billing isn't switched on yet — everything is unlocked.</p>
+            ) : (
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div>
+                  <p className="font-semibold">{access.label}</p>
+                  <p className="text-sm text-gray-dark">Project 1,000 Pro · {PRICE_LABEL}</p>
+                </div>
+                {access.status === "lifetime" ? null : ["active", "past_due"].includes(access.status) ? (
+                  <button className="btn btn-secondary btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(openBillingPortal)}>
+                    <CreditCard className="w-4 h-4" /> Manage billing
+                  </button>
+                ) : (
+                  <button className="btn btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(startCheckout)}>
+                    <CreditCard className="w-4 h-4" /> Subscribe
+                  </button>
+                )}
+              </div>
+            )}
+          </Section>
+
+          {IS_SANDBOX && (
+            <Section id="sandbox" title="Sandbox" description="You're running against a local copy of the data. Nothing here touches Supabase.">
+              <button
+                className="btn btn-sm btn-secondary"
+                onClick={() => {
+                  resetSandbox();
+                  window.location.assign("/");
+                }}
+              >
+                Reset sandbox to seed data
+              </button>
+            </Section>
+          )}
+
+          <Section id="danger" title="Delete account" keywords="delete remove close account erase">
+            <p className="text-sm text-gray-dark mb-3 flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-danger shrink-0 mt-0.5" /> Permanently deletes your account, history and subscription. This can't be undone.
+            </p>
+            <div className="flex items-end gap-2 max-w-md">
+              <div className="flex-1">
+                <label htmlFor="confirm-delete" className="block mb-1">
+                  Type DELETE to confirm
+                </label>
+                <input id="confirm-delete" value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} className="w-full" />
+              </div>
+              <button
+                className="btn btn-sm mb-0.5"
+                style={{ background: "var(--danger-gradient)" }}
+                disabled={confirmDelete !== "DELETE" || busy}
+                onClick={doDelete}
+              >
+                Delete
+              </button>
+            </div>
+          </Section>
+        </SettingsTab>
       </SettingsSearchContext.Provider>
+        </div>
+      </div>
 
       <p className="text-xs text-gray-dark text-center pb-4">
         <Link to="/privacy" className="hover:underline">

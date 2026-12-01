@@ -475,7 +475,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               style={
                 isPast
                   ? { background: "rgb(var(--c-success))", width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }
-                  : { background: "var(--brand-gradient)", boxShadow: "0 0 10px rgb(34 211 238 / 0.5)", width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }
+                  : { background: "var(--brand-gradient)", boxShadow: "0 0 10px rgb(var(--c-glow) / 0.5)", width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }
               }
             />
           </div>
