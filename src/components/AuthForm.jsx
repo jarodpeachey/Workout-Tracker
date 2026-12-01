@@ -67,7 +67,7 @@ const AuthForm = () => {
     <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#0a0a0a" }}>
       <div className="w-full max-w-md">
         <Link to="/" className="flex justify-center mb-6">
-          <img src={logo} alt="Project 1,000 home" className="h-14" />
+          <img src={logo} alt="Project 1,000 home" className="h-14 logo-tint" />
         </Link>
         <div className="bg-white rounded-lg p-6 sm:p-8 shadow-xl">
           {sent ? (

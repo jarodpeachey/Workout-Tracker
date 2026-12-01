@@ -35,7 +35,7 @@ const Modal = ({
             className={`btn ${danger || variant === "danger" ? "text-on-accent border-danger" : ""}`}
             style={
               danger || variant === "danger"
-                ? { background: "linear-gradient(135deg, #a63d40 0%, #d94449 100%)" }
+                ? { background: "var(--danger-gradient)" }
                 : {}
             }
           >

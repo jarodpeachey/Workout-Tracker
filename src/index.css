@@ -3,77 +3,124 @@
 @tailwind utilities;
 
 /* ===========================================================================
-   THEME TOKENS
-   Neutrals are RGB channels so Tailwind opacity modifiers (bg-white/50) work.
-   "white" = card surface, "black" = ink. Dark mode follows the OS unless the
-   user picks Light/Dark in Settings (sets data-theme on <html>).
+   THEME TOKENS — "Glow": deep navy, blue → cyan → emerald accents
+   Colors are RGB channels so Tailwind opacity modifiers (bg-white/50) work.
+   "white" = card surface, "black" = ink, "primary"/"secondary" = brand.
+   DARK IS THE DEFAULT. data-theme="light" or "system" (follow the OS) are set
+   from Settings -> Appearance.
    =========================================================================== */
-:root,
-.theme-light {
-  color-scheme: light;
-  --c-white: 255 255 255;
-  --c-black: 21 21 21;
-  --c-gray: 198 198 198;
-  --c-gray-dark: 112 112 112;
-  --c-gray-light: 236 236 236;
-  --page-bg: #eaebeb;
-  --btn-secondary-bg: rgba(0, 0, 0, 0.13);
-  --btn-secondary-bg-hover: rgba(0, 0, 0, 0.21);
-  --card-shadow: 0 1px 20px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-  /* charts (dataviz-validated per theme) */
-  --text-muted: #707070;
-  --grid: #c6c6c6;
-  --grid-soft: #ececec;
-  --tooltip-bg: #151515;
-  --tooltip-ink: #ffffff;
-  --lift-bench: #2a78d6;
-  --lift-squat: #bc3908;
-  --lift-deadlift: #1baf7a;
-  --lift-deadlift-ink: #0b0b0b;
-}
 
+/* Dark (default) */
+:root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-white: 28 28 30;
-  --c-black: 236 236 236;
-  --c-gray: 64 64 68;
-  --c-gray-dark: 160 160 166;
-  --c-gray-light: 44 44 48;
-  --page-bg: #121214;
-  --btn-secondary-bg: rgba(255, 255, 255, 0.1);
-  --btn-secondary-bg-hover: rgba(255, 255, 255, 0.18);
-  --card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.6);
-  --text-muted: #a0a0a6;
-  --grid: #4a4a50;
-  --grid-soft: #2c2c30;
-  --tooltip-bg: #ececec;
-  --tooltip-ink: #151515;
+  --c-white: 13 19 33; /* card surface  #0d1321 */
+  --c-black: 226 234 245; /* ink           #e2eaf5 */
+  --c-gray: 37 50 74; /* borders       #25324a */
+  --c-gray-dark: 138 155 184; /* muted text    #8a9bb8 */
+  --c-gray-light: 22 31 50; /* subtle fills  #161f32 */
+  --c-primary: 59 130 246; /* #3b82f6 */
+  --c-primary-dim: 37 99 235;
+  --c-secondary: 52 211 153; /* #34d399 */
+  --c-secondary-dim: 16 185 129;
+  --c-success: 34 197 94;
+  --c-danger: 244 63 94;
+  --page-bg: #070b14;
+  --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(59 130 246 / 0.16), transparent 70%),
+    radial-gradient(55% 40% at 100% 100%, rgb(16 185 129 / 0.11), transparent 70%);
+  --brand-gradient: linear-gradient(135deg, #3b82f6 0%, #06b6d4 55%, #10b981 100%);
+  --danger-gradient: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+  --glow: 0 0 0 1px rgb(34 211 238 / 0.16), 0 10px 28px -10px rgb(34 211 238 / 0.55);
+  --glow-strong: 0 0 0 1px rgb(34 211 238 / 0.3), 0 12px 36px -8px rgb(34 211 238 / 0.7);
+  --btn-secondary-bg: rgb(255 255 255 / 0.06);
+  --btn-secondary-bg-hover: rgb(255 255 255 / 0.11);
+  --card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 14px 34px -18px rgb(0 0 0 / 0.75);
+  --focus-ring: 0 0 0 3px rgb(59 130 246 / 0.35);
+  /* charts (dataviz-validated against #0d1321) */
+  --text-muted: #8a9bb8;
+  --grid: #2a3854;
+  --grid-soft: #1a2438;
+  --tooltip-bg: #e2eaf5;
+  --tooltip-ink: #0b1220;
   --lift-bench: #3987e5;
-  --lift-squat: #bc3908;
+  --lift-squat: #d95926;
   --lift-deadlift: #199e70;
   --lift-deadlift-ink: #0b0b0b;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --c-white: 28 28 30;
-    --c-black: 236 236 236;
-    --c-gray: 64 64 68;
-    --c-gray-dark: 160 160 166;
-    --c-gray-light: 44 44 48;
-    --page-bg: #121214;
-    --btn-secondary-bg: rgba(255, 255, 255, 0.1);
-    --btn-secondary-bg-hover: rgba(255, 255, 255, 0.18);
-    --card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.6);
-    --text-muted: #a0a0a6;
-    --grid: #4a4a50;
-    --grid-soft: #2c2c30;
-    --tooltip-bg: #ececec;
-    --tooltip-ink: #151515;
-    --lift-bench: #3987e5;
-    --lift-squat: #bc3908;
-    --lift-deadlift: #199e70;
+/* Light. Also pinned on the marketing pages (.theme-light), whose own design
+   is light-on-black and relies on text-white staying white. */
+:root[data-theme="light"],
+.theme-light {
+  color-scheme: light;
+  --c-white: 255 255 255;
+  --c-black: 11 18 32;
+  --c-gray: 213 222 235;
+  --c-gray-dark: 91 107 133;
+  --c-gray-light: 238 242 248;
+  --c-primary: 37 99 235; /* #2563eb */
+  --c-primary-dim: 29 78 216;
+  --c-secondary: 5 150 105; /* #059669 */
+  --c-secondary-dim: 4 120 87;
+  --c-success: 22 163 74;
+  --c-danger: 225 29 72;
+  --page-bg: #eef3f9;
+  --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(59 130 246 / 0.12), transparent 70%),
+    radial-gradient(55% 40% at 100% 100%, rgb(16 185 129 / 0.09), transparent 70%);
+  --brand-gradient: linear-gradient(135deg, #2563eb 0%, #0891b2 55%, #059669 100%);
+  --danger-gradient: linear-gradient(135deg, #be123c 0%, #e11d48 100%);
+  --glow: 0 8px 22px -10px rgb(37 99 235 / 0.55);
+  --glow-strong: 0 10px 30px -8px rgb(37 99 235 / 0.65);
+  --btn-secondary-bg: rgb(15 23 42 / 0.07);
+  --btn-secondary-bg-hover: rgb(15 23 42 / 0.12);
+  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 30px -18px rgb(15 23 42 / 0.28);
+  --focus-ring: 0 0 0 3px rgb(37 99 235 / 0.25);
+  /* charts (dataviz-validated against #ffffff) */
+  --text-muted: #5b6b85;
+  --grid: #cbd5e1;
+  --grid-soft: #e8eef6;
+  --tooltip-bg: #0b1220;
+  --tooltip-ink: #ffffff;
+  --lift-bench: #2a78d6;
+  --lift-squat: #eb6834;
+  --lift-deadlift: #1baf7a;
+  --lift-deadlift-ink: #0b0b0b;
+}
+
+/* "Match my device": light tokens when the OS is in light mode */
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    color-scheme: light;
+    --c-white: 255 255 255;
+    --c-black: 11 18 32;
+    --c-gray: 213 222 235;
+    --c-gray-dark: 91 107 133;
+    --c-gray-light: 238 242 248;
+    --c-primary: 37 99 235;
+    --c-primary-dim: 29 78 216;
+    --c-secondary: 5 150 105;
+    --c-secondary-dim: 4 120 87;
+    --c-success: 22 163 74;
+    --c-danger: 225 29 72;
+    --page-bg: #eef3f9;
+    --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(59 130 246 / 0.12), transparent 70%),
+      radial-gradient(55% 40% at 100% 100%, rgb(16 185 129 / 0.09), transparent 70%);
+    --brand-gradient: linear-gradient(135deg, #2563eb 0%, #0891b2 55%, #059669 100%);
+    --danger-gradient: linear-gradient(135deg, #be123c 0%, #e11d48 100%);
+    --glow: 0 8px 22px -10px rgb(37 99 235 / 0.55);
+    --glow-strong: 0 10px 30px -8px rgb(37 99 235 / 0.65);
+    --btn-secondary-bg: rgb(15 23 42 / 0.07);
+    --btn-secondary-bg-hover: rgb(15 23 42 / 0.12);
+    --card-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 30px -18px rgb(15 23 42 / 0.28);
+    --focus-ring: 0 0 0 3px rgb(37 99 235 / 0.25);
+    --text-muted: #5b6b85;
+    --grid: #cbd5e1;
+    --grid-soft: #e8eef6;
+    --tooltip-bg: #0b1220;
+    --tooltip-ink: #ffffff;
+    --lift-bench: #2a78d6;
+    --lift-squat: #eb6834;
+    --lift-deadlift: #1baf7a;
     --lift-deadlift-ink: #0b0b0b;
   }
 }
@@ -91,6 +138,12 @@
   html,
   body {
     background-color: var(--page-bg);
+  }
+  /* Two soft brand glows behind everything (fixed so they don't scroll) */
+  body {
+    background-image: var(--page-glow);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
   }
   /* Custom scrollbar styling */
   body::-webkit-scrollbar {
@@ -194,22 +247,46 @@
   .btn,
   .btn.btn-primary {
     color: #ffffff; /* constant white on the brand gradient, both themes */
-    @apply rounded-md px-8 py-3 text-[14px] font-medium uppercase tracking-wider transition-all duration-150 active:scale-[0.97];
-    background: linear-gradient(135deg, #bc3908 0%, #f6aa1c 100%);
-    box-shadow: 4px 4px 20px -10px rgba(110, 110, 110, 0.6);
+    @apply rounded-md px-8 py-3 text-[14px] font-semibold uppercase tracking-wider transition-all duration-200 active:scale-[0.97];
+    background: var(--brand-gradient);
+    box-shadow: var(--glow);
   }
+  .btn:hover,
   .btn.btn-primary:hover {
-    filter: brightness(0.9);
+    filter: brightness(1.08);
+    box-shadow: var(--glow-strong);
+  }
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: var(--glow-strong), var(--focus-ring);
+  }
+  .btn:disabled {
+    filter: saturate(0.5);
+    box-shadow: none;
+    cursor: not-allowed;
   }
 
   .btn.btn-secondary {
-    @apply bg-gray-light text-black rounded-md px-8 py-3 text-[14px] font-medium uppercase tracking-wider transition-all duration-150 active:scale-[0.97];
-    box-shadow: none;
+    @apply text-black rounded-md px-8 py-3 text-[14px] font-medium uppercase tracking-wider transition-all duration-200 active:scale-[0.97];
+    box-shadow: inset 0 0 0 1px rgb(var(--c-gray) / 0.8);
     background: var(--btn-secondary-bg);
   }
   .btn.btn-secondary:hover {
     background: var(--btn-secondary-bg-hover);
-    box-shadow: 4px 4px 20px -16px rgb(58, 58, 58);
+    box-shadow: inset 0 0 0 1px rgb(var(--c-primary) / 0.45);
+    filter: none;
+  }
+
+  /* Brand text: gradient-filled (hero numbers, highlights) */
+  .text-gradient {
+    background: var(--brand-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Opt-in glow for highlighted surfaces */
+  .glow {
+    box-shadow: var(--glow);
   }
 
   .btn.btn-sm {
@@ -241,11 +318,11 @@
   .tab.active {
     color: #ffffff;
     @apply font-medium;
-    background: linear-gradient(135deg, #bc3908 0%, #f6aa1c 100%);
+    background: var(--brand-gradient);
   }
   .tab.active:hover {
     color: #ffffff;
-    background: linear-gradient(135deg, #bc3908 0%, #f6aa1c 100%);
+    background: var(--brand-gradient);
     filter: brightness(0.9);
   }
 
@@ -265,6 +342,7 @@
   select:focus,
   textarea:focus {
     @apply border-primary;
+    box-shadow: var(--focus-ring);
   }
 
   .input-sm {
@@ -280,7 +358,7 @@
      ======================================== */
 
   .card {
-    @apply bg-white rounded-lg shadow-sm border border-gray p-6;
+    @apply bg-white rounded-lg border border-gray p-6;
     box-shadow: var(--card-shadow);
   }
 
@@ -294,7 +372,7 @@
 
 /* Checkbox styling */
 input[type="checkbox"] {
-  accent-color: #BC3908;
+  accent-color: rgb(var(--c-primary));
   cursor: pointer;
 }
 
@@ -350,4 +428,25 @@ input[type="number"]::-webkit-outer-spin-button {
 .check-pop { animation: check-pop 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .check-pop { animation: none; }
+}
+
+/* Bottom nav: active tab gets a glowing gradient bar */
+.nav-active {
+  position: relative;
+}
+.nav-active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 25%;
+  right: 25%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand-gradient);
+  box-shadow: 0 0 12px rgb(34 211 238 / 0.8);
+}
+
+/* The logo PNG is drawn in orange; shift it into the blue/cyan range with a soft glow */
+.logo-tint {
+  filter: hue-rotate(185deg) saturate(1.15) drop-shadow(0 0 10px rgb(34 211 238 / 0.35));
 }

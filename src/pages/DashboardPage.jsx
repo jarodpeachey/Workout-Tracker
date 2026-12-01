@@ -113,7 +113,7 @@ const DashboardPage = () => {
       </div>
 
       {/* Today */}
-      <section className="card" aria-label="Today's workout">
+      <section className={`card ${todayWorkout && !today?.completed ? "glow border-primary/40" : ""}`} aria-label="Today's workout">
         {todayWorkout ? (
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>

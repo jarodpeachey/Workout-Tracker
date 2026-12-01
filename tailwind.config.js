@@ -13,22 +13,22 @@ export default {
         "gray-light": "rgb(var(--c-gray-light) / <alpha-value>)",
         // Constant white for text on brand-colored fills, in both themes
         "on-accent": "#ffffff",
-        // Brand colors
+        // Brand colors — also tokens (src/index.css), so the scheme can change in one place
         primary: {
-          DEFAULT: "#BC3908",
-          dim: "#962d06",
+          DEFAULT: "rgb(var(--c-primary) / <alpha-value>)",
+          dim: "rgb(var(--c-primary-dim) / <alpha-value>)",
         },
         secondary: {
-          DEFAULT: "#F6AA1C",
-          dim: "#c58816",
+          DEFAULT: "rgb(var(--c-secondary) / <alpha-value>)",
+          dim: "rgb(var(--c-secondary-dim) / <alpha-value>)",
         },
         success: {
-          DEFAULT: "#619624",
-          dim: "#86bd48",
+          DEFAULT: "rgb(var(--c-success) / <alpha-value>)",
+          dim: "rgb(var(--c-success) / <alpha-value>)",
         },
         danger: {
-          DEFAULT: "#d94449",
-          dim: "#e87176",
+          DEFAULT: "rgb(var(--c-danger) / <alpha-value>)",
+          dim: "rgb(var(--c-danger) / <alpha-value>)",
         },
         // Text colors
         text: {
@@ -44,11 +44,13 @@ export default {
       },
       borderRadius: {
         none: "0",
-        sm: "2px",
-        md: "4px",
-        lg: "6px",
+        sm: "6px",
+        md: "10px",
+        lg: "14px",
+        xl: "18px",
+        "2xl": "22px",
         gym: "0",
-        DEFAULT: "0",
+        DEFAULT: "6px",
       },
       fontFamily: {
         display: ["Bebas Neue", "sans-serif"], // For PROJECT 1,000 and main titles

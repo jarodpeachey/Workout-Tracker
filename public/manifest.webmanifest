@@ -4,7 +4,7 @@
   "description": "Strength training tracker that calculates every set and tracks your road to the 1,000 lb club.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#eaebeb",
-  "theme_color": "#BC3908",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

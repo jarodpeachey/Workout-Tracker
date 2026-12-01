@@ -87,7 +87,7 @@ const DemoPage = () => {
     <div className="min-h-screen theme-light" style={{ backgroundColor: '#0a0a0a' }}>
       {/* Header */}
       <div className="h-20 backdrop-blur-md bg-black/80 border-b-2 border-primary/20 flex items-center justify-between px-6">
-        <img src={logo} alt="Project 1,000" className="h-12" />
+        <img src={logo} alt="Project 1,000" className="h-12 logo-tint" />
         <button
           onClick={() => navigate('/')}
           className="btn btn-sm bg-primary hover:bg-primary/90 text-white font-bold border-0"

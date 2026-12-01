@@ -142,19 +142,26 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
 
         {/* Countdown ring */}
         <div className="relative mx-auto my-2" style={{ width: 240, height: 240 }}>
-          <svg viewBox="0 0 240 240" className="w-full h-full -rotate-90" aria-hidden>
+          <svg viewBox="0 0 240 240" className="w-full h-full -rotate-90 overflow-visible" aria-hidden>
+            <defs>
+              <linearGradient id="rest-ring" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" style={{ stopColor: "#3b82f6" }} />
+                <stop offset="55%" style={{ stopColor: "#06b6d4" }} />
+                <stop offset="100%" style={{ stopColor: "#10b981" }} />
+              </linearGradient>
+            </defs>
             <circle cx="120" cy="120" r={R} fill="none" stroke="rgb(var(--c-gray-light))" strokeWidth="6" />
             <circle
               cx="120"
               cy="120"
               r={R}
               fill="none"
-              stroke={done ? "#619624" : "#BC3908"}
+              stroke={done ? "rgb(var(--c-success))" : "url(#rest-ring)"}
               strokeWidth="6"
               strokeLinecap="round"
               strokeDasharray={C}
               strokeDashoffset={C * (1 - progress)}
-              style={{ transition: "stroke-dashoffset 250ms linear" }}
+              style={{ transition: "stroke-dashoffset 250ms linear", filter: "drop-shadow(0 0 8px rgb(34 211 238 / 0.55))" }}
             />
           </svg>
           <div role="timer" aria-live="polite" className="absolute inset-0 flex flex-col items-center justify-center">

@@ -429,7 +429,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
 
           {/* Progress bar */}
           <div className="h-2 rounded-full bg-gray-light overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label="Sets completed">
-            <div className="h-full bg-success transition-all" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
+            <div className="h-full transition-all" style={{ background: "var(--brand-gradient)", boxShadow: "0 0 10px rgb(34 211 238 / 0.5)", width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
           </div>
 
           {!locked && (
@@ -527,7 +527,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
                             onChange={() => toggleSet(exercise.id, i)}
                             aria-label={`Set ${i + 1} of ${exercise.name}`}
                             className="w-5 h-5 shrink-0"
-                            style={isCompleted ? { accentColor: "#619624" } : undefined}
+                            style={isCompleted ? { accentColor: "rgb(var(--c-success))" } : undefined}
                           />
                           <span className={`flex-1 flex items-center justify-between gap-2 py-1.5 ${checked ? "line-through opacity-50" : ""}`}>
                             <span className="flex items-center gap-2">

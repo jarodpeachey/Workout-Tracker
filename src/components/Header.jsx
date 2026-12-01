@@ -10,7 +10,7 @@ const Header = () => {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   return (
-    <header className="bg-white border-b border-gray px-4 py-2">
+    <header className="sticky top-0 z-40 bg-white/70 backdrop-blur-md border-b border-gray/70 px-4 py-2">
       <Modal
         isOpen={confirmSignOut}
         onClose={() => setConfirmSignOut(false)}
@@ -25,7 +25,7 @@ const Header = () => {
       />
       <div className="max-w-5xl mx-auto flex justify-between items-center">
         <Link to="/" className="flex items-center hover:opacity-70 transition-opacity" aria-label="Home">
-          <img src={logo} alt="Project 1,000" className="h-9" />
+          <img src={logo} alt="Project 1,000" className="h-9 logo-tint" />
         </Link>
         <div className="flex items-center gap-1">
           {big3.total > 0 && (

@@ -88,8 +88,8 @@ const App = () => {
       <Toaster
         position="top-center"
         toastOptions={{
-          style: { background: "#1a1a1a", color: "#f7f7f7", fontSize: "14px", fontWeight: 600 },
-          success: { iconTheme: { primary: "#90a959", secondary: "#1a1a1a" } },
+          style: { background: "rgb(var(--c-white))", color: "rgb(var(--c-black))", border: "1px solid rgb(var(--c-gray))", boxShadow: "var(--card-shadow)", fontSize: "14px", fontWeight: 600 },
+          success: { iconTheme: { primary: "rgb(var(--c-secondary))", secondary: "rgb(var(--c-white))" } },
         }}
       />
       {!authChecked ? (

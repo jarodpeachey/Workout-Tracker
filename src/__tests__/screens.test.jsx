@@ -103,10 +103,13 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     const timers = await screen.findByRole("region", { name: "Rest timers" }, { timeout: 4000 });
     expect(within(timers).getByLabelText("Light rest")).toBeTruthy();
     expect(within(timers).getByLabelText("Heavy rest")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    // Dark is the default; Light and "Match my device" are explicit choices
+    expect(screen.getByRole("radio", { name: "Dark" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Light" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     fireEvent.click(screen.getByRole("radio", { name: "Match my device" }));
-    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("system");
+    expect(localStorage.getItem("p1k-theme")).toBe("system");
   });
 
   it("format builder previews against a real exercise", async () => {

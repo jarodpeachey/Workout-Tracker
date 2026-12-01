@@ -25,7 +25,7 @@ const LandingPage = () => {
     <div className="min-h-screen theme-light" style={{ backgroundColor: "#0a0a0a" }}>
       {/* Custom Header with frosted effect */}
       <div className="h-20 backdrop-blur-md bg-black/80 border-b-2 border-primary/20 flex items-center justify-between px-6">
-        <img src={logo} alt="Project 1,000" className="h-12" />
+        <img src={logo} alt="Project 1,000" className="h-12 logo-tint" />
         <div className="flex gap-3">
           <button
             onClick={() => navigate("/login")}

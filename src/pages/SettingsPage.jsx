@@ -84,7 +84,7 @@ export const FormatsSection = () => {
             })()}
             <button
               className="btn w-full"
-              style={{ background: "linear-gradient(135deg, #a63d40 0%, #d94449 100%)" }}
+              style={{ background: "var(--danger-gradient)" }}
               onClick={async () => {
                 await deleteFormat(deleting.id, replacement);
                 setDeleting(null);
@@ -386,7 +386,7 @@ const SettingsPage = () => {
             </button>
           ))}
         </div>
-        <p className="text-xs text-gray-dark mt-2">Saved on this device.</p>
+        <p className="text-xs text-gray-dark mt-2">Dark is the default. Saved on this device.</p>
       </Section>
 
       <Section id="big3" title="Big 3 lifts" description="Which exercises count toward your total. We guess from the names; change them here.">
@@ -471,7 +471,7 @@ const SettingsPage = () => {
           </div>
           <button
             className="btn btn-sm mb-0.5"
-            style={{ background: "linear-gradient(135deg, #a63d40 0%, #d94449 100%)" }}
+            style={{ background: "var(--danger-gradient)" }}
             disabled={confirmDelete !== "DELETE" || busy}
             onClick={doDelete}
           >

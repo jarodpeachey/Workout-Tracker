@@ -13,7 +13,7 @@ const ITEMS = [
 const Navigation = () => (
   <nav
     aria-label="Main"
-    className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray z-50"
+    className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-gray/70 z-50"
     style={{ boxShadow: "0 -4px 12px 0 rgba(0,0,0,0.06)", paddingBottom: "env(safe-area-inset-bottom)" }}
   >
     <div className="max-w-5xl mx-auto flex">
@@ -24,7 +24,7 @@ const Navigation = () => (
           end={end}
           className={({ isActive }) =>
             `flex-1 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-2.5 sm:py-4 text-[11px] sm:text-sm transition-colors ${
-              isActive ? "text-primary font-semibold" : "text-gray-dark hover:text-black"
+              isActive ? "text-primary font-semibold nav-active" : "text-gray-dark hover:text-black"
             }`
           }
         >

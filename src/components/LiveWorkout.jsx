@@ -99,7 +99,7 @@ const LiveWorkout = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`${workoutName} — live workout`}>
+    <div className="fixed inset-0 z-[80] flex flex-col" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }} role="dialog" aria-modal="true" aria-label={`${workoutName} — live workout`}>
       {/* Header */}
       <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-2xl w-full mx-auto">
         <button onClick={onClose} aria-label="Close live workout" className="p-2 -ml-2 rounded-full hover:bg-gray-light">
@@ -121,7 +121,7 @@ const LiveWorkout = ({
       </header>
       {/* Progress */}
       <div className="h-[3px] bg-gray-light max-w-2xl w-full mx-auto rounded-full overflow-hidden" aria-hidden>
-        <div className="h-full bg-primary transition-all duration-500" style={{ width: `${lines.length ? (doneCount / lines.length) * 100 : 0}%` }} />
+        <div className="h-full transition-all duration-500" style={{ background: "var(--brand-gradient)", boxShadow: "0 0 12px rgb(34 211 238 / 0.6)", width: `${lines.length ? (doneCount / lines.length) * 100 : 0}%` }} />
       </div>
 
       {/* "Now playing" */}
@@ -177,7 +177,7 @@ const LiveWorkout = ({
                         }}
                         aria-label={`Set ${i + 1}: ${setText(set, { weight: weightFor(l), basis: it.basis, settings })}${done ? ", done" : ""}`}
                       >
-                        <span className={`block font-semibold tracking-tight leading-tight ${state === "active" ? "text-black" : ""}`} style={{ fontSize: state === "active" ? 34 : 26 }}>
+                        <span className={`block font-semibold tracking-tight leading-tight ${state === "active" ? "text-gradient" : ""}`} style={{ fontSize: state === "active" ? 34 : 26, filter: state === "active" ? "drop-shadow(0 0 18px rgb(34 211 238 / 0.35))" : undefined }}>
                           {setText(set, { weight: weightFor(l), basis: it.basis, settings })}
                           {done && <Check className="inline w-6 h-6 ml-2 -mt-1 text-success check-pop" aria-hidden />}
                         </span>
