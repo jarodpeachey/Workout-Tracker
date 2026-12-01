@@ -3,9 +3,11 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { supabase } from "../utils/supabaseClient";
 import { useWorkout } from "../context/WorkoutContext";
+import { usePageMeta } from "../lib/seo";
 
 /** Landing page for the password-reset email link (Supabase signs the user in first). */
 const ResetPasswordPage = () => {
+  usePageMeta({ title: "Reset password", noindex: true });
   const navigate = useNavigate();
   const { authUser, authChecked } = useWorkout();
   const [password, setPassword] = useState("");

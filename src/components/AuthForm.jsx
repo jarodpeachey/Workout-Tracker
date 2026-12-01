@@ -4,6 +4,7 @@ import { Eye, EyeOff, MailCheck } from "lucide-react";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { TRIAL_DAYS, BILLING_ENABLED } from "../lib/billing";
 import logo from "../logo-2.png";
+import { usePageMeta } from "../lib/seo";
 
 const friendly = (msg = "") => {
   if (/invalid login/i.test(msg)) return "That email and password don't match. Try again or reset your password.";
@@ -14,6 +15,7 @@ const friendly = (msg = "") => {
 };
 
 const AuthForm = () => {
+  usePageMeta({ title: "Log in", description: "Log in or create your Project 1,000 account.", noindex: true });
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [mode, setMode] = useState(params.get("mode") === "signup" ? "signup" : "signin"); // signin | signup | forgot

@@ -11,6 +11,7 @@ import shotSets from "../assets/landing/sets-by-muscle.webp";
 import shotBig3 from "../assets/landing/big3.webp";
 import shotDesktop from "../assets/landing/desktop-dashboard.webp";
 import { PRICE_LABEL, TRIAL_DAYS } from "../lib/billing";
+import { usePageMeta } from "../lib/seo";
 
 /*
  * Marketing page. Built on the app's theme tokens (blue → cyan → green brand
@@ -210,6 +211,7 @@ const MORE = [
 ];
 
 const LandingPage = () => {
+  usePageMeta({ title: "Project 1,000 — Strength Training Tracker" });
   const navigate = useNavigate();
   const signup = () => navigate("/login?mode=signup");
   useReveal();

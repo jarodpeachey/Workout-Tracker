@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { usePageMeta } from "../lib/seo";
 
 // TEMPLATE TEXT — have this reviewed before charging customers. Fill in the
 // bracketed values (business name, contact email, state/country).
@@ -24,6 +25,7 @@ const TERMS = [
 
 const LegalPage = ({ kind }) => {
   const sections = kind === "privacy" ? PRIVACY : TERMS;
+  usePageMeta({ title: kind === "privacy" ? "Privacy Policy" : "Terms of Service", description: kind === "privacy" ? "What Project 1,000 collects, how it is used and how to export or delete your data." : "The terms for using Project 1,000." });
   return (
     <div className="min-h-screen">
       <div className="max-w-2xl mx-auto p-6 py-12">

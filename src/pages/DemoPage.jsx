@@ -7,6 +7,7 @@ import DailyCalendar from "../components/DailyCalendar";
 import { getPlanFor, toNumber } from "../lib/formats";
 import { withDefaults } from "../lib/settings";
 import { getDateKey } from "../utils/timezoneUtils";
+import { usePageMeta } from "../lib/seo";
 
 /*
  * Public demo: the REAL day view (DailyCalendar, live mode, rest timer, plate
@@ -36,6 +37,7 @@ const TRY = [
 ];
 
 const DemoPage = () => {
+  usePageMeta({ title: "Try the free demo", description: "Run a full Push Day in your browser: bench press, chest flys, tricep pushdowns and lateral raises with every set calculated, a rest timer and a plate calculator. No sign-up." });
   const navigate = useNavigate();
   const today = useMemo(() => new Date(), []);
   const todayKey = getDateKey(today);
