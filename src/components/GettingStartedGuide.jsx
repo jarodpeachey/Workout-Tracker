@@ -424,11 +424,15 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
 
           {slide.key === "timers" && (
             <div className="space-y-4 mt-3">
-              <p className="text-sm text-gray-dark">Check off a set and a rest timer starts. There are two, so heavy lifts get the rest they need:</p>
+              <p className="text-sm text-gray-dark">
+                Check off a set and a full-screen rest timer starts, showing what's up next. Rest matches the set:
+              </p>
               {[
-                ["restLightSeconds", "Light", "Warm-up sets (always) and accessories like curls or raises."],
-                ["restHeavySeconds", "Heavy", "Big compound lifts — squat, bench, deadlift, rows, presses."],
-              ].map(([key, label, help]) => (
+                ["restWarmupSeconds", "warmup", "Warm-up", "After every warm-up set."],
+                ["restLightSeconds", "light", "Light", "Accessories — curls, raises, cable work."],
+                ["restMediumSeconds", "medium", "Medium", "Compound lifts — bench, presses, rows, pull-ups."],
+                ["restHeavySeconds", "heavy", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts, and any 1–3 rep set at 85%+."],
+              ].map(([key, tier, label, help]) => (
                 <div key={key} className="rounded-lg border border-gray p-3 flex items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold text-sm flex items-center gap-1.5">
@@ -438,7 +442,7 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
                   </div>
                   <select
                     aria-label={`${label} rest length`}
-                    value={secs[key === "restLightSeconds" ? "light" : "heavy"]}
+                    value={secs[tier]}
                     onChange={(e) => updateSettings({ [key]: Number(e.target.value) }, { silent: true })}
                     className="input-sm"
                   >
@@ -450,7 +454,9 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
                   </select>
                 </div>
               ))}
-              <p className="text-xs text-gray-dark">Each exercise picks Light or Heavy for its working sets (Exercises → open one). Change these times any time in Settings.</p>
+              <p className="text-xs text-gray-dark">
+                Each exercise picks light, medium or heavy for its working sets (Exercises → open one). Sounds and all four times are in Settings.
+              </p>
             </div>
           )}
 

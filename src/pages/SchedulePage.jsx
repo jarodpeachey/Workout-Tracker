@@ -8,8 +8,9 @@ import WeeklyCalendar from "../components/WeeklyCalendar";
 import DailyCalendar from "../components/DailyCalendar";
 import Modal from "../components/Modal";
 
-const MIN_OFFSET = -12;
-const MAX_OFFSET = 12;
+// View the past 5 weeks, plan up to 5 weeks ahead
+const MIN_OFFSET = -5;
+const MAX_OFFSET = 5;
 const REPEAT_WEEKS = 4;
 
 const mondayOf = (offset) => {
@@ -46,12 +47,14 @@ const SchedulePage = () => {
     day: "numeric",
   })}`;
   const weekHasWorkouts = weekDays.some((d) => schedule[keyOf(d)]?.workout_id);
+  // Never copy past the last plannable week
+  const repeatWeeks = Math.max(0, Math.min(REPEAT_WEEKS, MAX_OFFSET - weekOffset));
 
   // Copy this week's pattern onto the next N weeks (never touches completed days)
   const repeatWeek = async () => {
     setConfirmRepeat(false);
     let count = 0;
-    for (let w = 1; w <= REPEAT_WEEKS; w++) {
+    for (let w = 1; w <= repeatWeeks; w++) {
       for (const d of weekDays) {
         const target = new Date(d);
         target.setDate(d.getDate() + w * 7);
@@ -64,7 +67,7 @@ const SchedulePage = () => {
         count++;
       }
     }
-    toast.success(count ? `Copied to the next ${REPEAT_WEEKS} weeks` : "Next weeks already match");
+    toast.success(count ? `Copied to the next ${repeatWeeks} week${repeatWeeks === 1 ? "" : "s"}` : "Next weeks already match");
   };
 
   const changeWeek = (delta) => {
@@ -73,9 +76,11 @@ const SchedulePage = () => {
 
   const changeDay = (i) => {
     if (i < 0) {
+      if (weekOffset <= MIN_OFFSET) return; // first day in range
       changeWeek(-1);
       setDayIndex(6);
     } else if (i > 6) {
+      if (weekOffset >= MAX_OFFSET) return; // last day in range
       changeWeek(1);
       setDayIndex(0);
     } else setDayIndex(i);
@@ -88,7 +93,7 @@ const SchedulePage = () => {
         onClose={() => setConfirmRepeat(false)}
         onConfirm={repeatWeek}
         title="Repeat this week?"
-        message={`Copies this week's workouts onto the next ${REPEAT_WEEKS} weeks. Completed days are never changed.`}
+        message={`Copies this week's workouts onto the next ${repeatWeeks} week${repeatWeeks === 1 ? "" : "s"}. Completed days are never changed.`}
         confirmText="Repeat week"
       />
       <div className="flex justify-between items-center mb-4 gap-3">
@@ -140,9 +145,9 @@ const SchedulePage = () => {
                 setView("daily");
               }}
             />
-            {weekHasWorkouts && weekOffset >= 0 && (
+            {weekHasWorkouts && weekOffset >= 0 && repeatWeeks > 0 && (
               <button onClick={() => setConfirmRepeat(true)} className="mt-4 text-sm text-primary inline-flex items-center gap-2 hover:underline">
-                <Repeat className="w-4 h-4" /> Repeat this week for the next {REPEAT_WEEKS} weeks
+                <Repeat className="w-4 h-4" /> Repeat this week for the next {repeatWeeks} week{repeatWeeks === 1 ? "" : "s"}
               </button>
             )}
           </>

@@ -461,11 +461,62 @@ export const formatsUsedBy = (exercise, workouts = [], customFormats = []) => {
   return list;
 };
 
+// ---------------------------------------------------------------------------
+// Per-exercise warm-up count (exercises.warmup_sets; null = the format's own)
+// ---------------------------------------------------------------------------
+export const MAX_WARMUPS = 6;
+
+export const countWarmups = (format) => {
+  let n = 0;
+  for (const s of format?.sets || []) {
+    if (s.kind === "warmup") n++;
+    else break;
+  }
+  return n;
+};
+
+/**
+ * Return the format with `exercise.warmup_sets` leading warm-ups.
+ *  - Fewer: drops the lightest warm-ups (keeps the ones closest to working weight).
+ *  - More: adds lighter ramp-up sets below the first existing warm-up (or below
+ *    the first working set when the format has none).
+ */
+export const applyWarmupCount = (format, exercise) => {
+  const wanted = exercise?.warmup_sets;
+  if (wanted === null || wanted === undefined || wanted === "" || !format?.sets?.length || format.basis === "none") return format;
+  const n = Math.max(0, Math.min(MAX_WARMUPS, Math.round(Number(wanted))));
+  if (!Number.isFinite(n)) return format;
+  const have = countWarmups(format);
+  if (n === have) return format;
+  const warmups = format.sets.slice(0, have);
+  const rest = format.sets.slice(have);
+  let next;
+  if (n < have) {
+    next = warmups.slice(have - n);
+  } else {
+    // Evenly spaced ramp from a light floor up to (not including) the first set we keep
+    const ceiling = Number((warmups[0] || rest[0])?.pct) || 100;
+    const floor = Math.min(25, ceiling / 2);
+    const extra = n - have;
+    const added = Array.from({ length: extra }, (_, i) => ({
+      reps: warmups[0]?.reps ?? (i === 0 ? 10 : 5),
+      pct: Math.round(floor + ((ceiling - floor) * i) / extra),
+      kind: "warmup",
+    }));
+    next = [...added, ...warmups];
+  }
+  const sets = [...next, ...rest];
+  const out = { ...format, sets, customWarmups: true };
+  if (format.attemptIndex !== undefined) out.attemptIndex = sets.findIndex((s) => s.kind === "top");
+  return out;
+};
+
 /** Plan for an exercise inside a workout (resolves overrides, 1RM test days, deload). */
 export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false } = {}) => {
   const resolved = resolveFormat(exercise, { workout, customFormats });
-  const format = applySetOverrides(resolved.format, exercise);
-  const baseFormat = applySetOverrides(resolved.baseFormat, exercise);
+  // Per-set % tweaks are index-aligned to the format, so they go first
+  const format = applyWarmupCount(applySetOverrides(resolved.format, exercise), exercise);
+  const baseFormat = applyWarmupCount(applySetOverrides(resolved.baseFormat, exercise), exercise);
   const isTest = resolved.format.id === ONE_RM_TEST_FORMAT.id;
   return {
     format,
@@ -474,7 +525,7 @@ export const getPlanFor = (exercise, { workout = null, customFormats = [], round
     basis: BASES[format.basis] || BASES.none,
     basisValue: getBasisValue(exercise, format.basis),
     plan: buildPlan(format, exercise, { rounding, deload: deload && format.basis !== "none" }),
-    topSetIndex: isTest ? ONE_RM_TEST_FORMAT.attemptIndex : getTopSetIndex(format),
+    topSetIndex: isTest ? (format.attemptIndex ?? ONE_RM_TEST_FORMAT.attemptIndex) : getTopSetIndex(format),
   };
 };
 

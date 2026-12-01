@@ -7,6 +7,7 @@ import WeightInput from "./WeightInput";
 import PlanPreview from "./PlanPreview";
 import RestTimerPicker from "./RestTimerPicker";
 import SetOverridesEditor from "./SetOverridesEditor";
+import WarmupPicker from "./WarmupPicker";
 import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber } from "../lib/formats";
 import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
@@ -179,6 +180,8 @@ const ExerciseCard = ({ exercise }) => {
             </div>
 
             <RestTimerPicker exercise={exercise} onChange={(t) => updateExerciseFields(exercise.id, { rest_timer: t })} />
+
+            <WarmupPicker format={format} value={exercise.warmup_sets} onChange={(n) => updateExerciseFields(exercise.id, { warmup_sets: n })} />
 
             {format?.usesNotes && (
               <div>

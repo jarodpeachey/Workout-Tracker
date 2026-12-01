@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Flame, Percent, Trophy } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase } from "../utils/supabaseClient";
-import { getConsistencyStats, getTrackedValue, scheduleDateOf } from "../lib/stats";
+import { getConsistencyStats, scheduleDateOf } from "../lib/stats";
 import { formatWeight } from "../lib/settings";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
-import { toNumber } from "../lib/formats";
+import { toNumber, BASES } from "../lib/formats";
 import Sparkline from "../components/Sparkline";
 import HistoryChart from "../components/HistoryChart";
 
@@ -26,22 +26,23 @@ const ProfilePage = () => {
   const [sessions, setSessions] = useState({});
   const [showAll, setShowAll] = useState(false);
 
-  // Progress rows: whatever weight each exercise's own format is based on
+  // Progress tracks 1 rep maxes only: exercises without a 1RM aren't listed
   const rows = useMemo(
     () =>
       exercises
+        .filter((ex) => toNumber(ex.oneRM))
         .map((ex) => {
-          const { basis, current, starting } = getTrackedValue(ex, { customFormats, rounding: settings.rounding });
-          if (!basis?.field) return null;
+          const basis = BASES.oneRM;
+          const current = toNumber(ex.oneRM);
           const history = liftHistory
-            .filter((h) => String(h.exercise_id) === String(ex.id) && h.field === basis.key)
+            .filter((h) => String(h.exercise_id) === String(ex.id) && h.field === "oneRM")
             .map((h) => ({ value: toNumber(h.value), at: h.recorded_at }))
             .sort((a, b) => new Date(a.at) - new Date(b.at));
+          const starting = toNumber(ex.starting_onerm) ?? history[0]?.value ?? null;
           const pct = current && starting ? ((current - starting) / starting) * 100 : null;
           return { ex, basis, current, starting, pct, history };
-        })
-        .filter(Boolean), // exercises arrive A–Z from context
-    [exercises, liftHistory, customFormats, settings.rounding]
+        }), // exercises arrive A–Z from context
+    [exercises, liftHistory]
   );
 
   const selected = rows.find((r) => r.ex.id === selectedId) || rows.find((r) => r.ex.id === big3.lifts[0]?.exercise?.id) || rows[0];
@@ -104,9 +105,9 @@ const ProfilePage = () => {
         <h3 id="ex-progress" className="mb-1">
           Exercise progress
         </h3>
-        <p className="text-sm text-gray-dark mb-4">Tracks the weight each exercise's format is based on. Tap one to chart it.</p>
+        <p className="text-sm text-gray-dark mb-4">1 rep max progress for every exercise that has a 1RM. Tap one to chart it.</p>
         {rows.length === 0 ? (
-          <p className="text-gray-dark">No weighted exercises yet.</p>
+          <p className="text-gray-dark">No exercises with a 1RM yet. Add one on an exercise (or run a 1RM test day) to start tracking it here.</p>
         ) : (
           <div className="overflow-x-auto -mx-2">
             <table className="w-full text-sm">

@@ -95,7 +95,7 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
   it("update the basis weight from the workout and the plan follows", async () => {
     renderAt("/schedule?view=daily");
     const legExt = (await screen.findByRole("heading", { name: "Leg Extension", level: 5 }, { timeout: 4000 })).closest("section");
-    fireEvent.click(within(legExt).getByRole("button", { name: "Update 6RM" }));
+    fireEvent.click(within(legExt).getByRole("button", { name: "Update weight for Leg Extension" }));
     const input = await screen.findByLabelText(/6 Rep Max/);
     fireEvent.change(input, { target: { value: "220" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 6RM" }));

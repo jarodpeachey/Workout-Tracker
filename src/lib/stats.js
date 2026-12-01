@@ -1,4 +1,5 @@
 import { estimateOneRM, toNumber, getPlanFor, BASES } from "./formats.js";
+import { restAfterSet } from "./rest.js";
 
 export const BIG3 = [
   { key: "bench", label: "Bench", fullName: "Bench Press", match: ["bench press", "bench"], exclude: ["incline", "decline", "dumbbell", "db ", "close grip", "paused"] },
@@ -164,17 +165,46 @@ export const getWeekStrip = (schedule, workouts, today = new Date()) => {
   });
 };
 
-/** Rough duration estimate: ~2 min per working set + 1 min per warm-up. */
+// Time to perform a set (not counting rest), and to move between exercises
+export const SET_SECONDS = { warmup: 30, work: 45 };
+export const CHANGEOVER_SECONDS = 60;
+
+/**
+ * Seconds left in a workout: every set not yet done, plus the rest that
+ * follows it (from the user's warm-up/light/medium/heavy timers), plus a
+ * changeover between exercises. No rest after the final set.
+ * items: [{ exercise, plan }], isDone(exerciseId, setIndex) -> boolean
+ */
+export const estimateSecondsForItems = (items, settings = {}, isDone = () => false) => {
+  const remaining = [];
+  for (const it of items) for (let i = 0; i < it.plan.length; i++) if (!isDone(it.exercise.id, i)) remaining.push({ it, set: it.plan[i] });
+  let total = 0;
+  remaining.forEach(({ it, set }, idx) => {
+    total += set.kind === "warmup" ? SET_SECONDS.warmup : SET_SECONDS.work;
+    const next = remaining[idx + 1];
+    if (!next) return;
+    total += next.it === it ? restAfterSet(it.exercise, set, settings).seconds : CHANGEOVER_SECONDS + restAfterSet(it.exercise, set, settings).seconds;
+  });
+  return total;
+};
+
+/** Estimated workout length in minutes (rounded to 5), from real sets + rest timers. */
 export const estimateWorkoutMinutes = (workout, exercises, ctx = {}) => {
   if (!workout) return 0;
-  let minutes = 0;
+  const items = [];
   for (const id of workout.exerciseIds || []) {
     const ex = exercises.find((e) => e.id === id);
-    if (!ex) continue;
-    const { plan } = getPlanFor(ex, { workout, ...ctx });
-    for (const set of plan) minutes += set.kind === "warmup" ? 1 : 2.5;
+    if (ex) items.push({ exercise: ex, plan: getPlanFor(ex, { workout, ...ctx }).plan });
   }
-  return Math.round(minutes / 5) * 5;
+  const seconds = estimateSecondsForItems(items, ctx.settings || {});
+  return seconds ? Math.max(5, Math.round(seconds / 60 / 5) * 5) : 0;
+};
+
+/** "1h 05m" / "45 min" */
+export const formatDuration = (minutes) => {
+  if (!minutes) return "";
+  const m = Math.round(minutes);
+  return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`;
 };
 
 /** Value the progress views should track for an exercise in its own format. */

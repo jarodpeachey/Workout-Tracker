@@ -4,7 +4,7 @@ import { Play, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, D
 import GettingStartedGuide, { SLIDES, useSetupProgress } from "../components/GettingStartedGuide";
 import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
-import { getConsistencyStats, getWeekStrip, estimateWorkoutMinutes } from "../lib/stats";
+import { getConsistencyStats, getWeekStrip, estimateWorkoutMinutes, formatDuration } from "../lib/stats";
 import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
 
@@ -37,7 +37,7 @@ const DashboardPage = () => {
   const week = useMemo(() => getWeekStrip(schedule, workouts), [schedule, workouts]);
   const nextUp = week.find((d) => !d.isToday && d.date > new Date() && d.workout);
   const minutes = todayWorkout
-    ? estimateWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding })
+    ? estimateWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding, settings })
     : 0;
   const name = authUser?.email?.split("@")[0];
 
@@ -120,7 +120,7 @@ const DashboardPage = () => {
               <h3 className="mt-1">{todayWorkout.name}</h3>
               <p className="text-sm text-gray-dark">
                 {(todayWorkout.exerciseIds || []).filter((id) => exercises.some((e) => e.id === id)).length} exercises
-                {minutes ? ` · ~${minutes} min` : ""}
+                {minutes ? ` · ~${formatDuration(minutes)}` : ""}
                 {todayWorkout.is_1rm ? " · 1RM test day" : ""}
                 {today.deload ? " · Deload" : ""}
               </p>
@@ -130,7 +130,7 @@ const DashboardPage = () => {
                 <CheckCircle2 className="w-5 h-5" /> Completed
               </span>
             ) : (
-              <button onClick={() => navigate("/schedule?view=daily")} className="btn flex items-center gap-2">
+              <button onClick={() => navigate("/schedule?view=daily&live=1")} className="btn flex items-center gap-2">
                 <Play className="w-5 h-5" /> Start workout
               </button>
             )}

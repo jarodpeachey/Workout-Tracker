@@ -1,0 +1,228 @@
+import React, { useEffect, useMemo, useRef } from "react";
+import { X, Check, Undo2, Scale, Clock } from "lucide-react";
+import { SET_KINDS } from "../lib/formats";
+import { formatWeight } from "../lib/settings";
+import { estimateSecondsForItems, formatDuration } from "../lib/stats";
+
+const prefersReducedMotion = () => {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+};
+
+/** "220 lbs × 3", "Bodyweight × 3 sets to failure", … */
+export const setText = (set, { weight, basis, settings }) => {
+  const w = weight ?? set.weight;
+  const load = w !== null && w !== undefined ? formatWeight(w, settings) : basis?.key === "none" ? "Bodyweight" : "—";
+  const reps = set.reps !== null && set.reps !== undefined && set.reps !== "" ? `× ${set.reps}` : set.notes ? `· ${set.notes}` : "";
+  return `${load} ${reps}`.trim();
+};
+
+/**
+ * Full-screen "now playing" workout view, styled like synced lyrics:
+ * the current exercise is the song, its sets are the lines. Done lines fade and
+ * scroll up, the active line is large and centered, upcoming lines wait below.
+ */
+const LiveWorkout = ({
+  workoutName,
+  items,
+  completedSets,
+  locked,
+  settings,
+  onToggle,
+  onClose,
+  onUpdateWeight,
+  attemptWeight,
+  prIncrements,
+  onChoosePr,
+  tested,
+  onSaveTest,
+}) => {
+  const lineRefs = useRef({});
+  const scrollRef = useRef(null);
+
+  // Flatten every set in workout order; skip leftover test sets once a new 1RM is saved
+  const lines = useMemo(
+    () =>
+      items.flatMap((it) =>
+        it.plan.map((set, i) => ({
+          it,
+          set,
+          i,
+          key: `${it.exercise.id}-${i}`,
+          skip: it.source === "test" && tested[it.exercise.id] !== undefined && !completedSets[`${it.exercise.id}-${i}`],
+        }))
+      ),
+    [items, tested, completedSets]
+  );
+  const active = lines.find((l) => !completedSets[l.key] && !l.skip) || null;
+  const current = active?.it || items[items.length - 1];
+  const doneCount = lines.filter((l) => completedSets[l.key]).length;
+  const secondsLeft = estimateSecondsForItems(items, settings, (exId, i) => !!completedSets[`${exId}-${i}`]);
+  const exIndex = current ? items.indexOf(current) : 0;
+  const lastDone = [...lines].reverse().find((l) => completedSets[l.key]);
+
+  // Keep the active line centered, like lyrics
+  useEffect(() => {
+    const el = active ? lineRefs.current[active.key] : null;
+    if (el?.scrollIntoView) el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [active?.key]);
+
+  // Escape closes
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const isAttempt = (l) => l.it.source === "test" && l.i === l.it.format.attemptIndex;
+  const weightFor = (l) => (isAttempt(l) ? attemptWeight(l.it.exercise) ?? l.set.weight : l.set.weight);
+  const needsPr = active && isAttempt(active) && !prIncrements[active.it.exercise.id] && !locked;
+  const testToSave = items.find(
+    (it) => it.source === "test" && tested[it.exercise.id] === undefined && completedSets[`${it.exercise.id}-${it.format.attemptIndex}`]
+  );
+
+  return (
+    <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`${workoutName} — live workout`}>
+      {/* Header */}
+      <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-2xl w-full mx-auto">
+        <button onClick={onClose} aria-label="Close live workout" className="p-2 -ml-2 rounded-full hover:bg-gray-light">
+          <X className="w-5 h-5" />
+        </button>
+        <div className="text-center min-w-0">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-gray-dark truncate">{workoutName}</p>
+          <p className="text-xs text-gray-dark flex items-center justify-center gap-1">
+            {doneCount}/{lines.length} sets
+            {secondsLeft > 0 && (
+              <>
+                {" "}
+                · <Clock className="w-3 h-3" /> ~{formatDuration(Math.max(1, Math.round(secondsLeft / 60)))} left
+              </>
+            )}
+          </p>
+        </div>
+        <span className="w-9" />
+      </header>
+      {/* Progress */}
+      <div className="h-[3px] bg-gray-light max-w-2xl w-full mx-auto rounded-full overflow-hidden" aria-hidden>
+        <div className="h-full bg-primary transition-all duration-500" style={{ width: `${lines.length ? (doneCount / lines.length) * 100 : 0}%` }} />
+      </div>
+
+      {/* "Now playing" */}
+      {current && (
+        <div className="px-6 pt-5 pb-2 max-w-2xl w-full mx-auto">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-gray-dark">
+            Exercise {exIndex + 1} of {items.length}
+          </p>
+          <div className="flex items-end justify-between gap-3">
+            <h2 className="leading-tight truncate" style={{ fontSize: 30 }}>
+              {current.exercise.name}
+            </h2>
+            {!locked && current.basis?.field && (
+              <button
+                onClick={() => onUpdateWeight(current)}
+                className="shrink-0 mb-1 text-xs rounded-full border border-gray px-3 py-1.5 hover:bg-gray-light inline-flex items-center gap-1"
+              >
+                <Scale className="w-3.5 h-3.5" /> Update weight
+              </button>
+            )}
+          </div>
+          <p className="text-sm text-gray-dark truncate">
+            {current.source === "test" ? "1RM test" : current.format.name}
+            {current.basisValue !== null && current.basis?.field ? ` · ${current.basis.short} ${formatWeight(current.basisValue, settings)}` : ""}
+          </p>
+        </div>
+      )}
+
+      {/* Lyrics */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 max-w-2xl w-full mx-auto" style={{ maskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)" }}>
+        <div className="h-[30vh]" aria-hidden />
+        <ol aria-label="Sets">
+          {items.map((it) => (
+            <li key={it.exercise.id} className="mb-10">
+              <p className="text-[11px] uppercase tracking-[0.18em] text-gray-dark mb-3">{it.exercise.name}</p>
+              <ol className="space-y-1">
+                {it.plan.map((set, i) => {
+                  const l = lines.find((x) => x.key === `${it.exercise.id}-${i}`);
+                  const done = !!completedSets[l.key];
+                  const isActive = active?.key === l.key;
+                  const state = isActive ? "active" : done ? "done" : l.skip ? "skipped" : "upcoming";
+                  return (
+                    <li key={l.key} ref={(el) => (lineRefs.current[l.key] = el)} aria-current={isActive ? "step" : undefined}>
+                      <button
+                        type="button"
+                        disabled={locked || l.skip}
+                        onClick={() => onToggle(it.exercise.id, i)}
+                        className="w-full text-left py-1.5 transition-all duration-300 origin-left"
+                        style={{
+                          opacity: state === "active" ? 1 : state === "upcoming" ? 0.45 : 0.22,
+                          transform: state === "active" ? "scale(1)" : "scale(0.94)",
+                        }}
+                        aria-label={`Set ${i + 1}: ${setText(set, { weight: weightFor(l), basis: it.basis, settings })}${done ? ", done" : ""}`}
+                      >
+                        <span className={`block font-semibold tracking-tight leading-tight ${state === "active" ? "text-black" : ""}`} style={{ fontSize: state === "active" ? 34 : 26 }}>
+                          {setText(set, { weight: weightFor(l), basis: it.basis, settings })}
+                          {done && <Check className="inline w-6 h-6 ml-2 -mt-1 text-success" />}
+                        </span>
+                        <span className="block text-xs text-gray-dark mt-0.5">
+                          Set {i + 1}
+                          {set.kind !== "work" ? ` · ${SET_KINDS[set.kind]?.label}` : ""}
+                          {it.basis?.field && set.pct ? ` · ${set.pct}%` : ""}
+                          {isAttempt(l) ? " · PR attempt" : ""}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </li>
+          ))}
+        </ol>
+        <div className="h-[40vh]" aria-hidden />
+      </div>
+
+      {/* Controls */}
+      <footer className="px-4 pb-6 pt-3 max-w-2xl w-full mx-auto" style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}>
+        {needsPr ? (
+          <div className="text-center">
+            <p className="text-sm mb-2">PR attempt — how much over {formatWeight(active.it.exercise.oneRM, settings)}?</p>
+            <div className="grid grid-cols-2 gap-2">
+              {[5, 10].map((n) => (
+                <button key={n} onClick={() => onChoosePr(active.it.exercise.id, n)} className="btn">
+                  +{n} {settings.units === "kg" ? "kg" : "lbs"}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : testToSave && !locked ? (
+          <button onClick={() => onSaveTest(testToSave)} className="btn w-full">
+            Save {testToSave.exercise.name} 1RM result
+          </button>
+        ) : (
+          <div className="flex gap-2">
+            <button
+              onClick={() => lastDone && onToggle(lastDone.it.exercise.id, lastDone.i)}
+              disabled={locked || !lastDone}
+              aria-label="Undo last set"
+              className="rounded-xl border border-gray px-4 disabled:opacity-30 hover:bg-gray-light"
+            >
+              <Undo2 className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => active && onToggle(active.it.exercise.id, active.i)}
+              disabled={locked || !active}
+              className="btn flex-1 flex items-center justify-center gap-2 text-base py-4"
+            >
+              <Check className="w-5 h-5" /> {active ? "Done" : "All sets done"}
+            </button>
+          </div>
+        )}
+        {locked && <p className="text-xs text-gray-dark text-center mt-2">View only — this day isn't active.</p>}
+      </footer>
+    </div>
+  );
+};
+
+export default LiveWorkout;

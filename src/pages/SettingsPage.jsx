@@ -13,6 +13,7 @@ import { startCheckout, openBillingPortal, deleteAccount } from "../lib/billingA
 import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
 import { THEMES, getThemePref, applyTheme } from "../lib/theme";
+import { restSecondsFromSettings } from "../lib/rest";
 import Sheet from "../components/Sheet";
 
 const Section = ({ id, title, description, children }) => (
@@ -194,9 +195,11 @@ const SettingsPage = () => {
       units: prefs.units,
       rounding: Number(prefs.rounding) || UNIT_PRESETS[prefs.units].rounding,
       goalTotal: Number(prefs.goalTotal) || UNIT_PRESETS[prefs.units].goalTotal,
-      restLightSeconds: Math.max(15, Number(prefs.restLightSeconds) || 60),
-      restHeavySeconds: Math.max(15, Number(prefs.restHeavySeconds) || 180),
+      ...Object.fromEntries(
+        Object.entries(restSecondsFromSettings(prefs)).map(([tier, s]) => [`rest${tier[0].toUpperCase()}${tier.slice(1)}Seconds`, Math.max(15, s)])
+      ),
       restTimerAuto: !!prefs.restTimerAuto,
+      restSound: prefs.restSound !== false,
       barWeight: Number(prefs.barWeight) || UNIT_PRESETS[prefs.units].barWeight,
     });
 
@@ -326,20 +329,22 @@ const SettingsPage = () => {
       <Section
         id="timers"
         title="Rest timers"
-        description="Two timers: warm-up sets always use Light. Each exercise picks Light or Heavy for its working sets (on the Exercises page)."
+        description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page), and any 1–3 rep set at 85%+ automatically gets heavy rest."
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {[
-            ["restLightSeconds", "Light", "Accessories, isolation work and warm-ups"],
-            ["restHeavySeconds", "Heavy", "Big compound lifts and heavy sets"],
+            ["restWarmupSeconds", "Warm-up", "After every warm-up set"],
+            ["restLightSeconds", "Light", "Accessories & isolation — curls, raises, cable work"],
+            ["restMediumSeconds", "Medium", "Compound lifts — bench, presses, rows, pull-ups"],
+            ["restHeavySeconds", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts, 1–3 rep sets"],
           ].map(([key, label, help]) => (
             <div key={key}>
               <label htmlFor={key} className="block mb-1">
                 {label} rest
               </label>
               <p className="text-xs text-gray-dark mb-1">{help}</p>
-              <select id={key} value={prefs[key]} onChange={(e) => setPrefs({ ...prefs, [key]: Number(e.target.value) })} className="w-full">
-                {[30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600].map((s) => (
+              <select id={key} value={restSecondsFromSettings(prefs)[key.replace(/^rest|Seconds$/g, "").toLowerCase()]} onChange={(e) => setPrefs({ ...prefs, [key]: Number(e.target.value) })} className="w-full">
+                {[15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600].map((s) => (
                   <option key={s} value={s}>
                     {s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`}
                   </option>
@@ -350,6 +355,10 @@ const SettingsPage = () => {
           <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
             <input type="checkbox" checked={!!prefs.restTimerAuto} onChange={(e) => setPrefs({ ...prefs, restTimerAuto: e.target.checked })} className="w-5 h-5" />
             Start the rest timer automatically when I check off a set
+          </label>
+          <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
+            <input type="checkbox" checked={prefs.restSound !== false} onChange={(e) => setPrefs({ ...prefs, restSound: e.target.checked })} className="w-5 h-5" />
+            Play a sound (and vibrate) for the last 3 seconds and when rest is over
           </label>
         </div>
         <button className="btn btn-sm mt-4" onClick={savePrefs}>

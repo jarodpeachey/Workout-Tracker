@@ -27,6 +27,7 @@ const DEFAULTS = {
     category: null,
     starting_threerm: null,
     starting_weight: null,
+    warmup_sets: null,
   }),
   workouts: () => ({ format_overrides: {}, is_1rm: false, bench_variant: "upf" }),
   schedules: () => ({ completed: false, deload: false, completed_at: null }),
@@ -95,12 +96,22 @@ export const resetSandbox = () => {
 let schema = { missingTables: [], missingColumns: {}, noUserDateConstraint: false };
 
 /** e.g. simulateLegacySchema() = the production schema before migrations 001/002. */
+/**
+ * on = true      -> production before any migration
+ * on = "pre004"  -> migrations 001-003 applied, 004 not yet (no warmup_sets
+ *                   column, rest_timer may not be "medium")
+ * on = false     -> fully migrated
+ */
 export const simulateLegacySchema = (on = true) => {
+  if (on === "pre004") {
+    schema = { missingTables: [], missingColumns: { exercises: ["warmup_sets"] }, noUserDateConstraint: false, noMediumRest: true };
+    return;
+  }
   schema = on
     ? {
         missingTables: ["formats", "lift_history", "subscriptions"],
         missingColumns: {
-          exercises: ["format_id", "category", "rest_timer", "set_overrides", "starting_threerm", "starting_weight"],
+          exercises: ["format_id", "category", "rest_timer", "set_overrides", "starting_threerm", "starting_weight", "warmup_sets"],
           workouts: ["format_overrides"],
           profiles: ["settings"],
         },
@@ -251,6 +262,12 @@ class Query {
       const written = this.op === "update" ? [this.payload] : this.payload;
       const bad = written.flatMap((p) => Object.keys(p || {})).find((k) => missingCols.includes(k));
       if (bad) return { data: null, error: { message: `Could not find the '${bad}' column of '${this.table}' in the schema cache`, code: "PGRST204" }, status: 400 };
+    }
+    if (schema.noMediumRest && this.table === "exercises" && ["insert", "upsert", "update"].includes(this.op)) {
+      const rows = this.op === "update" ? [this.payload] : this.payload;
+      if (rows.some((p) => p?.rest_timer === "medium")) {
+        return { data: null, error: { message: 'new row for relation "exercises" violates check constraint "exercises_rest_timer_check"', code: "23514" }, status: 400 };
+      }
     }
     if (this.op === "upsert" && schema.noUserDateConstraint && this.table === "schedules" && this.conflict.join(",") === "user_id,date") {
       return { data: null, error: { message: "there is no unique or exclusion constraint matching the ON CONFLICT specification", code: "42P10" }, status: 400 };

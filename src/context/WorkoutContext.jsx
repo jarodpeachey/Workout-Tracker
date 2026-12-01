@@ -24,23 +24,43 @@ import {
   sanitizeHistory,
   sanitizeProfile,
 } from "../lib/sanitize";
-import { NEW_COLUMNS, splitPayload, stashPending, clearPending, applyPending, getPending } from "../lib/pendingSync";
+import {
+  NEW_COLUMNS,
+  splitPayload,
+  stashPending,
+  clearPendingFields,
+  applyPending,
+  getPending,
+  missingColumns,
+  columnFromError,
+} from "../lib/pendingSync";
+
+// Columns that only exist after migration 004 (rest tiers + warm-up counts)
+const MIGRATION_004_COLUMNS = ["warmup_sets"];
 
 const WorkoutContext = createContext();
 
 const NUMERIC_FIELDS = new Set(["oneRM", "sixRM", "threeRM", "same_weight_value"]);
 const LOCAL_SETTINGS_KEY = "p1k-settings-fallback";
 
-/** Push changes that were waiting on a migration, now that the columns exist. */
-const syncPending = async (uid, supported) => {
+/**
+ * Push changes that were waiting on a migration, field by field, for whichever
+ * columns now exist. Anything still unsupported (or rejected) stays pending.
+ * missing = { exercises: [...cols], workouts: [...cols] } (null = unknown -> skip)
+ */
+const syncPending = async (uid, missing) => {
   const pending = getPending(uid);
   let synced = 0;
   for (const table of ["exercises", "workouts"]) {
-    if (!supported[table]) continue;
+    if (!missing[table]) continue;
     for (const [id, fields] of Object.entries(pending[table])) {
-      const { error } = await supabase.from(table).update(fields).match({ id, user_id: uid });
+      const ready = Object.fromEntries(
+        Object.entries(fields).filter(([k]) => !missing[table].includes(k) && !(table === "workouts" && k === "bench_variant" && missing[table].includes("format_overrides")))
+      );
+      if (!Object.keys(ready).length) continue;
+      const { error } = await supabase.from(table).update(ready).match({ id, user_id: uid });
       if (!error) {
-        clearPending(uid, table, id);
+        clearPendingFields(uid, table, id, Object.keys(ready));
         synced++;
       }
     }
@@ -76,9 +96,22 @@ export const WorkoutProvider = ({ children }) => {
     subscriptions: true,
     exerciseColumns: true,
     workoutColumns: true,
+    migration004: true,
     schedulesPerUser: true,
   });
   const [pendingCount, setPendingCount] = useState(0); // changes saved on this device, waiting for a migration
+  // Migration columns the database doesn't have yet, per table (see pendingSync)
+  const missingRef = useRef({ exercises: [], workouts: [] });
+  const restMediumRef = useRef(true);
+  const publishSchema = () => {
+    const ex = missingRef.current.exercises;
+    setSchemaStatus((s) => ({
+      ...s,
+      exerciseColumns: !ex.some((c) => !MIGRATION_004_COLUMNS.includes(c) && c !== "rest_timer"),
+      workoutColumns: !missingRef.current.workouts.length,
+      migration004: !ex.some((c) => MIGRATION_004_COLUMNS.includes(c)) && restMediumRef.current,
+    }));
+  };
   const [exercisesLoading, setExercisesLoading] = useState(true);
   const [workoutsLoading, setWorkoutsLoading] = useState(true);
   const [globalLoading, setGlobalLoading] = useState(false);
@@ -178,17 +211,16 @@ export const WorkoutProvider = ({ children }) => {
       ]);
       if (exRes.error || wkRes.error || schedRes.error) throw exRes.error || wkRes.error || schedRes.error;
 
-      // Does the database have the columns added by migration 001? (null = can't
-      // tell yet because there are no rows; writes find out and fall back.)
-      const columnsPresent = (rows, table) => (rows?.length ? NEW_COLUMNS[table].every((c) => c in rows[0]) : null);
-      const exCols = columnsPresent(exRes.data, "exercises");
-      const wkCols = columnsPresent(wkRes.data, "workouts");
-      setSchemaStatus((s) => ({ ...s, exerciseColumns: exCols !== false, workoutColumns: wkCols !== false }));
+      // Which of the migrations' columns does the database have? Tracked per
+      // column (null = can't tell yet: no rows; writes find out and fall back).
+      const missing = { exercises: missingColumns("exercises", exRes.data), workouts: missingColumns("workouts", wkRes.data) };
+      missingRef.current = { exercises: missing.exercises || [], workouts: missing.workouts || [] };
+      publishSchema();
 
       // Clean every row, then layer on any changes waiting for a migration
       let exRows = cleanList(exRes.data, sanitizeExercise);
       let wkRows = cleanList(wkRes.data, sanitizeWorkout);
-      if (exCols === true || wkCols === true) await syncPending(uid, { exercises: exCols === true, workouts: wkCols === true });
+      await syncPending(uid, missing);
       exRows = applyPending(uid, "exercises", exRows);
       wkRows = applyPending(uid, "workouts", wkRows).map(sanitizeWorkout);
       setPendingCount(Object.keys(getPending(uid).exercises).length + Object.keys(getPending(uid).workouts).length);
@@ -312,11 +344,11 @@ export const WorkoutProvider = ({ children }) => {
 
   const writeRow = async (table, { insert = false, id = null, payload }) => {
     const uid = requireUserId();
-    const statusKey = table === "exercises" ? "exerciseColumns" : "workoutColumns";
-    const split = (supported) => {
-      const s = splitPayload(table, payload, supported ? undefined : false);
+    const split = () => {
+      const missing = missingRef.current[table];
+      const s = splitPayload(payload, missing);
       // Without format_overrides, don't touch the legacy bench_variant either
-      if (!supported && table === "workouts" && "bench_variant" in s.now) {
+      if (table === "workouts" && missing.includes("format_overrides") && "bench_variant" in s.now) {
         s.later.bench_variant = s.now.bench_variant;
         delete s.now.bench_variant;
       }
@@ -329,12 +361,24 @@ export const WorkoutProvider = ({ children }) => {
           ? supabase.from(table).update(now).match({ id, user_id: uid })
           : Promise.resolve({ data: null, error: null });
 
-    let { now, later } = split(schemaStatus[statusKey]);
+    let { now, later } = split();
     let res = await run(now);
-    if (res.error && isMissingSchemaError(res.error) && schemaStatus[statusKey]) {
-      // Found out the hard way that the columns are missing: retry without them
-      setSchemaStatus((s) => ({ ...s, [statusKey]: false }));
-      ({ now, later } = split(false));
+    // Find out the hard way which columns/values the database can't take yet,
+    // hold those back, and retry (a few rounds at most)
+    for (let attempt = 0; res.error && attempt < 4; attempt++) {
+      let hold = [];
+      if (isMissingSchemaError(res.error)) {
+        const col = columnFromError(res.error);
+        hold = col && NEW_COLUMNS[table].includes(col) ? [col] : NEW_COLUMNS[table].filter((c) => c in now);
+      } else if (res.error.code === "23514" && /rest_timer/.test(res.error.message || "") && "rest_timer" in now) {
+        // "medium" isn't an allowed rest_timer until migration 004
+        hold = ["rest_timer"];
+        restMediumRef.current = false;
+      }
+      if (!hold.length) break;
+      missingRef.current = { ...missingRef.current, [table]: [...new Set([...missingRef.current[table], ...hold])] };
+      publishSchema();
+      ({ now, later } = split());
       res = await run(now);
     }
     if (!res.error && Object.keys(later).length) {

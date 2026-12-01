@@ -8,11 +8,19 @@
 
 const key = (userId) => `p1k-pending-v1:${userId}`;
 
-// Columns added by supabase/migrations/001_saas_foundation.sql
+// Columns added by the migrations (001_saas_foundation, 004_rest_tiers_warmups).
+// Support is tracked per column, so a database that has 001 but not 004 only
+// holds back the 004 columns.
 export const NEW_COLUMNS = {
-  exercises: ["format_id", "category", "rest_timer", "set_overrides", "starting_threerm", "starting_weight"],
+  exercises: ["format_id", "category", "rest_timer", "set_overrides", "starting_threerm", "starting_weight", "warmup_sets"],
   workouts: ["format_overrides"],
 };
+
+/** Which of a table's new columns a loaded row is missing (null = can't tell: no rows). */
+export const missingColumns = (table, rows) => (rows?.length ? NEW_COLUMNS[table].filter((c) => !(c in rows[0])) : null);
+
+/** Column name from a PostgREST "Could not find the 'x' column of 'y'" error. */
+export const columnFromError = (error) => (error?.message || "").match(/'([^']+)' column/)?.[1] || null;
 
 const read = (userId) => {
   try {
@@ -40,13 +48,13 @@ export const hasPending = (userId) => {
   return Object.keys(p.exercises).length + Object.keys(p.workouts).length > 0;
 };
 
-/** Split a payload into what the table supports and what must wait. */
-export const splitPayload = (table, payload, supported) => {
-  if (supported !== false) return { now: payload, later: {} };
+/** Split a payload into what the table supports now and what must wait (`missing` = unsupported columns). */
+export const splitPayload = (payload, missing = []) => {
+  if (!missing?.length) return { now: payload, later: {} };
   const now = {};
   const later = {};
   for (const [k, v] of Object.entries(payload)) {
-    if (NEW_COLUMNS[table].includes(k)) later[k] = v;
+    if (missing.includes(k)) later[k] = v;
     else now[k] = v;
   }
   return { now, later };
@@ -62,6 +70,15 @@ export const stashPending = (userId, table, id, fields) => {
 export const clearPending = (userId, table, id) => {
   const data = read(userId);
   delete data[table][id];
+  write(userId, data);
+};
+
+/** Drop just some fields of a row's pending change (the ones that made it to the database). */
+export const clearPendingFields = (userId, table, id, fields) => {
+  const data = read(userId);
+  if (!data[table][id]) return;
+  for (const f of fields) delete data[table][id][f];
+  if (!Object.keys(data[table][id]).length) delete data[table][id];
   write(userId, data);
 };
 

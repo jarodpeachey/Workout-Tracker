@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2, Play, Scale, Clock } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import { SET_KINDS, roundTo } from "../lib/formats";
@@ -10,8 +11,11 @@ import Sheet from "./Sheet";
 import WorkoutPicker from "./WorkoutPicker";
 import WeightInput from "./WeightInput";
 import PlateCalculator from "./PlateCalculator";
-import RestTimer from "./RestTimer";
-import { restAfterSet, getRestTimer } from "../lib/rest";
+import RestScreen from "./RestScreen";
+import LiveWorkout, { setText } from "./LiveWorkout";
+import { restAfterSet, getRestTimer, restSecondsFromSettings } from "../lib/rest";
+import { unlockAudio } from "../lib/sound";
+import { estimateSecondsForItems, formatDuration } from "../lib/stats";
 
 const readJSON = (k, fallback) => {
   try {
@@ -69,6 +73,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
     setDeload,
     setScheduleWorkout,
     updateExerciseFields,
+    updateSettings,
   } = useWorkout();
 
   const date = weekDays[currentDayIndex];
@@ -94,6 +99,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
   const [showPicker, setShowPicker] = useState(false);
   const [restRequest, setRestRequest] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [live, setLive] = useState(false);
+  const soundOn = settings.restSound !== false;
 
   // Exercises with their plan for this day
   const items = useMemo(() => {
@@ -120,21 +128,51 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
   const totalSets = items.reduce((n, it) => n + it.plan.length, 0);
   const doneSets = items.reduce((n, it) => n + it.plan.filter((_, i) => completedSets[`${it.exercise.id}-${i}`]).length, 0);
 
+  /** First set (in workout order) not yet checked off, given a completed map. */
+  const nextOpenSet = (done) => {
+    for (const it of items) {
+      for (let j = 0; j < it.plan.length; j++) {
+        const skip = it.source === "test" && tested[it.exercise.id] !== undefined;
+        if (!done[`${it.exercise.id}-${j}`] && !skip) return { it, j, set: it.plan[j] };
+      }
+    }
+    return null;
+  };
+
   const toggleSet = (exerciseId, i) => {
     if (locked) return;
+    unlockAudio(); // browsers only allow timer sounds after a tap
     const k = `${exerciseId}-${i}`;
     const next = { ...completedSets, [k]: !completedSets[k] };
     setCompletedSets(next);
     writeJSON(storageKey, next);
+    const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
+    const finished = done === totalSets && totalSets > 0;
+    if (next[k] && finished) {
+      // Workout complete: no rest timer, close any that's running
+      setRestRequest(null);
+      setShowComplete(true);
+      return;
+    }
     if (next[k] && settings.restTimerAuto) {
       const item = items.find((it) => it.exercise.id === exerciseId);
-      if (item) {
-        const { timer, seconds } = restAfterSet(item.exercise, item.plan[i]?.kind, settings);
-        setRestRequest({ id: Date.now(), timer, seconds });
+      const upcoming = nextOpenSet(next);
+      if (item && upcoming) {
+        const { timer, seconds } = restAfterSet(item.exercise, item.plan[i], settings);
+        const weight = upcoming.it.source === "test" && upcoming.j === upcoming.it.format.attemptIndex ? attemptWeight(upcoming.it.exercise) : null;
+        setRestRequest({
+          id: Date.now(),
+          timer,
+          seconds,
+          next: {
+            exercise: upcoming.it.exercise.name,
+            set: `Set ${upcoming.j + 1} of ${upcoming.it.plan.length}${upcoming.set.kind !== "work" ? ` · ${SET_KINDS[upcoming.set.kind]?.label}` : ""}`,
+            detail: setText(upcoming.set, { weight, basis: upcoming.it.basis, settings }),
+            note: upcoming.it !== item ? "New exercise" : null,
+          },
+        });
       }
     }
-    const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
-    if (next[k] && done === totalSets && totalSets > 0) setShowComplete(true);
   };
 
   const choosePr = (exerciseId, inc) => {
@@ -169,6 +207,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
     }
     setBusy(false);
     setShowComplete(false);
+    setRestRequest(null);
+    setLive(false);
   };
 
   const undoComplete = async () => {
@@ -204,9 +244,58 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
 
   const dayLabel = date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
+  // Time left, from the real sets + the user's rest timers
+  const secondsLeft = useMemo(
+    () => estimateSecondsForItems(items, settings, (exId, i) => !!completedSets[`${exId}-${i}`]),
+    [items, settings, completedSets]
+  );
+  const minutesLeft = Math.round(secondsLeft / 60);
+  const finishAt = minutesLeft ? new Date(Date.now() + secondsLeft * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
+
+  // Dashboard "Start workout" opens the live view directly (?live=1)
+  useEffect(() => {
+    if (params.get("live") && workout && !locked) {
+      setLive(true);
+      params.delete("live");
+      setParams(params, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workout?.id]);
+
+  const openUpdateWeight = (it) => setRmModal({ exercise: it.exercise, basis: it.basis, value: String(it.basisValue ?? ""), test: false });
+
   return (
     <>
-      <RestTimer request={restRequest} />
+      <RestScreen
+        request={restRequest}
+        hidden={isCompleted || showComplete}
+        sound={soundOn}
+        onToggleSound={() => updateSettings({ restSound: !soundOn }, { silent: true })}
+      />
+      {live && workout && (
+        <LiveWorkout
+          workoutName={workout.name}
+          items={items}
+          completedSets={completedSets}
+          locked={locked}
+          settings={settings}
+          onToggle={toggleSet}
+          onClose={() => setLive(false)}
+          onUpdateWeight={openUpdateWeight}
+          attemptWeight={attemptWeight}
+          prIncrements={prIncrements}
+          onChoosePr={choosePr}
+          tested={tested}
+          onSaveTest={(it) =>
+            setRmModal({
+              exercise: it.exercise,
+              basis: { ...it.basis, key: "oneRM", field: "oneRM", short: "1RM", label: "1 Rep Max" },
+              value: String(attemptWeight(it.exercise) || it.exercise.oneRM || ""),
+              test: true,
+            })
+          }
+        />
+      )}
       <WorkoutPicker
         open={showPicker}
         onClose={() => setShowPicker(false)}
@@ -292,6 +381,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
               <p className="text-sm text-gray-dark">
                 {doneSets}/{totalSets} sets
                 {isDeload ? " · Deload (−25%)" : ""}
+                {minutesLeft > 0 && !isCompleted ? ` · ~${formatDuration(minutesLeft)}${isToday && doneSets > 0 ? " left" : ""}` : ""}
+                {finishAt && isToday && !isCompleted ? ` · done ≈ ${finishAt}` : ""}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -318,6 +409,18 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
               )}
             </div>
           </div>
+
+          {/* Live view: lyrics-style, one set at a time */}
+          {!isPast && !isCompleted && (
+            <button onClick={() => { unlockAudio(); setLive(true); }} disabled={isFuture} className="btn w-full flex items-center justify-center gap-2 disabled:opacity-50">
+              <Play className="w-4 h-4" /> {doneSets > 0 ? "Resume live workout" : "Start live workout"}
+            </button>
+          )}
+          {(isPast || isCompleted) && totalSets > 0 && (
+            <button onClick={() => setLive(true)} className="btn btn-secondary btn-sm">
+              View in live mode
+            </button>
+          )}
 
           {/* Progress bar */}
           <div className="h-2 rounded-full bg-gray-light overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label="Sets completed">
@@ -356,18 +459,19 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
                     </p>
                     {(() => {
                       const t = getRestTimer(exercise);
-                      const s = t === "light" ? settings.restLightSeconds : settings.restHeavySeconds;
+                      const s = restSecondsFromSettings(settings)[t];
                       return (
                         <p className="text-[11px] text-gray-dark">
-                          {t === "light" ? "Light" : "Heavy"} rest {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+                          {t[0].toUpperCase() + t.slice(1)} rest {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
                           {format.customized ? " · custom %" : ""}
                         </p>
                       );
                     })()}
                   </div>
                   {canEdit && basis.field && !isTest && !missing && (
-                    <button onClick={() => setRmModal({ exercise, basis, value: String(basisValue ?? ""), test: false })} className="btn btn-sm btn-secondary shrink-0">
-                      Update {basis.short}
+                    <button onClick={() => setRmModal({ exercise, basis, value: String(basisValue ?? ""), test: false })} className="btn btn-sm btn-secondary shrink-0 inline-flex items-center gap-1" aria-label={`Update weight for ${exercise.name}`}>
+                      <Scale className="w-3.5 h-3.5" />
+                      Update weight
                     </button>
                   )}
                 </div>

@@ -1,0 +1,175 @@
+// Live workout view, full-screen rest timer, week range, and the 004 fallback.
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import React from "react";
+import { render, screen, fireEvent, within, cleanup, waitFor } from "@testing-library/react";
+import fs from "fs";
+import path from "path";
+import { WorkoutProvider } from "../context/WorkoutContext";
+import App from "../App";
+import { resetSandbox, sandboxTable, simulateLegacySchema, loadSandboxFixture } from "../sandbox/fakeSupabase";
+
+const hasSeed = fs.existsSync(path.resolve(__dirname, "../sandbox/seed.local.json"));
+
+const renderAt = (route) => {
+  window.history.pushState({}, "", route);
+  return render(
+    <WorkoutProvider>
+      <App />
+    </WorkoutProvider>
+  );
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-30T10:00:00"));
+  localStorage.clear();
+  sessionStorage.clear();
+  resetSandbox();
+});
+afterEach(() => {
+  cleanup();
+  simulateLegacySchema(false);
+  vi.useRealTimers();
+});
+
+describe.skipIf(!hasSeed)("live workout (real account)", () => {
+  it("dashboard Start opens the lyrics-style view; Done starts a full-screen rest timer showing what's next", async () => {
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /start workout/i }, { timeout: 4000 }));
+    const live = await screen.findByRole("dialog", { name: "Monday — live workout" }, { timeout: 4000 });
+    expect(within(live).getByRole("heading", { name: "Squat" })).toBeTruthy();
+    // Active line = first warm-up
+    const active = within(live).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step");
+    expect(active.textContent).toMatch(/80 lbs × 10/);
+
+    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    const rest = await screen.findByRole("dialog", { name: "Warm-up rest" });
+    expect(within(rest).getByText("Up next")).toBeTruthy();
+    expect(within(rest).getByText("Squat")).toBeTruthy();
+    expect(within(rest).getByText(/Set 2 of 7 · Warm-up/)).toBeTruthy();
+    expect(within(rest).getByText("135 lbs × 10")).toBeTruthy();
+    expect(within(rest).getByRole("timer").textContent).toMatch(/0:4[45]/);
+
+    // The active line moved on; the set is saved
+    const nowActive = within(live).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step");
+    expect(nowActive.textContent).toMatch(/135 lbs × 10/);
+    expect(JSON.parse(localStorage.getItem("workout-2026-11-30-8e024dd8-e6c9-4d78-9c78-ef1555088d9c"))["e0f1e92c-fb1b-41ec-8097-f5376d641dac-0"]).toBe(true);
+
+    // Minimize to a pill, then skip
+    fireEvent.click(within(rest).getByRole("button", { name: "Minimize rest timer" }));
+    const pill = screen.getByRole("timer", { name: /Warm-up rest/ });
+    fireEvent.click(within(pill.parentElement).getByRole("button", { name: "Dismiss rest timer" }));
+    expect(screen.queryByRole("timer", { name: /Warm-up rest/ })).toBeNull();
+  });
+
+  it("heavy triple gets heavy rest; Update weight works from the live view", async () => {
+    renderAt("/schedule?view=daily&live=1");
+    const live = await screen.findByRole("dialog", { name: "Monday — live workout" }, { timeout: 4000 });
+    // Complete the 3 Squat warm-ups, then the 220 x 3 top set
+    for (let i = 0; i < 4; i++) fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    expect(await screen.findByRole("dialog", { name: "Heavy rest" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+
+    fireEvent.click(within(live).getByRole("button", { name: /Update weight/ }));
+    const input = await screen.findByLabelText(/1 Rep Max/);
+    fireEvent.change(input, { target: { value: "255" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 1RM" }));
+    await waitFor(() => expect(within(live).getByText(/1RM 255 lbs/)).toBeTruthy());
+  });
+
+  it("shows the time estimate and renamed Update weight button in the day view", async () => {
+    renderAt("/schedule?view=daily");
+    expect(await screen.findByText(/0\/\d+ sets · ~\d/, {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText(/done ≈/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Update weight for Leg Extension" })).toBeTruthy();
+  });
+
+  it("warm-up sets can be customized per exercise", async () => {
+    renderAt("/exercises");
+    const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
+    fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    const group = within(card).getByRole("group", { name: "Warm-up sets" });
+    expect(within(group).getByText("3")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
+    await waitFor(() => expect(sandboxTable("exercises").find((e) => e.name === "Leg Extension").warmup_sets).toBe(2));
+    // Plan starts at the 40% warm-up now (85 lbs of 210)
+    await waitFor(() => expect(within(card).getAllByRole("listitem")[0].textContent).toMatch(/85 lbs × 5/));
+  });
+
+  it("rest timer picker has light / medium / heavy with a suggestion", async () => {
+    renderAt("/exercises");
+    const card = (await screen.findByRole("heading", { name: "Bench Press", level: 4 }, { timeout: 4000 })).closest(".card");
+    fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    const picker = within(card).getByRole("radiogroup", { name: "Rest timer" });
+    expect(within(picker).getAllByRole("radio").map((r) => r.textContent.split(" ·")[0])).toEqual(["Light", "Medium", "Heavy"]);
+    expect(within(picker).getByRole("radio", { name: /Medium/ }).getAttribute("aria-checked")).toBe("true");
+    expect(within(picker).getByRole("radio", { name: /Medium/ }).textContent).toMatch(/Suggested/);
+  });
+
+  it("schedule shows 5 weeks back and 5 ahead, no further", async () => {
+    renderAt("/schedule");
+    const next = await screen.findByRole("button", { name: "Next week" }, { timeout: 4000 });
+    for (let i = 0; i < 5; i++) fireEvent.click(next);
+    expect(next.disabled).toBe(true);
+    expect(screen.getByRole("heading", { name: /Jan 4/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to this week" }));
+    const prev = screen.getByRole("button", { name: "Previous week" });
+    for (let i = 0; i < 5; i++) fireEvent.click(prev);
+    expect(prev.disabled).toBe(true);
+    expect(screen.getByRole("heading", { name: /Oct 26/ })).toBeTruthy();
+  });
+
+  it("settings has four rest tiers and a sound switch", async () => {
+    renderAt("/settings#timers");
+    const timers = await screen.findByRole("region", { name: "Rest timers" }, { timeout: 4000 });
+    for (const label of ["Warm-up rest", "Light rest", "Medium rest", "Heavy rest"]) expect(within(timers).getByLabelText(label)).toBeTruthy();
+    expect(within(timers).getByLabelText("Medium rest").value).toBe("120");
+    expect(within(timers).getByRole("checkbox", { name: /Play a sound/ }).checked).toBe(true);
+  });
+
+  it("before migration 004: medium rest and warm-up counts are kept on the device, then synced", async () => {
+    simulateLegacySchema("pre004");
+    renderAt("/exercises");
+    const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
+    fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    fireEvent.click(within(card).getByRole("radio", { name: /Medium/ }));
+    fireEvent.click(within(card).getByRole("button", { name: "More warm-up sets" }));
+    expect(await screen.findByText(/saved on this device only/, {}, { timeout: 4000 })).toBeTruthy();
+    const row = () => sandboxTable("exercises").find((e) => e.name === "Leg Extension");
+    expect(row().rest_timer).not.toBe("medium");
+    expect(row().warmup_sets ?? null).toBeNull();
+    // Format changes still save normally (001 columns exist)
+    expect(screen.queryByText(/exercise formats, rest timers & custom %/)).toBeNull();
+    cleanup();
+
+    simulateLegacySchema(false); // migration 004 runs
+    renderAt("/");
+    await waitFor(() => expect(row().rest_timer).toBe("medium"), { timeout: 4000 });
+    expect(row().warmup_sets).toBe(4);
+  });
+});
+
+describe("no rest timer once the workout is done", () => {
+  const U = "22222222-2222-2222-2222-222222222222";
+  it("finishing the last set opens Finish, not a timer", async () => {
+    loadSandboxFixture({
+      user: { id: U, email: "short@example.com", created_at: "2026-01-01T00:00:00Z" },
+      tables: {
+        profiles: [{ id: U, settings: { onboardedAt: "2026-01-01" } }],
+        exercises: [{ id: "p", user_id: U, name: "Pullups", format_id: "bodyweight", bodyweight: true, same_weight: false, set_notes: "to failure" }],
+        workouts: [{ id: "w", user_id: U, name: "Quick", exerciseIds: ["p"], format_overrides: {} }],
+        schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false }],
+      },
+    });
+    renderAt("/schedule?view=daily&live=1");
+    const live = await screen.findByRole("dialog", { name: "Quick — live workout" }, { timeout: 4000 });
+    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    expect(await screen.findByRole("dialog", { name: /rest$/ })).toBeTruthy();
+    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    // Last set: the timer closes and the finish prompt appears instead
+    expect(await screen.findByText("Done with your workout?")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /rest$/ })).toBeNull();
+    expect(screen.queryByRole("timer")).toBeNull();
+  });
+});

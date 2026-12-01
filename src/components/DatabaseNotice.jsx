@@ -11,6 +11,7 @@ const LABELS = {
   exerciseColumns: "exercise formats, rest timers & custom %",
   workoutColumns: "per-workout format overrides",
   schedulesPerUser: "per-user schedules",
+  migration004: "medium rest timer & custom warm-up counts (migration 004)",
 };
 
 /**

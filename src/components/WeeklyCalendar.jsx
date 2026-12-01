@@ -4,6 +4,7 @@ import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import WorkoutPicker from "./WorkoutPicker";
 import Modal from "./Modal";
+import { estimateWorkoutMinutes, formatDuration } from "../lib/stats";
 
 const startOfDay = (d) => {
   const x = new Date(d);
@@ -12,7 +13,7 @@ const startOfDay = (d) => {
 };
 
 const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
-  const { workouts, schedule, setScheduleWorkout, setDeload, profileData } = useWorkout();
+  const { workouts, schedule, setScheduleWorkout, setDeload, profileData, exercises, customFormats, settings } = useWorkout();
   const [pickerDay, setPickerDay] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(null);
   const today = startOfDay(new Date());
@@ -83,6 +84,11 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 <p className={`font-semibold truncate ${isPast && !done ? "text-gray-dark" : ""}`}>
                   {workout ? workout.name : <span className="text-gray-dark font-normal inline-flex items-center gap-1"><Moon className="w-3.5 h-3.5" /> Rest</span>}
                 </p>
+                {workout && !done && !isPast && (
+                  <p className="text-[11px] text-gray-dark">
+                    ~{formatDuration(estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, deload: !!entry?.deload }))}
+                  </p>
+                )}
                 <p className="text-xs mt-0.5">
                   {done ? (
                     <span className="text-success inline-flex items-center gap-1">

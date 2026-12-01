@@ -8,8 +8,19 @@ import { byName, compareText } from "./sort.js";
 export const CATEGORIES = ["Arms", "Back", "Chest", "Core", "Full Body", "Legs", "Shoulders"];
 export const CATEGORIES_WITH_OTHER = [...CATEGORIES, "Other"];
 
-// Heavy rest for barbell compounds (and machine leg work); light for the rest.
-const HEAVY_REST = new Set(["Chest", "Back", "Legs", "Shoulders", "Full Body"]);
+// Default rest tier (see src/lib/rest.js):
+//  heavy  - CNS-taxing barbell lifts: squat & deadlift variations, rack pulls, cleans
+//  medium - other compound lifts: presses, rows, pull-ups, dips, RDLs, leg press, lunges
+//  light  - accessories / isolation / core / conditioning
+const HEAVY_LIFTS = /\b(squat|deadlift|rack pull|power clean)\b/i;
+const COMPOUND_LIFTS = /\b(press|row|pull-?ups?|chin-?ups?|dips?|pulldown|leg press|hack squat|lunges?|split squat|step-ups?|hip thrust|romanian|good morning)\b/i;
+const restTierFor = (name, category, equipment, extra) => {
+  if (equipment === "Barbell" && HEAVY_LIFTS.test(name) && !/romanian/i.test(name)) return "heavy";
+  if (extra.big3) return extra.big3 === "bench" ? "medium" : "heavy";
+  if (/fly|raise|curl|extension|pushdown|crunch|shrug|face pull/i.test(name)) return "light";
+  if ((equipment === "Barbell" && ["Chest", "Back", "Legs", "Shoulders", "Full Body"].includes(category)) || COMPOUND_LIFTS.test(name)) return "medium";
+  return "light";
+};
 
 const e = (name, category, equipment, format = "reverse", extra = {}) => ({
   key: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
@@ -17,10 +28,7 @@ const e = (name, category, equipment, format = "reverse", extra = {}) => ({
   category,
   equipment,
   format,
-  rest:
-    extra.big3 || (equipment === "Barbell" && HEAVY_REST.has(category)) || ["Leg Press", "Hack Squat"].includes(name)
-      ? "heavy"
-      : "light",
+  rest: restTierFor(name, category, equipment, extra),
   ...extra,
 });
 

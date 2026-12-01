@@ -4,7 +4,7 @@ import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
 import WorkoutEditor from "./WorkoutEditor";
 import { findFormat, getExerciseFormatId, getWorkoutOverrideId } from "../lib/formats";
-import { estimateWorkoutMinutes } from "../lib/stats";
+import { estimateWorkoutMinutes, formatDuration } from "../lib/stats";
 
 const CustomWorkoutCard = ({ workout }) => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -12,7 +12,7 @@ const CustomWorkoutCard = ({ workout }) => {
   const { exercises, customFormats, settings, deleteWorkout, addWorkout } = useWorkout();
 
   const items = (workout.exerciseIds || []).map((id) => exercises.find((e) => e.id === id)).filter(Boolean);
-  const minutes = estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding });
+  const minutes = estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings });
 
   const duplicate = () =>
     addWorkout({
@@ -48,7 +48,7 @@ const CustomWorkoutCard = ({ workout }) => {
             )}
           </h3>
           <p className="text-sm text-gray-dark">
-            {items.length} exercises{minutes ? ` · ~${minutes} min` : ""}
+            {items.length} exercises{minutes ? ` · ~${formatDuration(minutes)}` : ""}
           </p>
         </div>
         <div className="flex gap-1">

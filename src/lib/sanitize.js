@@ -64,7 +64,9 @@ export const sanitizeExercise = (row) => {
   ex.same_weight = asBool(row.same_weight);
   ex.set_notes = row.set_notes === null || row.set_notes === undefined ? null : asText(row.set_notes);
   ex.format_id = row.format_id ? String(row.format_id) : null;
-  ex.rest_timer = row.rest_timer === "light" || row.rest_timer === "heavy" ? row.rest_timer : null;
+  ex.rest_timer = ["light", "medium", "heavy"].includes(row.rest_timer) ? row.rest_timer : null;
+  const warmups = row.warmup_sets === null || row.warmup_sets === undefined || row.warmup_sets === "" ? null : Math.round(Number(row.warmup_sets));
+  ex.warmup_sets = Number.isFinite(warmups) && warmups >= 0 && warmups <= 10 ? warmups : null;
   ex.category = row.category ? asText(row.category) : null;
   const overrides = asObject(row.set_overrides);
   ex.set_overrides = Object.fromEntries(

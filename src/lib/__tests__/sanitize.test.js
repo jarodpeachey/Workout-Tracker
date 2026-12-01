@@ -4,7 +4,7 @@ import { getPlanFor } from "../formats.js";
 
 describe("sanitize: rows from older / hand-edited / pre-migration data", () => {
   it("exercise: placeholders, numbers from text, bad JSON", () => {
-    const ex = sanitizeExercise({ id: 7, name: null, oneRM: "240", sixRM: "abc", threeRM: -5, bodyweight: "true", rest_timer: "medium", set_overrides: "{not json" });
+    const ex = sanitizeExercise({ id: 7, name: null, oneRM: "240", sixRM: "abc", threeRM: -5, bodyweight: "true", rest_timer: "extreme", set_overrides: "{not json" });
     expect(ex).toMatchObject({ id: "7", name: "Untitled exercise", oneRM: 240, sixRM: null, threeRM: null, bodyweight: true, rest_timer: null, set_overrides: {} });
     expect(sanitizeExercise({ id: "x", set_overrides: '{"reverse":[{"pct":40},"junk"]}' }).set_overrides).toEqual({ reverse: [{ pct: 40 }, null] });
     expect(sanitizeExercise(null)).toBeNull();

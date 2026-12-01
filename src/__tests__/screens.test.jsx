@@ -42,7 +42,9 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     // Squat tracks its 1RM (its format's basis); Leg Extension tracks its 6RM
     const table = screen.getByRole("table");
     expect(within(table).getByText("Squat").closest("tr").textContent).toMatch(/1RM/);
-    expect(within(table).getByText("Leg Extension").closest("tr").textContent).toMatch(/6RM/);
+    // Progress tracks 1RMs only: Leg Extension (6RM only) isn't listed
+    expect(within(table).queryByText("Leg Extension")).toBeNull();
+    expect(within(table).getByText("Bench Press").closest("tr").textContent).toMatch(/1RM/);
     expect(document.body.textContent).not.toMatch(CRASH);
   });
 
