@@ -123,7 +123,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     renderAt("/settings#timers");
     const timers = await screen.findByRole("region", { name: "Rest timers" }, { timeout: 4000 });
     for (const label of ["Warm-up rest", "Light rest", "Medium rest", "Heavy rest"]) expect(within(timers).getByLabelText(label)).toBeTruthy();
-    expect(within(timers).getByLabelText("Medium rest").value).toBe("120");
+    expect(within(timers).getByLabelText("Medium rest").value).toBe("180");
     expect(within(timers).getByRole("checkbox", { name: /Play a sound/ }).checked).toBe(true);
   });
 

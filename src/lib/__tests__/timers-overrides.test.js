@@ -34,8 +34,8 @@ describe("rest timers", () => {
     expect(getRestTimer({ name: "Something Custom" })).toBe("medium");
   });
   it("older accounts keep their timer lengths", () => {
-    expect(restSecondsFromSettings({ restSeconds: 150 })).toEqual({ warmup: 45, light: 60, medium: 120, heavy: 150 });
-    expect(restSecondsFromSettings({ restLightSeconds: 90, restHeavySeconds: 240 })).toEqual({ warmup: 45, light: 90, medium: 120, heavy: 240 });
+    expect(restSecondsFromSettings({ restSeconds: 150 })).toEqual({ warmup: 45, light: 75, medium: 180, heavy: 150 });
+    expect(restSecondsFromSettings({ restLightSeconds: 90, restHeavySeconds: 240 })).toEqual({ warmup: 45, light: 90, medium: 180, heavy: 240 });
     expect(withDefaults({ restSeconds: 150 }).restHeavySeconds).toBe(150);
   });
 });

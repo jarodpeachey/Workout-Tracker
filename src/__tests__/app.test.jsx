@@ -190,7 +190,7 @@ describe("new user", () => {
 
     // Lands on today's workout (Mon Nov 30), Big 3 is on the books
     const squat = (await screen.findByRole("heading", { name: "Squat", level: 5 }, { timeout: 4000 })).closest("section");
-    expect(within(squat).getByText(/Heavy rest 3:00/)).toBeTruthy();
+    expect(within(squat).getByText(/Heavy rest 5:00/)).toBeTruthy();
 
     const uid = (await supabase.auth.getUser()).data.user.id;
     const { data: sched } = await supabase.from("schedules").select("*").eq("user_id", uid);

@@ -19,7 +19,8 @@ export const TIMER_ORDER = ["light", "medium", "heavy"];
 
 export const REST_TIER_LABELS = { warmup: "Warm-up rest", light: "Light rest", medium: "Medium rest", heavy: "Heavy rest" };
 
-export const DEFAULT_REST = { warmup: 45, light: 60, medium: 120, heavy: 180 };
+// Defaults: warm-up 0:45, light 1:15, medium 3:00, heavy 5:00
+export const DEFAULT_REST = { warmup: 45, light: 75, medium: 180, heavy: 300 };
 
 /** Seconds for each tier (older accounts had restSeconds, then light/heavy only). */
 export const restSecondsFromSettings = (settings = {}) => ({

@@ -6,9 +6,9 @@ export const DEFAULT_SETTINGS = {
   goalTotal: 1000, // big-3 total goal
   big3: {}, // { bench, squat, deadlift } -> exercise id (falls back to name matching)
   restWarmupSeconds: 45, // after warm-up sets
-  restLightSeconds: 60, // accessories / isolation
-  restMediumSeconds: 120, // compound lifts
-  restHeavySeconds: 180, // CNS-taxing lifts + 1-3 rep sets at 85%+
+  restLightSeconds: 75, // accessories / isolation
+  restMediumSeconds: 180, // compound lifts
+  restHeavySeconds: 300, // CNS-taxing lifts + 1-3 rep sets at 85%+
   restTimerAuto: true, // start rest timer when a set is checked off
   restSound: true, // ticks + chime + vibration when rest ends
   barWeight: 45, // for the plate calculator
