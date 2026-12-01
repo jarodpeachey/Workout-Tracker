@@ -213,6 +213,28 @@ describe("signed-out screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/don't match/);
   });
+  it("exercise library: every built-in exercise, filters, and custom exercises", async () => {
+    const { EXERCISE_LIBRARY } = await import("../lib/exerciseLibrary");
+    renderAt("/exercises");
+    expect(await screen.findByRole("heading", { name: /exercise library/i, level: 1 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Custom exercises" })).toBeTruthy();
+    expect(screen.getByText(`${EXERCISE_LIBRARY.length} exercises`)).toBeTruthy();
+    expect(document.querySelectorAll("[data-exercise]").length).toBe(EXERCISE_LIBRARY.length);
+    // Bench is Big 3 and gets plate loading; a cable fly doesn't
+    const bench = document.querySelector('[data-exercise="bench-press"]');
+    expect(bench.textContent).toMatch(/Big 3/);
+    expect(bench.textContent).toMatch(/Plate loading/);
+    expect(document.querySelector('[data-exercise="cable-chest-fly"]').textContent).not.toMatch(/Plate loading/);
+    // Filter to Chest + Barbell
+    fireEvent.click(screen.getByRole("button", { name: /^Chest/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Barbell" }));
+    const shown = [...document.querySelectorAll("[data-exercise]")];
+    const expected = EXERCISE_LIBRARY.filter((x) => x.category === "Chest" && x.equipment === "Barbell");
+    expect(shown.length).toBe(expected.length);
+    // Search
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "zzzz" } });
+    expect(screen.getByText(/add it as a custom exercise/)).toBeTruthy();
+  });
   it("legal pages render", async () => {
     renderAt("/privacy");
     expect(await screen.findByRole("heading", { name: "Privacy Policy" })).toBeTruthy();

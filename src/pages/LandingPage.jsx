@@ -229,6 +229,9 @@ const LandingPage = () => {
             <a href="#pricing" className="hidden md:inline text-sm text-gray-dark hover:text-black px-3">
               Pricing
             </a>
+            <a href="/exercises" onClick={(e) => { e.preventDefault(); navigate("/exercises"); }} className="hidden md:inline text-sm text-gray-dark hover:text-black px-3">
+              Exercises
+            </a>
             <button onClick={() => navigate("/demo")} className="btn btn-sm btn-secondary hidden sm:inline-flex">
               Try the demo
             </button>
@@ -434,6 +437,14 @@ const LandingPage = () => {
         </div>
         <p className="text-sm text-gray-dark text-center mt-12">
           ©{new Date().getFullYear()} Project 1,000 ·{" "}
+          <a href="/exercises" className="hover:text-primary">
+            Exercise library
+          </a>{" "}
+          ·{" "}
+          <a href="/demo" className="hover:text-primary">
+            Demo
+          </a>{" "}
+          ·{" "}
           <a href="/privacy" className="hover:text-primary">
             Privacy
           </a>{" "}

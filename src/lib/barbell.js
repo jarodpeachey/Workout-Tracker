@@ -1,14 +1,19 @@
 // Which exercises are loaded on a barbell (and so get plate loading).
 // A per-exercise choice in settings.barbell wins; otherwise it's guessed from the
-// name: bench, squat, deadlift, military/overhead press, barbell rows, cleans...
-// but not the dumbbell, machine, cable or Smith versions of them.
+// name: the built-in library's equipment when the name matches one of its
+// exercises, else keywords (bench, squat, deadlift, military/overhead press...).
+// Never the dumbbell, machine, cable, Smith, trap-bar or curl-bar versions.
+import { matchLibraryExercise } from "./exerciseLibrary.js";
 
-const NOT_BARBELL = /(dumbbell|\bdbs?\b|kettlebell|\bkb\b|machine|smith|cable|goblet|band|hack|leg press|split squat|bulgarian|pistol|bodyweight|landmine|trap bar|hex bar|ez[- ]?bar|sissy|jefferson|zercher|safety bar|ssb)/i;
+const NOT_BARBELL = /(dumbbell|\bdbs?\b|kettlebell|\bkb\b|machine|smith|cable|goblet|band|hack|leg press|split squat|bulgarian|pistol|bodyweight|landmine|trap bar|hex bar|ez[- ]?bar|t-?bar|curl|skull|sissy|jefferson|zercher|safety bar|ssb)/i;
 const BARBELL = /(barbell|bench|deadlift|\brdl\b|squat|military|overhead press|\bohp\b|push press|strict press|pendlay|power clean|hang clean|clean and|snatch|good ?morning)/i;
 
 export const guessBarbell = (name = "") => {
   const n = String(name);
-  return !NOT_BARBELL.test(n) && BARBELL.test(n);
+  if (NOT_BARBELL.test(n)) return false;
+  const lib = matchLibraryExercise(n);
+  if (lib) return lib.equipment === "Barbell";
+  return BARBELL.test(n);
 };
 
 export const isBarbellExercise = (exercise, settings) => {

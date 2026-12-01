@@ -22,6 +22,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import PaywallPage from "./pages/PaywallPage";
 import LegalPage from "./pages/LegalPage";
 import OneRMHistoryPage from "./pages/OneRMHistoryPage";
+import ExerciseLibraryPage from "./pages/ExerciseLibraryPage";
 
 const Spinner = () => (
   <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
@@ -65,6 +66,7 @@ const AppShell = () => {
               <Route path="/schedule" element={<SchedulePage />} />
               <Route path="/workouts" element={<WorkoutsPage />} />
               <Route path="/exercises" element={<ExercisesPage />} />
+              <Route path="/exercises/library" element={<ExerciseLibraryPage inApp />} />
               <Route path="/stats" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/formats" element={<SettingsPage />} />
@@ -107,6 +109,7 @@ const App = () => {
             <>
               <Route path="/" element={<LandingPage />} />
               <Route path="/demo" element={<DemoPage />} />
+              <Route path="/exercises" element={<ExerciseLibraryPage />} />
               <Route path="/login" element={<AuthForm />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </>

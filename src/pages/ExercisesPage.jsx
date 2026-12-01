@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import AddExerciseSheet from "../components/AddExerciseSheet";
 import ExerciseList from "../components/ExerciseList";
@@ -43,7 +43,12 @@ const ExercisesPage = () => {
           Add
         </button>
       </div>
-      <p className="text-gray-dark mb-5">Each exercise has a format (how sets are built) and the weight that format is based on.</p>
+      <p className="text-gray-dark mb-5">
+        Each exercise has a format (how sets are built) and the weight that format is based on.{" "}
+        <Link to="/exercises/library" className="text-primary hover:underline whitespace-nowrap">
+          Browse the built-in library
+        </Link>
+      </p>
       <AddExerciseSheet open={open} onClose={() => setOpen(false)} initialName={prefilledName} />
       <ExerciseList onAdd={openAdd} />
     </div>

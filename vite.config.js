@@ -17,7 +17,7 @@ const seedFor = (mode) => {
 // SEO: absolute URLs for link previews + canonical, sitemap.xml and robots.txt.
 // The site URL comes from VITE_SITE_URL, else Netlify's URL (the primary domain,
 // set automatically on Netlify builds). Locally it falls back to relative paths.
-const PUBLIC_ROUTES = ['/', '/demo', '/privacy', '/terms']
+const PUBLIC_ROUTES = ['/', '/demo', '/exercises', '/privacy', '/terms']
 const seo = (mode) => {
   const env = loadEnv(mode, process.cwd(), '')
   const site = String(env.VITE_SITE_URL || process.env.URL || '').replace(/\/+$/, '')
