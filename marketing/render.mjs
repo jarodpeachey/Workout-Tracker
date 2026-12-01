@@ -29,7 +29,7 @@ const shoot = async (name, file, opts = {}) => {
 await open(1);
 const names = await page.$$eval(".piece", (els) => els.map((e) => e.dataset.name));
 for (const n of names) {
-  if (n === "icon") continue;
+  if (n === "icon" || n === "splash") continue;
   await shoot(n, path.join(OUT, `${n}.png`));
 }
 // Link preview also goes to public/
@@ -44,5 +44,12 @@ for (const [size, file] of [
 ]) {
   await open(size / 512);
   await shoot("icon", path.join(ROOT, "public", file));
+}
+// iOS app icon (1024, no transparency) and launch screen (2732, 3 copies the asset catalog expects)
+const IOS = path.join(ROOT, "native", "ios", "App", "App", "Assets.xcassets");
+if (fs.existsSync(IOS)) {
+  await open(2);
+  await shoot("icon", path.join(IOS, "AppIcon.appiconset", "AppIcon-512@2x.png"));
+  for (const name of ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"]) await shoot("splash", path.join(IOS, "Splash.imageset", name));
 }
 await browser.close();

@@ -44,6 +44,7 @@
             mask-image: radial-gradient(70% 70% at 50% 40%, #000, transparent);
   }
   .piece > * { position: relative; z-index: 1; }
+  .piece[data-name="splash"]::before, .piece[data-name="splash"]::after, .piece[data-name="icon"]::after { display: none; }
 
   .display { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; line-height: 0.86; letter-spacing: 0.01em; text-transform: uppercase; }
   .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 34px rgb(34 211 238 / 0.35)); }
@@ -102,6 +103,11 @@
 <!-- ================= App icon 512 × 512, full bleed (iOS rounds it; the mark sits inside the maskable safe circle) ================= -->
 <section class="piece" data-name="icon" style="width:512px;height:512px;display:flex;align-items:center;justify-content:center;background:#070b14">
   <div class="display grad-text" style="font-size:280px;line-height:1;margin-top:34px;filter:drop-shadow(0 0 24px rgb(34 211 238 / 0.45))">1K</div>
+</section>
+
+<!-- ================= iOS launch screen 1366 × 1366 (rendered at 2x = 2732). Aspect-fill: keep the mark in the middle third ================= -->
+<section class="piece" data-name="splash" style="width:1366px;height:1366px;display:flex;align-items:center;justify-content:center;background:#070b14">
+  <div class="display grad-text" style="font-size:260px;line-height:1;margin-top:30px;filter:drop-shadow(0 0 40px rgb(34 211 238 / 0.45))">1K</div>
 </section>
 
 <!-- ================= 3. Square ad: calculated sets ================= -->

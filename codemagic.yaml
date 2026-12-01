@@ -1,0 +1,53 @@
+# Codemagic: builds the iOS app on a cloud Mac and uploads it to TestFlight.
+# No Mac needed. Setup steps are in docs/IOS.md ("Build without a Mac").
+#
+# Before the first run, in Codemagic:
+#  1. Teams -> Integrations -> Developer Portal: add an App Store Connect API key,
+#     named exactly "Project1000 ASC" (or change `app_store_connect` below).
+#  2. App -> Environment variables: create group "project1000_app" with
+#       VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_SITE_URL
+#       VITE_REVENUECAT_IOS_KEY (optional), VITE_BILLING_ENABLED (optional)
+#       APP_STORE_APPLE_ID  (the app's numeric Apple ID from App Store Connect -> App Information)
+#  3. Code signing: let Codemagic fetch/create the distribution certificate and
+#     App Store profile for the bundle id below (Automatic code signing).
+workflows:
+  ios-testflight:
+    name: iOS -> TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Project1000 ASC
+    environment:
+      groups:
+        - project1000_app
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.project1000.ios
+      node: 22
+      xcode: latest
+    triggering:
+      events: []   # run manually from the Codemagic dashboard
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Tests
+        script: npm test
+      - name: Build the web app for iOS
+        script: npm run build:app
+      - name: Copy it into the iOS project
+        script: npx cap sync ios
+      - name: Use the signing profiles
+        script: xcode-project use-profiles
+      - name: Next build number
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          cd native/ios/App && agvtool new-version -all $((LATEST + 1))
+      - name: Build the .ipa
+        script: xcode-project build-ipa --project "native/ios/App/App.xcodeproj" --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

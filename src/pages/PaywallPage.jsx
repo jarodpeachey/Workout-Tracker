@@ -1,10 +1,9 @@
-import React, { useState } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
-import toast from "react-hot-toast";
 import { Check, Lock } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
-import { PRICE_LABEL } from "../lib/billing";
-import { startCheckout } from "../lib/billingApi";
+import SubscribeActions from "../components/SubscribeActions";
+import { IS_IOS_APP } from "../lib/platform";
 
 const FEATURES = [
   "Every set's weight calculated for you",
@@ -17,16 +16,6 @@ const FEATURES = [
 /** Shown in place of the app when a trial has ended (billing enabled only). */
 const PaywallPage = () => {
   const { big3, exercises, logout } = useWorkout();
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    setBusy(true);
-    try {
-      await startCheckout();
-    } catch (e) {
-      toast.error(e.message);
-      setBusy(false);
-    }
-  };
   return (
     <div className="max-w-lg mx-auto p-4 pt-10">
       <div className="card glow text-center">
@@ -42,10 +31,8 @@ const PaywallPage = () => {
             </li>
           ))}
         </ul>
-        <button className="btn w-full" onClick={go} disabled={busy}>
-          {busy ? "Opening checkout…" : `Continue for ${PRICE_LABEL}`}
-        </button>
-        <p className="text-xs text-gray-dark mt-3">Cancel anytime from Settings.</p>
+        <SubscribeActions variant="paywall" />
+        {!IS_IOS_APP && <p className="text-xs text-gray-dark mt-3">Cancel anytime from Settings.</p>}
         <div className="flex justify-center gap-4 mt-6 text-sm">
           <Link to="/settings" className="text-gray-dark hover:text-black">
             Settings & data export

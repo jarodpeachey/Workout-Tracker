@@ -24,6 +24,28 @@ export const adminClient = () =>
 
 export const stripeClient = () => new Stripe(env("STRIPE_SECRET_KEY"));
 
+// The iOS app calls these functions from capacitor://localhost, a different origin
+const APP_ORIGINS = new Set(["capacitor://localhost", "ionic://localhost", "http://localhost", "https://localhost"]);
+const corsHeaders = (req) => {
+  const origin = req.headers.get("origin");
+  if (!origin || !APP_ORIGINS.has(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Headers": "authorization, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    Vary: "Origin",
+  };
+};
+
+/** Wrap a function so the app can call it: answers the CORS preflight and adds CORS headers. */
+export const withCors = (handler) => async (req, context) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
+  const res = await handler(req, context);
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(corsHeaders(req))) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+};
+
 export const json = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 

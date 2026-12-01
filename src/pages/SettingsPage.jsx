@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { deloadPercent, DELOAD_OPTIONS, DEFAULT_DELOAD_PCT } from "../lib/formats";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Search, X, Dumbbell, Timer, Palette, UserRound, Check } from "lucide-react";
+import { Pencil, Trash2, Plus, Copy, Download, LogOut, ShieldAlert, Sparkles, Search, X, Dumbbell, Timer, Palette, UserRound, Check } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { resetSandbox } from "../sandbox/fakeSupabase";
@@ -10,7 +10,8 @@ import { BUILT_IN_FORMATS, summarizeFormat, BASES, getExerciseFormatId } from ".
 import { UNIT_PRESETS, unitLabel } from "../lib/settings";
 import { BIG3, findBig3Exercise } from "../lib/stats";
 import { BILLING_ENABLED, PRICE_LABEL } from "../lib/billing";
-import { startCheckout, openBillingPortal, deleteAccount } from "../lib/billingApi";
+import { deleteAccount } from "../lib/billingApi";
+import SubscribeActions from "../components/SubscribeActions";
 import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
 import OneRMTestSettings from "../components/OneRMTestSettings";
@@ -316,16 +317,6 @@ const SettingsPage = () => {
     URL.revokeObjectURL(a.href);
   };
 
-  const runBilling = async (fn) => {
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
-      toast.error(e.message);
-      setBusy(false);
-    }
-  };
-
   const doDelete = async () => {
     setBusy(true);
     try {
@@ -341,7 +332,7 @@ const SettingsPage = () => {
   return (
     <div className="max-w-5xl mx-auto p-4 pt-6 space-y-4">
       <h2>Settings</h2>
-      <div className="sticky top-[3.75rem] z-30">
+      <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-30">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
         <input
           type="search"
@@ -371,7 +362,7 @@ const SettingsPage = () => {
           aria-orientation="vertical"
           ref={navRef}
           onKeyDown={onTabKey}
-          className="sticky top-[6.9rem] md:top-[7.5rem] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
+          className="sticky top-[calc(6.9rem+env(safe-area-inset-top))] md:top-[calc(7.5rem+env(safe-area-inset-top))] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
           style={{ background: "var(--page-bg)" }}
         >
           {SETTINGS_TABS.map(([id, label, Icon]) => {
@@ -603,15 +594,7 @@ const SettingsPage = () => {
                   <p className="font-semibold">{access.label}</p>
                   <p className="text-sm text-gray-dark">Project 1,000 Pro · {PRICE_LABEL}</p>
                 </div>
-                {access.status === "lifetime" ? null : ["active", "past_due"].includes(access.status) ? (
-                  <button className="btn btn-secondary btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(openBillingPortal)}>
-                    <CreditCard className="w-4 h-4" /> Manage billing
-                  </button>
-                ) : (
-                  <button className="btn btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(startCheckout)}>
-                    <CreditCard className="w-4 h-4" /> Subscribe
-                  </button>
-                )}
+                <SubscribeActions />
               </div>
             )}
           </Section>

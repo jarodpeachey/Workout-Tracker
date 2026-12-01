@@ -1,5 +1,6 @@
 // Browser-side calls to the Netlify Functions in netlify/functions.
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
+import { apiUrl } from "./platform";
 
 const call = async (name) => {
   if (IS_SANDBOX) {
@@ -7,7 +8,7 @@ const call = async (name) => {
   }
   const { data } = await supabase.auth.getSession();
   const token = data?.session?.access_token;
-  const res = await fetch(`/.netlify/functions/${name}`, {
+  const res = await fetch(apiUrl(`/.netlify/functions/${name}`), {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   });

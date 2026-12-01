@@ -23,6 +23,7 @@ import PaywallPage from "./pages/PaywallPage";
 import LegalPage from "./pages/LegalPage";
 import OneRMHistoryPage from "./pages/OneRMHistoryPage";
 import ExerciseLibraryPage from "./pages/ExerciseLibraryPage";
+import { IS_NATIVE } from "./lib/platform";
 
 const Spinner = () => (
   <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
@@ -107,7 +108,8 @@ const App = () => {
             <Route path="*" element={<AppShell />} />
           ) : (
             <>
-              <Route path="/" element={<LandingPage />} />
+              {/* The app opens straight to sign in; the marketing page is for the web */}
+              <Route path="/" element={IS_NATIVE ? <AuthForm /> : <LandingPage />} />
               <Route path="/demo" element={<DemoPage />} />
               <Route path="/exercises" element={<ExerciseLibraryPage />} />
               <Route path="/login" element={<AuthForm />} />

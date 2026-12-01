@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>App Store screenshots</title>
+<!--
+  App Store screenshots, iPhone 6.9" (1320 x 2868). Each .shot is 440 x 956 CSS px,
+  rendered at 3x by marketing/render-store.mjs into marketing/app-store/out.
+  The app screens in ./raw are from the fictional demo account (npm run dev:demo).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #333; padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; font-family: Inter, system-ui, sans-serif; }
+  .shot { position: relative; width: 440px; height: 956px; overflow: hidden; background: #020306; color: #f3f6fb; }
+  .shot::before { content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(70% 40% at 15% 0%, rgb(59 130 246 / 0.35), transparent 70%),
+      radial-gradient(60% 40% at 100% 30%, rgb(16 185 129 / 0.22), transparent 70%); }
+  .cap { position: relative; padding: 70px 34px 0; text-align: center; }
+  .cap h2 { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; font-size: 52px; line-height: 0.92; letter-spacing: 0.01em; text-transform: uppercase; }
+  .cap h2 em { font-style: normal; background: linear-gradient(135deg, #3b82f6, #06b6d4 55%, #10b981); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .cap p { margin-top: 12px; font-size: 16px; line-height: 1.4; color: #b8c2d4; }
+  .screen { position: absolute; left: 40px; right: 40px; top: 262px; border-radius: 34px 34px 0 0; overflow: hidden;
+    border: 1.5px solid #2c3547; border-bottom: 0;
+    box-shadow: 0 -10px 60px -10px rgb(6 182 212 / 0.45), 0 30px 80px rgb(0 0 0 / 0.8); }
+  .screen img { width: 100%; display: block; }
+</style>
+</head>
+<body>
+  <section class="shot" data-name="01-total">
+    <div class="cap"><h2>Your road to the<br><em>1,000 lb club</em></h2><p>Bench + squat + deadlift, tracked from day one.</p></div>
+    <div class="screen"><img src="raw/1-dashboard.png" alt=""></div>
+  </section>
+  <section class="shot" data-name="02-live">
+    <div class="cap"><h2>Every set<br><em>calculated</em></h2><p>Enter your maxes once. Then just lift what it says.</p></div>
+    <div class="screen"><img src="raw/2-live.png" alt=""></div>
+  </section>
+  <section class="shot" data-name="03-rest">
+    <div class="cap"><h2>Rest that<br><em>matches the set</em></h2><p>Warm-up, light, medium and heavy timers, with a heads-up when it's time.</p></div>
+    <div class="screen"><img src="raw/3-rest.png" alt=""></div>
+  </section>
+  <section class="shot" data-name="04-day">
+    <div class="cap"><h2>Today's workout,<br><em>one tap a set</em></h2><p>Tick off sets, reorder exercises, deload in one tap.</p></div>
+    <div class="screen"><img src="raw/4-daily.png" alt=""></div>
+  </section>
+  <section class="shot" data-name="05-plates">
+    <div class="cap"><h2>Know exactly<br><em>what to load</em></h2><p>Plates per side for every barbell set.</p></div>
+    <div class="screen"><img src="raw/5-plates.png" alt=""></div>
+  </section>
+  <section class="shot" data-name="06-progress">
+    <div class="cap"><h2>See the work<br><em>add up</em></h2><p>Your Big 3 total and sets by muscle group.</p></div>
+    <div class="screen"><img src="raw/6-progress.png" alt=""></div>
+  </section>
+  <section class="shot" data-name="07-themes">
+    <div class="cap"><h2>Make it<br><em>yours</em></h2><p>Dark or light, and five color themes.</p></div>
+    <div class="screen"><img src="raw/7-themes.png" alt=""></div>
+  </section>
+</body>
+</html>

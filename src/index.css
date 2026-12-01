@@ -716,3 +716,13 @@ input[type="checkbox"].set-check {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Native app (Capacitor, status bar over the web view) and home-screen web app:
+   keep headers clear of the notch / Dynamic Island. env() is 0 everywhere else. */
+.safe-pad-top {
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+}
+.safe-header {
+  padding-top: env(safe-area-inset-top);
+  height: calc(4rem + env(safe-area-inset-top));
+}

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Minimize2, Maximize2, X, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { REST_TIER_LABELS } from "../lib/rest";
 import { playTick, playDone, unlockAudio } from "../lib/sound";
+import { setRestEnd } from "../lib/restAlarm";
 
 // Ring geometry
 const R = 108;
@@ -85,6 +86,14 @@ const RestScreen = ({ request, hidden = false, compact = false, sound = true, on
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [open, hidden, minimized]);
+
+  // iOS app: notify when rest ends while the phone is locked / app in background
+  useEffect(() => {
+    if (open && !hidden && remaining > 0) setRestEnd(endRef.current, { next: request?.next, sound });
+    else setRestEnd(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, hidden, total, remaining > 0, sound, request?.id]);
+  useEffect(() => () => setRestEnd(null), []);
 
   // Close a moment after "Go"
   useEffect(() => {

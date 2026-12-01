@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { X, Check, Undo2, Scale, Clock } from "lucide-react";
 import { SET_KINDS, oneRMTestConfig } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
+import { keepScreenOn } from "../lib/native";
 import { estimateSecondsForItems, formatDuration } from "../lib/stats";
 
 const prefersReducedMotion = () => {
@@ -42,6 +43,8 @@ const LiveWorkout = ({
   resting = false,
   onFinish,
 }) => {
+  // Keep the screen on for the whole live workout (app + supporting browsers)
+  useEffect(() => keepScreenOn(), []);
   const lineRefs = useRef({});
   const scrollRef = useRef(null);
   // The line the view is "on". It only advances once rest is over, so the
@@ -101,7 +104,7 @@ const LiveWorkout = ({
   return (
     <div className="fixed inset-0 z-[80] flex flex-col" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }} role="dialog" aria-modal="true" aria-label={`${workoutName} — live workout`}>
       {/* Header */}
-      <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-2xl w-full mx-auto">
+      <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-2xl w-full mx-auto" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <button onClick={onClose} aria-label="Close live workout" className="p-2 -ml-2 rounded-full hover:bg-gray-light">
           <X className="w-5 h-5" />
         </button>

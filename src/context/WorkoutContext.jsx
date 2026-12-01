@@ -15,6 +15,7 @@ import { withDefaults } from "../lib/settings";
 import { getBig3Summary, scheduleDateOf } from "../lib/stats";
 import { getAccess } from "../lib/billing";
 import { byName } from "../lib/sort";
+import { resetPurchasesUser } from "../lib/iap";
 import {
   cleanList,
   sanitizeExercise,
@@ -274,6 +275,7 @@ export const WorkoutProvider = ({ children }) => {
   }, [userId]);
 
   const logout = async () => {
+    resetPurchasesUser();
     try {
       await supabase.auth.signOut();
     } catch (e) {

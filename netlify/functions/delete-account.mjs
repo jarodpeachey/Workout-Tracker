@@ -1,11 +1,11 @@
 // POST /.netlify/functions/delete-account
 // Permanently deletes the signed-in user and all their data. Required by the
 // App Store / Play Store once this is wrapped as an app, and good practice now.
-import { adminClient, stripeClient, json, requireUser } from "./_shared.mjs";
+import { adminClient, stripeClient, json, requireUser, withCors } from "./_shared.mjs";
 
 const TABLES = ["lift_history", "workout_sessions", "schedules", "workouts", "exercises", "formats", "subscriptions", "profiles"];
 
-export default async (req) => {
+export default withCors(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
   const user = await requireUser(req);
   if (!user) return json(401, { error: "Not signed in" });
@@ -29,4 +29,4 @@ export default async (req) => {
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return json(500, { error: "Failed deleting account" });
   return json(200, { deleted: true });
-};
+});

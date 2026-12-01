@@ -17,6 +17,7 @@ import LiveWorkout, { setText } from "./LiveWorkout";
 import SortableList from "./SortableList";
 import { restAfterSet, getRestTimer, restSecondsFromSettings } from "../lib/rest";
 import { unlockAudio } from "../lib/sound";
+import { hapticTap } from "../lib/native";
 import { estimateSecondsForItems, formatDuration } from "../lib/stats";
 
 const readJSON = (k, fallback) => {
@@ -186,6 +187,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const toggleSet = (exerciseId, i) => {
     if (locked) return;
     unlockAudio(); // browsers only allow timer sounds after a tap
+    if (!completedSets[`${exerciseId}-${i}`]) hapticTap();
     const k = `${exerciseId}-${i}`;
     const next = { ...completedSets, [k]: !completedSets[k] };
     setCompletedSets(next);

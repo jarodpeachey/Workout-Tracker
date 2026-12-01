@@ -1,0 +1,26 @@
+{
+  "appId": "app.project1000.ios",
+  "appName": "Project 1,000",
+  "webDir": "dist",
+  "backgroundColor": "#070b14",
+  "ios": {
+    "path": "native/ios",
+    "contentInset": "never",
+    "backgroundColor": "#070b14",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#070b14",
+      "showSpinner": false
+    },
+    "LocalNotifications": {
+      "iconColor": "#06b6d4"
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}

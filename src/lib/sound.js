@@ -74,6 +74,8 @@ const tone = (freq, start, duration, volume = 0.3, type = "sine") => {
     .catch(() => {});
 };
 
+import { hapticTick, hapticSuccess } from "./native";
+
 const vibrate = (pattern) => {
   try {
     navigator.vibrate?.(pattern);
@@ -85,12 +87,12 @@ const vibrate = (pattern) => {
 /** Soft tick for the last 3 seconds. */
 export const playTick = () => {
   tone(880, 0, 0.14, 0.25);
-  vibrate(30);
+  if (!hapticTick()) vibrate(30);
 };
 
 /** Rising two-note chime: rest is over. */
 export const playDone = () => {
   tone(660, 0, 0.3, 0.4);
   tone(990, 0.16, 0.5, 0.4);
-  vibrate([180, 80, 180]);
+  if (!hapticSuccess()) vibrate([180, 80, 180]);
 };

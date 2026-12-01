@@ -1,8 +1,8 @@
 // POST /.netlify/functions/create-checkout
 // Starts a Stripe Checkout session for the signed-in user and returns { url }.
-import { adminClient, stripeClient, env, json, requireUser, appUrl } from "./_shared.mjs";
+import { adminClient, stripeClient, env, json, requireUser, appUrl, withCors } from "./_shared.mjs";
 
-export default async (req) => {
+export default withCors(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
   const user = await requireUser(req);
   if (!user) return json(401, { error: "Not signed in" });
@@ -42,4 +42,4 @@ export default async (req) => {
   });
 
   return json(200, { url: session.url });
-};
+});

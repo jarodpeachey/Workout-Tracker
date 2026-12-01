@@ -5,6 +5,7 @@ import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { TRIAL_DAYS, BILLING_ENABLED } from "../lib/billing";
 import logo from "../logo-2.png";
 import { usePageMeta } from "../lib/seo";
+import { webUrl } from "../lib/platform";
 
 const friendly = (msg = "") => {
   if (/invalid login/i.test(msg)) return "That email and password don't match. Try again or reset your password.";
@@ -43,13 +44,13 @@ const AuthForm = () => {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/` },
+          options: { emailRedirectTo: webUrl("/") },
         });
         if (error) throw error;
         if (data?.session) navigate("/", { replace: true });
         else setSent("confirm");
       } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: webUrl("/reset-password") });
         if (error) throw error;
         setSent("reset");
       }
@@ -66,7 +67,7 @@ const AuthForm = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)", paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
       <div className="w-full max-w-md">
         <Link to="/" className="flex justify-center mb-6">
           <img src={logo} alt="Project 1,000 home" className="h-14 logo-tint" />

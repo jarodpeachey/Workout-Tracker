@@ -41,8 +41,19 @@ const seo = (mode) => {
   }
 }
 
+// The iOS app build (npm run build:app) must know the website address
+const appBuildCheck = (mode) => ({
+  name: 'p1k-app-check',
+  buildStart() {
+    if (mode !== 'app') return
+    const env = loadEnv(mode, process.cwd(), '')
+    if (!env.VITE_SITE_URL) this.error('VITE_SITE_URL is not set. Copy .env.app.example to .env.app.local and fill it in.')
+    if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) this.error('VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set.')
+  },
+})
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), seo(mode)],
+  plugins: [react(), seo(mode), appBuildCheck(mode)],
   publicDir: 'public',
   resolve: {
     alias: { '@sandbox-seed': seedFor(mode) },
