@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   rounding: 5, // plate rounding increment
   goalTotal: 1000, // big-3 total goal
   big3: {}, // { bench, squat, deadlift } -> exercise id (falls back to name matching)
+  barbell: {}, // exercise id -> true/false: show plate loading (falls back to the name, see isBarbellExercise)
   restWarmupSeconds: 45, // after warm-up sets
   restLightSeconds: 75, // accessories / isolation
   restMediumSeconds: 180, // compound lifts
@@ -29,6 +30,7 @@ export const withDefaults = (settings) => {
     // Older accounts had a single timer; it becomes the heavy one
     restHeavySeconds: Number(s.restHeavySeconds) || Number(s.restSeconds) || DEFAULT_SETTINGS.restHeavySeconds,
     big3: { ...(s.big3 || {}) },
+    barbell: { ...(s.barbell || {}) },
   };
 };
 

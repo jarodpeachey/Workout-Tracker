@@ -179,11 +179,24 @@ describe("signed-out screens", () => {
     renderAt("/demo");
     expect(await screen.findByRole("heading", { name: /Try a real Push Day/ })).toBeTruthy();
     for (const name of ["Bench Press", "Chest Fly", "Tricep Pushdown", "Lateral Raise"]) expect(screen.getByRole("heading", { name, level: 5 })).toBeTruthy();
-    // Bench is open with its sets; ticking one starts a rest timer
+    // Bench is open with its sets; ticking one (outside live view) starts the rest timer as a pill
     fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }));
     expect(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }).checked).toBe(true);
+    const pill = await screen.findByRole("timer", { name: /Warm-up rest/ });
+    expect(screen.queryByRole("dialog", { name: /Warm-up rest/ })).toBeNull();
+    // ...which expands to full screen
+    fireEvent.click(within(pill.parentElement).getByRole("button", { name: "Expand rest timer" }));
     expect(await screen.findByRole("dialog", { name: /Warm-up rest/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Skip/ }));
+    // Barbell lifts show plate loading with a picture of the bar; others don't
+    const benchCard = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
+    fireEvent.click(within(benchCard).getAllByRole("button", { name: /show plates/ })[0]);
+    expect(await screen.findByTestId("barbell-graphic")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    const fly = screen.getByRole("heading", { name: "Chest Fly", level: 5 }).closest("section");
+    fireEvent.click(within(fly).getByRole("button", { name: "Show sets for Chest Fly" }));
+    expect(within(fly).getAllByRole("checkbox").length).toBeGreaterThan(0);
+    expect(within(fly).queryAllByRole("button", { name: /show plates/ })).toHaveLength(0);
     // Changing the 1RM recalculates every set
     const bench = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
     expect(bench.textContent).toMatch(/1RM 225 lbs/);

@@ -14,8 +14,10 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
  * Full-screen rest timer shown between sets.
  * request: { id, seconds, timer: 'warmup'|'light'|'medium'|'heavy', next?: { exercise, set, detail, note } }
  * Pass a new request (new id) to start; `hidden` closes it (e.g. workout complete).
+ * `compact` starts it as the small pill at the bottom of the screen (outside live view);
+ * the pill can be expanded to full screen.
  */
-const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOpenChange }) => {
+const RestScreen = ({ request, hidden = false, compact = false, sound = true, onToggleSound, onOpenChange }) => {
   const [remaining, setRemaining] = useState(0);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState(false);
@@ -25,6 +27,8 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
   const totalRef = useRef(0);
   const ringRef = useRef(null);
   const soundRef = useRef(sound);
+  const compactRef = useRef(compact);
+  compactRef.current = compact;
   soundRef.current = sound;
 
   useEffect(() => {
@@ -34,7 +38,7 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
     totalRef.current = request.seconds;
     setTotal(request.seconds);
     setRemaining(request.seconds);
-    setMinimized(false);
+    setMinimized(!!compactRef.current);
     setOpen(true);
   }, [request?.id]);
 
@@ -121,14 +125,16 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
   const next = request?.next;
 
   if (minimized) {
-    return (
+    // Portaled to <body> so a transformed/filtered ancestor can't pull it off the bottom of the screen
+    return createPortal(
       <div
         role="timer"
         aria-live="polite"
         aria-label={`${tierLabel}: ${done ? "done" : fmt(remaining)} left`}
-        className="fixed left-1/2 -translate-x-1/2 bottom-24 z-[85] flex items-center gap-2 pl-4 pr-1 py-1 rounded-full bg-white border border-gray shadow-lg"
+        className="fixed left-1/2 -translate-x-1/2 bottom-24 z-[85] flex items-center gap-2 pl-4 pr-1 py-1 rounded-full bg-white border border-gray shadow-lg whitespace-nowrap"
+        style={{ boxShadow: "var(--glow), 0 12px 30px -12px rgb(0 0 0 / 0.6)" }}
       >
-        <span className="text-[10px] uppercase tracking-[0.14em] text-gray-dark">{tierLabel}</span>
+        <span className="text-[10px] uppercase tracking-[0.14em] text-gray-dark whitespace-nowrap">{tierLabel}</span>
         <span className={`font-mono text-lg tabular-nums ${done ? "text-success" : ""}`}>{done ? "Go" : fmt(remaining)}</span>
         <button aria-label="Expand rest timer" onClick={() => setMinimized(false)} className="p-2 rounded-full hover:bg-gray-light">
           <Maximize2 className="w-4 h-4" />
@@ -136,7 +142,8 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOp
         <button aria-label="Dismiss rest timer" onClick={skip} className="p-2 rounded-full hover:bg-gray-light">
           <X className="w-4 h-4" />
         </button>
-      </div>
+      </div>,
+      document.body
     );
   }
 

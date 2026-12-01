@@ -11,6 +11,7 @@ import WarmupPicker from "./WarmupPicker";
 import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber } from "../lib/formats";
 import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
+import { guessBarbell, isBarbellExercise } from "../lib/barbell";
 
 /** Local input state that saves after a pause or on blur. */
 const useAutosave = (value, save, delay = 1200) => {
@@ -46,6 +47,42 @@ const WeightField = ({ exercise, basis, onSave, note }) => {
     <div>
       <WeightInput basisKey={basis.key} value={local} onChange={setLocal} showHelp={false} id={`${exercise.id}-${basis.key}`} />
       {note && <p className="text-xs text-gray-dark mt-1">{note}</p>}
+    </div>
+  );
+};
+
+/** Advanced: is this lifted on a barbell? Barbell exercises get plate loading in the day view. */
+const BarbellToggle = ({ exercise }) => {
+  const { settings, updateSettings } = useWorkout();
+  const on = isBarbellExercise(exercise, settings);
+  const chosen = typeof settings?.barbell?.[exercise.id] === "boolean";
+  const save = (value) => {
+    const next = { ...(settings.barbell || {}) };
+    if (value === null) delete next[exercise.id];
+    else next[exercise.id] = value;
+    updateSettings({ barbell: next }, { silent: true });
+  };
+  return (
+    <div className="rounded-lg border border-gray-light p-3">
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={on} onChange={(e) => save(e.target.checked)} className="w-5 h-5 mt-0.5" />
+        <span>
+          <span className="font-medium">Barbell exercise</span>
+          <span className="block text-xs text-gray-dark">Tap a weight in the day view to see which plates to load.</span>
+        </span>
+      </label>
+      <p className="text-xs text-gray-dark mt-2 ml-8">
+        {chosen ? (
+          <>
+            Set by you.{" "}
+            <button type="button" className="underline hover:text-black" onClick={() => save(null)}>
+              Go back to automatic ({guessBarbell(exercise.name) ? "barbell" : "not a barbell"})
+            </button>
+          </>
+        ) : (
+          "Automatic: guessed from the name (bench, squat, deadlift, military press…)."
+        )}
+      </p>
     </div>
   );
 };
@@ -145,7 +182,10 @@ const ExerciseCard = ({ exercise }) => {
             </div>
 
             {tab === "advanced" ? (
-              <SetOverridesEditor exercise={exercise} />
+              <>
+                <BarbellToggle exercise={exercise} />
+                <SetOverridesEditor exercise={exercise} />
+              </>
             ) : (
             <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

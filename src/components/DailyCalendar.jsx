@@ -11,6 +11,7 @@ import Sheet from "./Sheet";
 import WorkoutPicker from "./WorkoutPicker";
 import WeightInput from "./WeightInput";
 import PlateCalculator from "./PlateCalculator";
+import { isBarbellExercise } from "../lib/barbell";
 import RestScreen from "./RestScreen";
 import LiveWorkout, { setText } from "./LiveWorkout";
 import SortableList from "./SortableList";
@@ -313,6 +314,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       <RestScreen
         request={restRequest}
         hidden={isCompleted || showComplete}
+        compact={!live}
         sound={soundOn}
         onToggleSound={() => updateSettings({ restSound: !soundOn }, { silent: true })}
         onOpenChange={setResting}
@@ -674,12 +676,15 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                               )}
                             </span>
                             <span className="font-medium text-right">
-                              {weight !== null && weight !== undefined ? (
+                              {weight !== null && weight !== undefined && !isBarbellExercise(exercise, settings) ? (
+                                formatWeight(weight, settings)
+                              ) : weight !== null && weight !== undefined ? (
                                 <button
                                   type="button"
                                   onClick={() => setPlateFor(weight)}
                                   className="underline decoration-dotted underline-offset-4 hover:text-primary"
                                   title="Show plates"
+                                  aria-label={`${formatWeight(weight, settings)}: show plates`}
                                 >
                                   {formatWeight(weight, settings)}
                                 </button>
