@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2, Play, Scale, Clock } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
-import { SET_KINDS, roundTo } from "../lib/formats";
+import { SET_KINDS, roundTo, oneRMTestConfig } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import Modal from "./Modal";
 import Sheet from "./Sheet";
@@ -101,6 +101,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
   const [busy, setBusy] = useState(false);
   const [params, setParams] = useSearchParams();
   const [live, setLive] = useState(false);
+  const [resting, setResting] = useState(false);
   const soundOn = settings.restSound !== false;
 
   // Exercises with their plan for this day
@@ -160,6 +161,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
       if (item && upcoming) {
         const { timer, seconds } = restAfterSet(item.exercise, item.plan[i], settings);
         const weight = upcoming.it.source === "test" && upcoming.j === upcoming.it.format.attemptIndex ? attemptWeight(upcoming.it.exercise) : null;
+        setResting(true); // hold the live view on this set until rest is over
         setRestRequest({
           id: Date.now(),
           timer,
@@ -271,6 +273,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
         hidden={isCompleted || showComplete}
         sound={soundOn}
         onToggleSound={() => updateSettings({ restSound: !soundOn }, { silent: true })}
+        onOpenChange={setResting}
       />
       {live && workout && (
         <LiveWorkout
@@ -286,6 +289,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
           prIncrements={prIncrements}
           onChoosePr={choosePr}
           tested={tested}
+          resting={resting}
+          onFinish={() => setShowComplete(true)}
           onSaveTest={(it) =>
             setRmModal({
               exercise: it.exercise,
@@ -372,7 +377,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
             <div>
               <h4 className="text-xl flex items-center gap-2">
                 {workout.name}
-                {workout.is_1rm && (
+                {items.some((it) => it.source === "test") && (
                   <span className="text-[10px] uppercase tracking-wider bg-secondary/20 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
                     <Target className="w-3 h-3" /> 1RM test
                   </span>
@@ -498,7 +503,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange }) => {
                               <div className="text-center mt-2">
                                 <p className="text-sm mb-2">How much over your current PR ({formatWeight(exercise.oneRM, settings)})?</p>
                                 <div className="flex justify-center gap-2">
-                                  {[5, 10].map((n) => (
+                                  {oneRMTestConfig(settings.oneRMTest).jumps.map((n) => (
                                     <button
                                       key={n}
                                       onClick={() => choosePr(exercise.id, n)}

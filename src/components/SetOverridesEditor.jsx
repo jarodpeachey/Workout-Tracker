@@ -23,7 +23,7 @@ const compact = (rows, baseSets) => {
  */
 const SetOverridesEditor = ({ exercise }) => {
   const { workouts, customFormats, settings, updateExerciseFields, schemaStatus } = useWorkout();
-  const formats = useMemo(() => formatsUsedBy(exercise, workouts, customFormats), [exercise, workouts, customFormats]);
+  const formats = useMemo(() => formatsUsedBy(exercise, workouts, customFormats, settings.oneRMTest), [exercise, workouts, customFormats, settings.oneRMTest]);
   const [formatId, setFormatId] = useState(formats[0]?.id);
   const format = formats.find((f) => f.id === formatId) || formats[0];
   const saved = getSetOverrides(exercise, format?.id);

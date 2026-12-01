@@ -36,11 +36,15 @@ describe("warm-up count per exercise", () => {
     expect(plan[2].weight).toBe(100);
   });
 
-  it("keeps the 1RM test attempt pointing at the PR set", () => {
-    const { format, topSetIndex } = getPlanFor({ id: "b", name: "Bench Press", oneRM: 240, warmup_sets: 3 }, { workout: { is_1rm: true } });
-    expect(format.sets[format.attemptIndex].pct).toBe(105);
+  it("1RM tests take their warm-ups from the 1RM test settings, not the exercise", () => {
+    const ex = { id: "b", name: "Bench Press", oneRM: 240, warmup_sets: 1 };
+    const workout = { is_1rm: true };
+    expect(getPlanFor(ex, { workout }).format).toBe(ONE_RM_TEST_FORMAT); // defaults = the original ramp
+    const { format, topSetIndex, plan } = getPlanFor(ex, { workout, testConfig: { warmups: 3, attemptPct: 102.5 } });
     expect(format.attemptIndex).toBe(3);
     expect(topSetIndex).toBe(3);
+    expect(format.sets[3].pct).toBe(102.5);
+    expect(plan[3].weight).toBe(245); // 240 * 1.025 = 246 -> 245
     expect(ONE_RM_TEST_FORMAT.attemptIndex).toBe(6); // original untouched
   });
 

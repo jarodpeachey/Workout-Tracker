@@ -5,6 +5,7 @@ import GettingStartedGuide, { SLIDES, useSetupProgress } from "../components/Get
 import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
 import { getConsistencyStats, getWeekStrip, estimateWorkoutMinutes, formatDuration } from "../lib/stats";
+import { isOneRMTestWorkout } from "../lib/formats";
 import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
 
@@ -121,7 +122,7 @@ const DashboardPage = () => {
               <p className="text-sm text-gray-dark">
                 {(todayWorkout.exerciseIds || []).filter((id) => exercises.some((e) => e.id === id)).length} exercises
                 {minutes ? ` · ~${formatDuration(minutes)}` : ""}
-                {todayWorkout.is_1rm ? " · 1RM test day" : ""}
+                {isOneRMTestWorkout(todayWorkout) ? " · includes 1RM test" : ""}
                 {today.deload ? " · Deload" : ""}
               </p>
             </div>

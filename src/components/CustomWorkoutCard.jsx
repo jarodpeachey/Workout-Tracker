@@ -3,13 +3,13 @@ import { Trash2, Pencil, Copy, Target } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
 import WorkoutEditor from "./WorkoutEditor";
-import { findFormat, getExerciseFormatId, getWorkoutOverrideId } from "../lib/formats";
+import { findFormat, getExerciseFormatId, getWorkoutOverrideId, isOneRMTestWorkout } from "../lib/formats";
 import { estimateWorkoutMinutes, formatDuration } from "../lib/stats";
 
 const CustomWorkoutCard = ({ workout }) => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [editing, setEditing] = useState(false);
-  const { exercises, customFormats, settings, deleteWorkout, addWorkout } = useWorkout();
+  const { exercises, customFormats, settings, deleteWorkout, addWorkout, getPlan } = useWorkout();
 
   const items = (workout.exerciseIds || []).map((id) => exercises.find((e) => e.id === id)).filter(Boolean);
   const minutes = estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings });
@@ -41,7 +41,7 @@ const CustomWorkoutCard = ({ workout }) => {
         <div>
           <h3 className="flex items-center gap-2">
             {workout.name}
-            {workout.is_1rm && (
+            {isOneRMTestWorkout(workout) && (
               <span className="text-[10px] uppercase tracking-wider bg-secondary/20 text-black rounded px-1.5 py-0.5 inline-flex items-center gap-1">
                 <Target className="w-3 h-3" /> 1RM test
               </span>
@@ -74,7 +74,7 @@ const CustomWorkoutCard = ({ workout }) => {
                 <span className="text-gray-dark mr-2">{i + 1}.</span>
                 {it.name}
               </span>
-              <span className={`text-right ${overrideId ? "text-primary" : "text-gray-dark"}`}>{workout.is_1rm ? "1RM test" : f?.name}</span>
+              <span className={`text-right ${overrideId ? "text-primary" : "text-gray-dark"}`}>{getPlan(it, { workout }).source === "test" ? "1RM test" : f?.name}</span>
             </li>
           );
         })}

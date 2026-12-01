@@ -253,6 +253,30 @@ export const ONE_RM_TEST_FORMAT = {
   progression: { tip: "", increment: 5 },
 };
 
+// User-adjustable 1RM test (Settings -> 1RM test format). The defaults give
+// exactly ONE_RM_TEST_FORMAT above.
+export const DEFAULT_ONE_RM_TEST = { warmups: 6, attemptPct: 105, jumps: [5, 10] };
+
+export const oneRMTestConfig = (config) => {
+  const c = config && typeof config === "object" ? config : {};
+  const warmups = Number.isFinite(Number(c.warmups)) && c.warmups !== null && c.warmups !== "" ? Math.max(0, Math.min(6, Math.round(Number(c.warmups)))) : DEFAULT_ONE_RM_TEST.warmups;
+  const attemptPct = Number(c.attemptPct) >= 90 && Number(c.attemptPct) <= 130 ? Number(c.attemptPct) : DEFAULT_ONE_RM_TEST.attemptPct;
+  const jumps = Array.isArray(c.jumps) ? c.jumps.map(Number).filter((n) => n > 0 && n <= 100).slice(0, 3) : [];
+  return { warmups, attemptPct, jumps: jumps.length ? jumps : DEFAULT_ONE_RM_TEST.jumps };
+};
+
+/** The 1RM test ramp for a config: n warm-ups, then one attempt at attemptPct of the current 1RM. */
+export const buildOneRMTestFormat = (config) => {
+  const c = oneRMTestConfig(config);
+  const base = c.attemptPct === 105 ? ONE_RM_TEST_FORMAT : {
+    ...ONE_RM_TEST_FORMAT,
+    sets: ONE_RM_TEST_FORMAT.sets.map((set) => (set.kind === "top" ? { ...set, pct: c.attemptPct } : set)),
+  };
+  // eslint-disable-next-line no-use-before-define
+  const out = applyWarmupCount(base, { warmup_sets: c.warmups });
+  return out === base ? base : { ...out, attemptIndex: out.sets.findIndex((s) => s.kind === "top") };
+};
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -299,6 +323,7 @@ export const getExerciseFormatId = (exercise) => {
 export const findFormat = (id, customFormats = []) => {
   if (!id) return null;
   if (BUILT_IN_BY_ID[id]) return BUILT_IN_BY_ID[id];
+  if (id === ONE_RM_TEST_FORMAT.id) return ONE_RM_TEST_FORMAT;
   const custom = customFormats.find((f) => String(f.id) === String(id));
   if (custom) return normalizeFormat(custom);
   if (String(id).startsWith("legacy:")) return LEGACY_BY_KEY[String(id).slice(7)] || null;
@@ -350,9 +375,10 @@ export const getWorkoutOverrideId = (exercise, workout) => {
  * Which format an exercise uses in a given workout.
  * Returns { format, source: 'override' | 'exercise' | 'test' }.
  */
-export const resolveFormat = (exercise, { workout = null, customFormats = [] } = {}) => {
+export const resolveFormat = (exercise, { workout = null, customFormats = [], testConfig = null } = {}) => {
   const overrideId = getWorkoutOverrideId(exercise, workout);
-  let format = overrideId ? findFormat(overrideId, customFormats) : null;
+  const testOverride = overrideId === ONE_RM_TEST_FORMAT.id;
+  let format = overrideId && !testOverride ? findFormat(overrideId, customFormats) : null;
   let source = format ? "override" : "exercise";
   if (!format) {
     // A dangling format_id (custom format deleted / not loaded) falls back to the
@@ -362,13 +388,21 @@ export const resolveFormat = (exercise, { workout = null, customFormats = [] } =
       findFormat(getExerciseFormatId({ ...exercise, format_id: null }), customFormats) ||
       BUILT_IN_BY_ID.tensets;
   }
-  // 1RM test days replace every rep-max based format with the test ramp.
-  const is1RM = workout?.is_1rm || workout?.is1rm;
-  if (is1RM && format.basis !== "none" && format.basis !== "weight") {
-    return { format: ONE_RM_TEST_FORMAT, source: "test", baseFormat: format };
+  // 1RM test: per exercise (a "test:1rm" override in the workout) or, for older
+  // workouts, the whole-workout is_1rm flag. Only rep-max based formats can test.
+  const is1RM = testOverride || workout?.is_1rm || workout?.is1rm;
+  if (is1RM && canTestOneRM(format)) {
+    return { format: buildOneRMTestFormat(testConfig), source: "test", baseFormat: format };
   }
   return { format, source, baseFormat: format };
 };
+
+/** Standard / bodyweight formats aren't based on a max, so they can't be a 1RM test. */
+export const canTestOneRM = (format) => !!format && format.basis !== "none" && format.basis !== "weight";
+
+/** True if any exercise in this workout is a 1RM test (per-exercise or legacy whole-workout). */
+export const isOneRMTestWorkout = (workout) =>
+  !!(workout?.is_1rm || workout?.is1rm || Object.values(workout?.format_overrides || {}).includes(ONE_RM_TEST_FORMAT.id));
 
 /**
  * Build the list of sets with weights for an exercise in a format.
@@ -447,17 +481,18 @@ export const applySetOverrides = (format, exercise) => {
 };
 
 /** Formats this exercise can run in: its own, workout overrides, and 1RM test days. */
-export const formatsUsedBy = (exercise, workouts = [], customFormats = []) => {
+export const formatsUsedBy = (exercise, workouts = [], customFormats = [], testConfig = null) => {
   const ids = [getExerciseFormatId(exercise)];
   let test = false;
   for (const w of workouts) {
     if (!(w.exerciseIds || []).includes(exercise.id)) continue;
     const o = getWorkoutOverrideId(exercise, w);
-    if (o && !ids.includes(o)) ids.push(o);
+    if (o === ONE_RM_TEST_FORMAT.id) test = true;
+    else if (o && !ids.includes(o)) ids.push(o);
     if (w.is_1rm || w.is1rm) test = true;
   }
   const list = ids.map((id) => findFormat(id, customFormats)).filter(Boolean);
-  if (test && list.some((f) => f.basis !== "none" && f.basis !== "weight")) list.push(ONE_RM_TEST_FORMAT);
+  if (test && list.some(canTestOneRM)) list.push(buildOneRMTestFormat(testConfig));
   return list;
 };
 
@@ -512,12 +547,15 @@ export const applyWarmupCount = (format, exercise) => {
 };
 
 /** Plan for an exercise inside a workout (resolves overrides, 1RM test days, deload). */
-export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false } = {}) => {
-  const resolved = resolveFormat(exercise, { workout, customFormats });
-  // Per-set % tweaks are index-aligned to the format, so they go first
-  const format = applyWarmupCount(applySetOverrides(resolved.format, exercise), exercise);
-  const baseFormat = applyWarmupCount(applySetOverrides(resolved.baseFormat, exercise), exercise);
+export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false, testConfig = null } = {}) => {
+  const resolved = resolveFormat(exercise, { workout, customFormats, testConfig });
   const isTest = resolved.format.id === ONE_RM_TEST_FORMAT.id;
+  // Per-set % tweaks are index-aligned to the format, so they go first. A 1RM
+  // test's warm-up count comes from the 1RM test settings, not the exercise.
+  const format = isTest
+    ? applySetOverrides(resolved.format, exercise)
+    : applyWarmupCount(applySetOverrides(resolved.format, exercise), exercise);
+  const baseFormat = applyWarmupCount(applySetOverrides(resolved.baseFormat, exercise), exercise);
   return {
     format,
     baseFormat,

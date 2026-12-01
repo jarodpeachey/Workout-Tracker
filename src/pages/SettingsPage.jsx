@@ -12,6 +12,7 @@ import { BILLING_ENABLED, PRICE_LABEL } from "../lib/billing";
 import { startCheckout, openBillingPortal, deleteAccount } from "../lib/billingApi";
 import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
+import OneRMTestSettings from "../components/OneRMTestSettings";
 import { THEMES, getThemePref, applyTheme } from "../lib/theme";
 import { restSecondsFromSettings } from "../lib/rest";
 import Sheet from "../components/Sheet";
@@ -365,6 +366,8 @@ const SettingsPage = () => {
           Save timers
         </button>
       </Section>
+
+      <OneRMTestSettings />
 
       <Section id="appearance" title="Appearance">
         <div className="grid grid-cols-3 gap-2 max-w-md" role="radiogroup" aria-label="Theme">

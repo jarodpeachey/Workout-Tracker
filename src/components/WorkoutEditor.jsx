@@ -1,29 +1,48 @@
 import React, { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowUp, ArrowDown, X, Search, Plus, Settings2 } from "lucide-react";
+import { ArrowUp, ArrowDown, X, Search, Plus, Settings2, Target } from "lucide-react";
 import Sheet from "./Sheet";
 import FormatSelect from "./FormatSelect";
 import AddExerciseSheet from "./AddExerciseSheet";
 import { useWorkout } from "../context/WorkoutContext";
-import { findFormat, getExerciseFormatId, getWorkoutOverrideId } from "../lib/formats";
+import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, ONE_RM_TEST_FORMAT } from "../lib/formats";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
 
 /** Create or edit a workout template. Pass `workout` to edit. */
 const WorkoutEditor = ({ open, onClose, workout = null }) => {
   const { exercises, customFormats, addWorkout, updateWorkout } = useWorkout();
   const [name, setName] = useState(workout?.name || "");
-  const [is1RM, setIs1RM] = useState(!!workout?.is_1rm);
   const [selected, setSelected] = useState(() => (workout?.exerciseIds || []).filter((id) => exercises.some((e) => e.id === id)));
-  // Existing overrides, including legacy bench_variant ones, become explicit
+  // Existing overrides, including legacy bench_variant ones, become explicit.
+  // 1RM tests are per exercise; an older whole-workout "1RM test day" becomes a
+  // test on every exercise that can be tested (same result as before).
   const [overrides, setOverrides] = useState(() => {
     const map = {};
     for (const id of workout?.exerciseIds || []) {
       const ex = exercises.find((e) => e.id === id);
       const o = ex ? getWorkoutOverrideId(ex, workout) : null;
-      if (o) map[id] = o;
+      if (o && o !== ONE_RM_TEST_FORMAT.id) map[id] = o;
     }
     return map;
   });
+  const [tests, setTests] = useState(() => {
+    const ids = new Set();
+    for (const id of workout?.exerciseIds || []) {
+      const ex = exercises.find((e) => e.id === id);
+      if (!ex) continue;
+      const o = getWorkoutOverrideId(ex, workout);
+      const f = findFormat(o && o !== ONE_RM_TEST_FORMAT.id ? o : getExerciseFormatId(ex), customFormats);
+      if (o === ONE_RM_TEST_FORMAT.id || ((workout?.is_1rm || workout?.is1rm) && canTestOneRM(f))) ids.add(id);
+    }
+    return ids;
+  });
+  const toggleTest = (id) =>
+    setTests((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -58,8 +77,10 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
     if (!selected.length) return toast.error("Add at least one exercise");
     setSaving(true);
     const cleanOverrides = Object.fromEntries(Object.entries(overrides).filter(([id, f]) => f && selected.includes(id)));
-    // format_overrides is authoritative from here on; neutralise the legacy column
-    const payload = { name: name.trim(), exerciseIds: selected, is_1rm: is1RM, format_overrides: cleanOverrides, bench_variant: "upf" };
+    // A 1RM test is this exercise's format for this workout
+    for (const id of tests) if (selected.includes(id)) cleanOverrides[id] = ONE_RM_TEST_FORMAT.id;
+    // format_overrides is authoritative from here on; neutralise the legacy columns
+    const payload = { name: name.trim(), exerciseIds: selected, is_1rm: false, format_overrides: cleanOverrides, bench_variant: "upf" };
     const ok = workout ? await updateWorkout(workout.id, payload) : await addWorkout(payload);
     setSaving(false);
     if (ok) {
@@ -94,14 +115,6 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           <input id="wk-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Push, Legs, Monday" className="w-full" />
         </div>
 
-        <label className="flex items-start gap-3 cursor-pointer">
-          <input type="checkbox" checked={is1RM} onChange={(e) => setIs1RM(e.target.checked)} className="w-5 h-5 mt-0.5" />
-          <span>
-            <span className="font-semibold">1RM test day</span>
-            <span className="block text-sm text-gray-dark">Ramps up to a new max attempt instead of the normal format.</span>
-          </span>
-        </label>
-
         <div>
           <p className="font-semibold mb-2">
             Exercises <span className="text-gray-dark font-normal">({selected.length})</span>
@@ -113,16 +126,31 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
               if (!ex) return null;
               const own = findFormat(getExerciseFormatId(ex), customFormats);
               const override = overrides[id] ? findFormat(overrides[id], customFormats) : null;
+              const testable = canTestOneRM(override || own);
+              const isTest = tests.has(id) && testable;
               return (
                 <li key={id} className="border border-gray rounded-md">
                   <div className="flex items-center gap-2 px-3 py-2">
                     <span className="text-gray-dark text-sm w-5">{i + 1}.</span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{ex.name}</p>
-                      <p className={`text-xs truncate ${override ? "text-primary" : "text-gray-dark"}`}>
-                        {override ? `${override.name} in this workout` : own?.name}
+                      <p className={`text-xs truncate ${override || isTest ? "text-primary" : "text-gray-dark"}`}>
+                        {isTest ? "1RM test in this workout" : override ? `${override.name} in this workout` : own?.name}
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => testable && toggleTest(id)}
+                      disabled={!testable}
+                      aria-pressed={isTest}
+                      aria-label={`1RM test for ${ex.name}`}
+                      title={testable ? "Ramp up to a new max attempt for this exercise" : "Standard and bodyweight exercises don't have a 1RM to test"}
+                      className={`text-[11px] font-semibold uppercase tracking-wider rounded-full px-2 py-1 border inline-flex items-center gap-1 disabled:opacity-30 ${
+                        isTest ? "border-primary bg-primary/10 text-primary" : "border-gray text-gray-dark hover:bg-gray-light"
+                      }`}
+                    >
+                      <Target className="w-3 h-3" /> 1RM
+                    </button>
                     <button aria-label="Change format for this workout" onClick={() => setExpanded(expanded === id ? null : id)} className="p-1.5 rounded hover:bg-gray-light">
                       <Settings2 className="w-4 h-4" />
                     </button>

@@ -50,13 +50,16 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(within(rest).getByText("135 lbs × 10")).toBeTruthy();
     expect(within(rest).getByRole("timer").textContent).toMatch(/0:4[45]/);
 
-    // The active line moved on; the set is saved
-    const nowActive = within(live).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step");
-    expect(nowActive.textContent).toMatch(/135 lbs × 10/);
+    // While resting, the view stays on the set just finished (checked off)…
+    const focused = () => within(live).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step");
+    expect(focused().textContent).toMatch(/80 lbs × 10/);
+    expect(focused().querySelector("button").getAttribute("aria-label")).toMatch(/, done$/);
     expect(JSON.parse(localStorage.getItem("workout-2026-11-30-8e024dd8-e6c9-4d78-9c78-ef1555088d9c"))["e0f1e92c-fb1b-41ec-8097-f5376d641dac-0"]).toBe(true);
 
     // Minimize to a pill, then skip
     fireEvent.click(within(rest).getByRole("button", { name: "Minimize rest timer" }));
+    // …and scrolls on to the next set once the full-screen rest is out of the way
+    await waitFor(() => expect(focused().textContent).toMatch(/135 lbs × 10/));
     const pill = screen.getByRole("timer", { name: /Warm-up rest/ });
     fireEvent.click(within(pill.parentElement).getByRole("button", { name: "Dismiss rest timer" }));
     expect(screen.queryByRole("timer", { name: /Warm-up rest/ })).toBeNull();

@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { X, Check, Undo2, Scale, Clock } from "lucide-react";
-import { SET_KINDS } from "../lib/formats";
+import { SET_KINDS, oneRMTestConfig } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import { estimateSecondsForItems, formatDuration } from "../lib/stats";
 
@@ -39,9 +39,14 @@ const LiveWorkout = ({
   onChoosePr,
   tested,
   onSaveTest,
+  resting = false,
+  onFinish,
 }) => {
   const lineRefs = useRef({});
   const scrollRef = useRef(null);
+  // The line the view is "on". It only advances once rest is over, so the
+  // scroll to the next set plays in view instead of behind the rest timer.
+  const [shownKey, setShownKey] = useState(null);
 
   // Flatten every set in workout order; skip leftover test sets once a new 1RM is saved
   const lines = useMemo(
@@ -58,17 +63,26 @@ const LiveWorkout = ({
     [items, tested, completedSets]
   );
   const active = lines.find((l) => !completedSets[l.key] && !l.skip) || null;
-  const current = active?.it || items[items.length - 1];
+  const lastDone = [...lines].reverse().find((l) => completedSets[l.key]);
+
+  // Advance the view to the next set only when not resting
+  useEffect(() => {
+    if (!resting || shownKey === null) setShownKey(active?.key ?? lastDone?.key ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.key, resting]);
+
+  const focus = lines.find((l) => l.key === shownKey) || active || lastDone || null;
+  const current = focus?.it || items[items.length - 1];
   const doneCount = lines.filter((l) => completedSets[l.key]).length;
   const secondsLeft = estimateSecondsForItems(items, settings, (exId, i) => !!completedSets[`${exId}-${i}`]);
   const exIndex = current ? items.indexOf(current) : 0;
-  const lastDone = [...lines].reverse().find((l) => completedSets[l.key]);
 
-  // Keep the active line centered, like lyrics
+  // Keep the focused line centered, like lyrics: when rest ends the list
+  // glides up from the set just finished to the next one
   useEffect(() => {
-    const el = active ? lineRefs.current[active.key] : null;
+    const el = focus ? lineRefs.current[focus.key] : null;
     if (el?.scrollIntoView) el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  }, [active?.key]);
+  }, [focus?.key]);
 
   // Escape closes
   useEffect(() => {
@@ -147,7 +161,8 @@ const LiveWorkout = ({
                 {it.plan.map((set, i) => {
                   const l = lines.find((x) => x.key === `${it.exercise.id}-${i}`);
                   const done = !!completedSets[l.key];
-                  const isActive = active?.key === l.key;
+                  // The focused line stays big while resting (with its check) until the view moves on
+                  const isActive = focus?.key === l.key;
                   const state = isActive ? "active" : done ? "done" : l.skip ? "skipped" : "upcoming";
                   return (
                     <li key={l.key} ref={(el) => (lineRefs.current[l.key] = el)} aria-current={isActive ? "step" : undefined}>
@@ -164,7 +179,7 @@ const LiveWorkout = ({
                       >
                         <span className={`block font-semibold tracking-tight leading-tight ${state === "active" ? "text-black" : ""}`} style={{ fontSize: state === "active" ? 34 : 26 }}>
                           {setText(set, { weight: weightFor(l), basis: it.basis, settings })}
-                          {done && <Check className="inline w-6 h-6 ml-2 -mt-1 text-success" />}
+                          {done && <Check className="inline w-6 h-6 ml-2 -mt-1 text-success check-pop" aria-hidden />}
                         </span>
                         <span className="block text-xs text-gray-dark mt-0.5">
                           Set {i + 1}
@@ -189,7 +204,7 @@ const LiveWorkout = ({
           <div className="text-center">
             <p className="text-sm mb-2">PR attempt — how much over {formatWeight(active.it.exercise.oneRM, settings)}?</p>
             <div className="grid grid-cols-2 gap-2">
-              {[5, 10].map((n) => (
+              {oneRMTestConfig(settings.oneRMTest).jumps.map((n) => (
                 <button key={n} onClick={() => onChoosePr(active.it.exercise.id, n)} className="btn">
                   +{n} {settings.units === "kg" ? "kg" : "lbs"}
                 </button>
@@ -211,11 +226,11 @@ const LiveWorkout = ({
               <Undo2 className="w-5 h-5" />
             </button>
             <button
-              onClick={() => active && onToggle(active.it.exercise.id, active.i)}
-              disabled={locked || !active}
+              onClick={() => (active ? onToggle(active.it.exercise.id, active.i) : onFinish?.())}
+              disabled={locked || (!active && !onFinish)}
               className="btn flex-1 flex items-center justify-center gap-2 text-base py-4"
             >
-              <Check className="w-5 h-5" /> {active ? "Done" : "All sets done"}
+              <Check className="w-5 h-5" /> {active ? "Done" : "Finish workout"}
             </button>
           </div>
         )}

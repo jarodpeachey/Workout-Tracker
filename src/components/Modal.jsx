@@ -17,7 +17,8 @@ const Modal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      // Layers: nav 50 · guide 55 · live view 80 · rest timer 85 · sheets 90 · modals 95
+      className="fixed inset-0 z-[95] flex items-center justify-center px-4"
       style={{ backgroundColor: "rgba(0, 0, 0, 0.4)" }}
       onClick={onClose}
     >

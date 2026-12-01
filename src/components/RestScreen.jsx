@@ -10,7 +10,7 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
  * request: { id, seconds, timer: 'warmup'|'light'|'medium'|'heavy', next?: { exercise, set, detail, note } }
  * Pass a new request (new id) to start; `hidden` closes it (e.g. workout complete).
  */
-const RestScreen = ({ request, hidden = false, sound = true, onToggleSound }) => {
+const RestScreen = ({ request, hidden = false, sound = true, onToggleSound, onOpenChange }) => {
   const [remaining, setRemaining] = useState(0);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState(false);
@@ -70,6 +70,14 @@ const RestScreen = ({ request, hidden = false, sound = true, onToggleSound }) =>
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, minimized]);
+
+  // Tell the parent when the full-screen rest is showing (the live view waits
+  // for it to end, or be minimized, before scrolling on to the next set)
+  const showing = open && !hidden && !minimized;
+  useEffect(() => {
+    onOpenChange?.(showing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showing]);
 
   if (!open || hidden) return null;
 

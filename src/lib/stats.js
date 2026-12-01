@@ -194,7 +194,7 @@ export const estimateWorkoutMinutes = (workout, exercises, ctx = {}) => {
   const items = [];
   for (const id of workout.exerciseIds || []) {
     const ex = exercises.find((e) => e.id === id);
-    if (ex) items.push({ exercise: ex, plan: getPlanFor(ex, { workout, ...ctx }).plan });
+    if (ex) items.push({ exercise: ex, plan: getPlanFor(ex, { workout, testConfig: ctx.settings?.oneRMTest, ...ctx }).plan });
   }
   const seconds = estimateSecondsForItems(items, ctx.settings || {});
   return seconds ? Math.max(5, Math.round(seconds / 60 / 5) * 5) : 0;

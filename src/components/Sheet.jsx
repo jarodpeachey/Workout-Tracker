@@ -17,7 +17,7 @@ const Sheet = ({ open, onClose, title, children, footer, wide = false }) => {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex sm:items-center justify-center sm:p-4" style={{ background: "rgba(0,0,0,0.45)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-[90] flex sm:items-center justify-center sm:p-4" style={{ background: "rgba(0,0,0,0.45)" }} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
