@@ -219,7 +219,7 @@ const LandingPage = () => {
   return (
     <div className="min-h-screen text-black overflow-x-hidden" style={{ backgroundColor: "var(--page-bg)" }}>
       {/* Header */}
-      <header className="sticky top-0 z-40 h-16 bg-white/70 backdrop-blur-md border-b border-gray/70">
+      <header className="sticky top-0 z-40 h-16 safe-header bg-white/70 backdrop-blur-md border-b border-gray/70">
         <div className="max-w-6xl mx-auto h-full flex items-center justify-between px-5">
           <img src={logo} alt="Project 1,000" className="h-10 logo-tint" />
           <nav className="flex items-center gap-2">

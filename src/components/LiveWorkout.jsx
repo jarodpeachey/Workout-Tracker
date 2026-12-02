@@ -102,7 +102,7 @@ const LiveWorkout = ({
   return (
     <div className="fixed inset-0 z-[80] flex flex-col" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }} role="dialog" aria-modal="true" aria-label={`${workoutName} — live workout`}>
       {/* Header */}
-      <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-2xl w-full mx-auto">
+      <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-2xl w-full mx-auto" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <button onClick={onClose} aria-label="Close live workout" className="p-2 -ml-2 rounded-full hover:bg-gray-light">
           <X className="w-5 h-5" />
         </button>

@@ -185,7 +185,7 @@ const ExerciseLibraryPage = ({ inApp = false }) => {
 
   return (
     <div className="min-h-screen text-black" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)", backgroundAttachment: "fixed" }}>
-      <header className="sticky top-0 z-40 h-16 bg-white/70 backdrop-blur-md border-b border-gray/70">
+      <header className="sticky top-0 z-40 h-16 safe-header bg-white/70 backdrop-blur-md border-b border-gray/70">
         <div className="max-w-5xl mx-auto h-full flex items-center justify-between px-5">
           <button onClick={() => navigate("/")} aria-label="Project 1,000 home">
             <img src={logo} alt="Project 1,000" className="h-10 logo-tint" />

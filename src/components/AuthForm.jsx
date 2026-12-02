@@ -66,7 +66,7 @@ const AuthForm = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)", paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
       <div className="w-full max-w-md">
         <Link to="/" className="flex justify-center mb-6">
           <img src={logo} alt="Project 1,000 home" className="h-14 logo-tint" />

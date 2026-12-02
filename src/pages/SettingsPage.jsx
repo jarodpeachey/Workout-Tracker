@@ -342,7 +342,7 @@ const SettingsPage = () => {
   return (
     <div className="max-w-5xl mx-auto p-4 pt-6 space-y-4">
       <h2>Settings</h2>
-      <div className="sticky top-[3.75rem] z-30">
+      <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-30">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
         <input
           type="search"
@@ -372,7 +372,7 @@ const SettingsPage = () => {
           aria-orientation="vertical"
           ref={navRef}
           onKeyDown={onTabKey}
-          className="sticky top-[6.9rem] md:top-[7.5rem] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
+          className="sticky top-[calc(6.9rem+env(safe-area-inset-top))] md:top-[calc(7.5rem+env(safe-area-inset-top))] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
           style={{ background: "var(--page-bg)" }}
         >
           {SETTINGS_TABS.map(([id, label, Icon]) => {
