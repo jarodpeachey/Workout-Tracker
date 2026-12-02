@@ -11,9 +11,12 @@ export const DEFAULT_SETTINGS = {
   restMediumSeconds: 180, // compound lifts
   restHeavySeconds: 300, // CNS-taxing lifts + 1-3 rep sets at 85%+
   restTimerAuto: true, // start rest timer when a set is checked off
-  restSound: true, // ticks + chime + vibration when rest ends
+  restSound: true, // vibrate for the last 3s + when rest ends (no sound; key kept for saved settings)
   barWeight: 45, // for the plate calculator
   deloadPct: 25, // deload days lighten every weight by this %
+  defaultWarmups: null, // warm-up sets for exercises that haven't picked their own (null = the format's)
+  fullRestAfterWarmupPolicy: "big3", // "big3" | "all" | "none": working rest before the first working set
+  fullRestAfterWarmup: {}, // exercise id -> true/false (Advanced tab override)
   onboardedAt: null,
 };
 
@@ -31,6 +34,7 @@ export const withDefaults = (settings) => {
     restHeavySeconds: Number(s.restHeavySeconds) || Number(s.restSeconds) || DEFAULT_SETTINGS.restHeavySeconds,
     big3: { ...(s.big3 || {}) },
     barbell: { ...(s.barbell || {}) },
+    fullRestAfterWarmup: { ...(s.fullRestAfterWarmup || {}) },
   };
 };
 

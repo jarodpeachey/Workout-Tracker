@@ -1,14 +1,19 @@
 import React from "react";
 import { Minus, Plus, Flame } from "lucide-react";
 import { countWarmups, MAX_WARMUPS } from "../lib/formats";
+import { useWorkout } from "../context/WorkoutContext";
 
 /**
- * How many warm-up sets an exercise does. null = the format's own number.
+ * How many warm-up sets an exercise does. null = the default: Settings -> Warm-ups,
+ * or the format's own number when that's not set.
  * Fewer drops the lightest warm-ups; more adds lighter ramp-up sets.
  */
 const WarmupPicker = ({ format, value, onChange }) => {
+  const { settings } = useWorkout();
   if (!format || format.basis === "none") return null;
-  const formatDefault = countWarmups(format);
+  const globalDefault = settings?.defaultWarmups;
+  const hasGlobal = globalDefault !== null && globalDefault !== undefined && globalDefault !== "";
+  const formatDefault = hasGlobal ? Math.max(0, Math.min(MAX_WARMUPS, Number(globalDefault))) : countWarmups(format);
   const current = value === null || value === undefined ? formatDefault : value;
   const set = (n) => onChange(n === formatDefault ? null : Math.max(0, Math.min(MAX_WARMUPS, n)));
   return (
@@ -30,7 +35,7 @@ const WarmupPicker = ({ format, value, onChange }) => {
         </div>
         <span className="text-xs text-gray-dark">
           {value === null || value === undefined ? (
-            `${format.name} default`
+            hasGlobal ? "Your default (Settings → Warm-ups)" : `${format.name} default`
           ) : (
             <>
               Custom ·{" "}

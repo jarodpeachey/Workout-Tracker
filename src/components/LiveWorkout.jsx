@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { X, Check, Undo2, Scale, Clock } from "lucide-react";
+import { X, Check, Undo2, Scale, Clock, Pencil } from "lucide-react";
 import { SET_KINDS, oneRMTestConfig } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import { keepScreenOn } from "../lib/native";
@@ -35,6 +35,7 @@ const LiveWorkout = ({
   onToggle,
   onClose,
   onUpdateWeight,
+  onEditExercise,
   attemptWeight,
   prIncrements,
   onChoosePr,
@@ -137,14 +138,25 @@ const LiveWorkout = ({
             <h2 className="leading-tight line-clamp-2 break-words" style={{ fontSize: 30 }}>
               {current.exercise.name}
             </h2>
-            {!locked && current.basis?.field && (
-              <button
-                onClick={() => onUpdateWeight(current)}
-                className="shrink-0 mb-1 text-xs rounded-full border border-gray px-3 py-1.5 hover:bg-gray-light inline-flex items-center gap-1"
-              >
-                <Scale className="w-3.5 h-3.5" /> Update weight
-              </button>
-            )}
+            <div className="shrink-0 mb-1 flex flex-col sm:flex-row items-end gap-1.5">
+              {!locked && current.basis?.field && (
+                <button
+                  onClick={() => onUpdateWeight(current)}
+                  className="text-xs rounded-full border border-gray px-3 py-1.5 hover:bg-gray-light inline-flex items-center gap-1"
+                >
+                  <Scale className="w-3.5 h-3.5" /> Update weight
+                </button>
+              )}
+              {onEditExercise && (
+                <button
+                  onClick={() => onEditExercise(current.exercise)}
+                  aria-label={`Edit ${current.exercise.name}`}
+                  className="text-xs rounded-full border border-gray px-3 py-1.5 hover:bg-gray-light inline-flex items-center gap-1"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit exercise
+                </button>
+              )}
+            </div>
           </div>
           <p className="text-sm text-gray-dark truncate">
             {current.source === "test" ? "1RM test" : current.format.name}
@@ -159,7 +171,11 @@ const LiveWorkout = ({
         <ol aria-label="Sets">
           {items.map((it) => (
             <li key={it.exercise.id} className="mb-10">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-gray-dark mb-3">{it.exercise.name}</p>
+              {/* Exercise name: big and easy to spot while scrolling */}
+              <p className={`flex items-center gap-2.5 text-xl font-bold tracking-tight leading-tight mb-3 ${it === current ? "" : "text-gray-dark"}`} data-live-exercise={it.exercise.id}>
+                <span className="w-1.5 self-stretch min-h-[1.25rem] rounded-full shrink-0" style={{ background: it === current ? "var(--brand-gradient)" : "rgb(var(--c-gray))" }} aria-hidden />
+                {it.exercise.name}
+              </p>
               <ol className="space-y-1">
                 {it.plan.map((set, i) => {
                   const l = lines.find((x) => x.key === `${it.exercise.id}-${i}`);
@@ -233,7 +249,7 @@ const LiveWorkout = ({
               disabled={locked || (!active && !onFinish)}
               className="btn flex-1 flex items-center justify-center gap-2 text-base py-4"
             >
-              <Check className="w-5 h-5" /> {active ? "Done" : "Finish workout"}
+              <Check className="w-5 h-5" /> {active ? "Set complete" : "Finish workout"}
             </button>
           </div>
         )}

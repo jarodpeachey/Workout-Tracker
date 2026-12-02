@@ -8,6 +8,7 @@ import { getConsistencyStats, getWeekStrip, SHOW_COMPLETION_STATS, estimateWorko
 import { isOneRMTestWorkout } from "../lib/formats";
 import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
+import { useActiveWorkout } from "../components/ActiveWorkoutBar";
 
 const STATUS_STYLE = {
   done: { dot: "bg-success", label: "Done" },
@@ -28,6 +29,7 @@ const StatTile = ({ icon: Icon, label, value, sub }) => (
 );
 
 const DashboardPage = () => {
+  const active = useActiveWorkout(); // a workout already under way today
   const navigate = useNavigate();
   const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser } = useWorkout();
 
@@ -132,7 +134,7 @@ const DashboardPage = () => {
               </span>
             ) : (
               <button onClick={() => navigate("/schedule?view=daily&live=1")} className="btn flex items-center gap-2">
-                <Play className="w-5 h-5" /> Start workout
+                <Play className="w-5 h-5" /> {active ? "Resume workout" : "Start workout"}
               </button>
             )}
           </div>

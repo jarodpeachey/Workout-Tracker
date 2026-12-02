@@ -1,6 +1,7 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
 import { Home, Calendar, Dumbbell, ListChecks, TrendingUp } from "lucide-react";
+import ActiveWorkoutBar from "./ActiveWorkoutBar";
 
 const ITEMS = [
   { path: "/", label: "Home", icon: Home, end: true },
@@ -10,12 +11,14 @@ const ITEMS = [
   { path: "/stats", label: "Progress", icon: TrendingUp },
 ];
 
-const Navigation = () => (
+/** Bottom navigation; a workout in progress docks its bar on top of it. */
+const Navigation = ({ active = null }) => (
   <nav
     aria-label="Main"
     className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-gray/70 z-50"
     style={{ boxShadow: "0 -4px 12px 0 rgba(0,0,0,0.06)", paddingBottom: "env(safe-area-inset-bottom)" }}
   >
+    <ActiveWorkoutBar active={active} />
     <div className="max-w-5xl mx-auto flex">
       {ITEMS.map(({ path, label, icon: Icon, end }) => (
         <NavLink

@@ -86,13 +86,23 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     const pct = within(card).getByLabelText("Set 1 percent");
     expect(pct.value).toBe("30");
     fireEvent.change(pct, { target: { value: "40" } });
-    // 40% of 6RM 210 = 84 -> 85
-    expect(within(card).getAllByRole("row")[1].textContent).toMatch(/85 lbs/);
+    // 40% of 6RM 210 = 84 -> 85 (shown as the warm-up weight box's hint)
+    expect(within(card).getByLabelText("Set 1 weight").getAttribute("placeholder")).toBe("85");
     await waitFor(
       async () => {
         const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
         expect(data.set_overrides).toEqual({ reverse: [{ pct: 40 }] });
         expect(data.rest_timer).toBe("light");
+      },
+      { timeout: 4000 }
+    );
+    // A typed warm-up weight is fixed: saved apart from the % tweaks, % box disabled
+    fireEvent.change(within(card).getByLabelText("Set 2 weight"), { target: { value: "95" } });
+    expect(within(card).getByLabelText("Set 2 percent").disabled).toBe(true);
+    await waitFor(
+      async () => {
+        const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
+        expect(data.set_overrides).toEqual({ reverse: [{ pct: 40 }], "warmups:reverse": [null, { weight: 95 }] });
       },
       { timeout: 4000 }
     );

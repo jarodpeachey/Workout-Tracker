@@ -191,13 +191,17 @@ export const estimateSecondsForItems = (items, settings = {}, isDone = () => fal
   return total;
 };
 
+/** Ids of the exercises counted as bench / squat / deadlift. */
+export const big3ExerciseIds = (exercises = [], settings = {}) =>
+  BIG3.map((l) => findBig3Exercise(l.key, exercises, settings)?.id).filter((id) => id !== undefined && id !== null);
+
 /** Estimated workout length in minutes (rounded to 5), from real sets + rest timers. */
 export const estimateWorkoutMinutes = (workout, exercises, ctx = {}) => {
   if (!workout) return 0;
   const items = [];
   for (const id of workout.exerciseIds || []) {
     const ex = exercises.find((e) => e.id === id);
-    if (ex) items.push({ exercise: ex, plan: getPlanFor(ex, { workout, testConfig: ctx.settings?.oneRMTest, ...ctx }).plan });
+    if (ex) items.push({ exercise: ex, plan: getPlanFor(ex, { workout, testConfig: ctx.settings?.oneRMTest, defaultWarmups: ctx.settings?.defaultWarmups, ...ctx }).plan });
   }
   const seconds = estimateSecondsForItems(items, ctx.settings || {});
   return seconds ? Math.max(5, Math.round(seconds / 60 / 5) * 5) : 0;
@@ -226,6 +230,41 @@ export const getTrackedValue = (exercise, ctx = {}) => {
 // Sets by category (Progress page breakdown)
 // ---------------------------------------------------------------------------
 /** Time ranges for the breakdown: rolling windows ending today. */
+/**
+ * Minutes a finished workout took: completed_at - started_at (when the first
+ * set was checked). null when either is missing or the gap isn't believable
+ * (under a minute, or over 6 hours: e.g. sets checked in the morning, finished at night).
+ */
+export const workoutDurationMinutes = (row, startedAt = row?.started_at) => {
+  if (!row?.completed || !row.completed_at || !startedAt) return null;
+  const m = (new Date(row.completed_at).getTime() - new Date(startedAt).getTime()) / 60000;
+  return Number.isFinite(m) && m >= 1 && m <= 360 ? Math.round(m) : null;
+};
+
+/** Time training in a range: { total, count, average, longest } in minutes. */
+export const timeTrainingStats = ({ schedule = {}, startedAtFor = () => null, range = "all", today = new Date() }) => {
+  const days = SET_RANGES.find(([k]) => k === range)?.[2] ?? null;
+  const todayKey = toKey(today);
+  let fromKey = null;
+  if (days) {
+    const from = new Date(today);
+    from.setDate(from.getDate() - (days - 1));
+    fromKey = toKey(from);
+  }
+  let total = 0;
+  let count = 0;
+  let longest = 0;
+  for (const [key, row] of Object.entries(schedule)) {
+    if (key > todayKey || (fromKey && key < fromKey)) continue;
+    const m = workoutDurationMinutes(row, row?.started_at || startedAtFor(key));
+    if (!m) continue;
+    total += m;
+    count += 1;
+    longest = Math.max(longest, m);
+  }
+  return { total, count, average: count ? Math.round(total / count) : 0, longest };
+};
+
 export const SET_RANGES = [
   ["week", "Week", 7, "Last 7 days"],
   ["month", "Month", 30, "Last 30 days"],

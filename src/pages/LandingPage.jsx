@@ -167,7 +167,7 @@ const SHOWCASE = [
     eyebrow: [Timer, "Live workout"],
     title: "One set at a time. Eyes up, not on your phone.",
     copy: "Live mode scrolls your workout like lyrics: the set you're on is big and bright, the rest fade away. Tap Done and a full-screen rest timer takes over — and it knows a heavy triple from a warm-up.",
-    bullets: ["Rest timers for warm-up, light, medium and heavy sets", "A sound and a buzz for the last 3 seconds", "“Up next” so you can load the bar while you rest"],
+    bullets: ["Rest timers for warm-up, light, medium and heavy sets", "A buzz for the last 3 seconds, so your music keeps playing", "“Up next” so you can load the bar while you rest"],
     visual: (
       <div className="relative mx-auto w-[260px] sm:w-[290px] h-[600px] sm:h-[640px]">
         <Phone src={shotLive} alt="Live workout: the current set shown large" className="absolute left-0 top-0 w-[230px] sm:w-[250px] lp-float" />

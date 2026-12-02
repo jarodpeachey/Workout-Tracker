@@ -45,12 +45,13 @@ const DemoPage = () => {
   const [settings, setSettings] = useState(() => withDefaults({}));
   const [schedule, setSchedule] = useState(() => ({ [todayKey]: { id: todayKey, date: todayKey, workout_id: WORKOUT_ID, completed: false, deload: false } }));
   const [run, setRun] = useState(0); // bump to reset the day view
+  const [startedAt, setStartedAt] = useState(null);
 
   const saveSchedule = useCallback(
     async (key, workoutId, patch = {}) => {
       let row;
       setSchedule((s) => {
-        row = { ...(s[key] || { id: key, date: key, deload: false }), workout_id: workoutId, ...patch };
+        row = { ...(s[key] || { id: key, date: key, deload: false }), workout_id: workoutId, ...patch, completed_at: patch.completedAt || (patch.completed ? new Date().toISOString() : null) };
         return { ...s, [key]: row };
       });
       return row || true;
@@ -67,7 +68,7 @@ const DemoPage = () => {
       profileData: null,
       customFormats: [],
       getPlan: (exercise, { workout = null, deload = false } = {}) =>
-        getPlanFor(exercise, { workout, customFormats: [], rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest }),
+        getPlanFor(exercise, { workout, customFormats: [], rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups }),
       saveSchedule,
       saveSession: async () => {},
       setDeload: async (key, deload) => setSchedule((s) => ({ ...s, [key]: { ...s[key], deload } })),
@@ -77,12 +78,21 @@ const DemoPage = () => {
         setExercises((list) => list.map((e) => (e.id === id ? { ...e, ...parsed } : e)));
         return true;
       },
+      // The live view's "Edit exercise" opens the same exercise card as the app
+      setExerciseFormat: async (id, formatId) => {
+        setExercises((list) => list.map((e) => (e.id === id ? { ...e, format_id: formatId, type: formatId } : e)));
+        return true;
+      },
+      deleteExercise: async (id) => setExercises((list) => list.filter((e) => e.id !== id)),
+      startedAtFor: () => startedAt,
+      markWorkoutStarted: async () => setStartedAt((s) => s || new Date().toISOString()),
+      schemaStatus: { formats: true, settings: true, schedulesPerUser: true },
       updateSettings: async (patch) => {
         setSettings((s) => ({ ...s, ...patch }));
         return true;
       },
     }),
-    [exercises, schedule, settings, saveSchedule]
+    [exercises, schedule, settings, saveSchedule, startedAt]
   );
 
   const reset = () => {
@@ -95,6 +105,7 @@ const DemoPage = () => {
     }
     setExercises(startingExercises());
     setSettings(withDefaults({}));
+    setStartedAt(null);
     setSchedule({ [todayKey]: { id: todayKey, date: todayKey, workout_id: WORKOUT_ID, completed: false, deload: false } });
     setRun((n) => n + 1);
   };

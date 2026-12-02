@@ -72,7 +72,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(within(squat).getAllByRole("checkbox").every((b) => b.checked)).toBe(true);
   });
 
-  it("dashboard Start opens the lyrics-style view; Done starts a full-screen rest timer showing what's next", async () => {
+  it("dashboard Start opens the lyrics-style view; Set complete starts a full-screen rest timer showing what's next", async () => {
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /start workout/i }, { timeout: 4000 }));
     const live = await screen.findByRole("dialog", { name: "Monday — live workout" }, { timeout: 4000 });
@@ -81,7 +81,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     const active = within(live).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step");
     expect(active.textContent).toMatch(/80 lbs × 10/);
 
-    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
     const rest = await screen.findByRole("dialog", { name: "Warm-up rest" });
     expect(within(rest).getByText("Up next")).toBeTruthy();
     expect(within(rest).getByText("Squat")).toBeTruthy();
@@ -108,7 +108,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     renderAt("/schedule?view=daily&live=1");
     const live = await screen.findByRole("dialog", { name: "Monday — live workout" }, { timeout: 4000 });
     // Complete the 3 Squat warm-ups, then the 220 x 3 top set
-    for (let i = 0; i < 4; i++) fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    for (let i = 0; i < 4; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
     expect(await screen.findByRole("dialog", { name: "Heavy rest" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
 
@@ -162,12 +162,12 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(screen.getByRole("heading", { name: /Oct 26/ })).toBeTruthy();
   });
 
-  it("settings has four rest tiers and a sound switch", async () => {
+  it("settings has four rest tiers and a vibrate switch", async () => {
     renderAt("/settings#timers");
     const timers = await screen.findByRole("region", { name: "Rest timers" }, { timeout: 4000 });
     for (const label of ["Warm-up rest", "Light rest", "Medium rest", "Heavy rest"]) expect(within(timers).getByLabelText(label)).toBeTruthy();
     expect(within(timers).getByLabelText("Medium rest").value).toBe("180");
-    expect(within(timers).getByRole("checkbox", { name: /Play a sound/ }).checked).toBe(true);
+    expect(within(timers).getByRole("checkbox", { name: /Vibrate for the last 3 seconds/ }).checked).toBe(true);
   });
 
   it("before migration 004: medium rest and warm-up counts are kept on the device, then synced", async () => {
@@ -206,13 +206,59 @@ describe("no rest timer once the workout is done", () => {
     });
     renderAt("/schedule?view=daily&live=1");
     const live = await screen.findByRole("dialog", { name: "Quick — live workout" }, { timeout: 4000 });
-    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
     expect(await screen.findByRole("dialog", { name: /rest$/ })).toBeTruthy();
-    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
-    fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
     // Last set: the timer closes and the finish prompt appears instead
     expect(await screen.findByText("Done with your workout?")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: /rest$/ })).toBeNull();
     expect(screen.queryByRole("timer")).toBeNull();
+  });
+});
+
+describe("workout in progress + timing", () => {
+  const U = "33333333-3333-3333-3333-333333333333";
+  const fixture = (schedule) =>
+    loadSandboxFixture({
+      user: { id: U, email: "timing@example.com", created_at: "2026-01-01T00:00:00Z" },
+      tables: {
+        profiles: [{ id: U, settings: { onboardedAt: "2026-01-01", restTimerAuto: false } }],
+        exercises: [{ id: "p", user_id: U, name: "Pullups", format_id: "bodyweight", bodyweight: true, same_weight: false }],
+        workouts: [{ id: "w", user_id: U, name: "Quick", exerciseIds: ["p"], format_overrides: {} }],
+        schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false, ...schedule }],
+      },
+    });
+
+  it("checking a set starts the clock and shows a bar on other pages", async () => {
+    fixture({});
+    renderAt("/schedule?view=daily");
+    const box = await screen.findByRole("checkbox", { name: "Set 1 of Pullups" }, { timeout: 4000 });
+    // No bar on the Schedule page itself
+    fireEvent.click(box);
+    expect(document.querySelector("[data-active-workout]")).toBeNull();
+    await waitFor(() => expect(sandboxTable("schedules")[0].started_at).toBeTruthy());
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Home" }));
+    const open = await screen.findByRole("button", { name: /Workout in progress: Quick, 1 of 3 sets/ });
+    expect(open.getAttribute("aria-label")).toMatch(/Next: Pullups/);
+    fireEvent.click(screen.getByRole("button", { name: "Resume live workout" }));
+    expect(await screen.findByRole("dialog", { name: "Quick — live workout" })).toBeTruthy();
+  });
+
+  it("live view: Edit exercise opens the same exercise card", async () => {
+    fixture({});
+    renderAt("/schedule?view=daily&live=1");
+    const live = await screen.findByRole("dialog", { name: "Quick — live workout" }, { timeout: 4000 });
+    fireEvent.click(within(live).getByRole("button", { name: "Edit Pullups" }));
+    const sheet = await screen.findByRole("dialog", { name: "Edit exercise" });
+    expect(within(sheet).getByRole("heading", { name: "Pullups", level: 4 })).toBeTruthy();
+    expect(within(sheet).getByRole("tab", { name: "Advanced" })).toBeTruthy();
+  });
+
+  it("a finished workout shows how long it took", async () => {
+    fixture({ completed: true, started_at: "2026-11-30T09:00:00Z", completed_at: "2026-11-30T10:05:00Z" });
+    renderAt("/schedule?view=daily");
+    expect(await screen.findByText(/Took 1h 05m/, {}, { timeout: 4000 })).toBeTruthy();
+    expect(document.querySelector("[data-active-workout]")).toBeNull();
   });
 });

@@ -11,14 +11,14 @@ import Sheet from "./Sheet";
 import WorkoutPicker from "./WorkoutPicker";
 import WeightInput from "./WeightInput";
 import PlateCalculator from "./PlateCalculator";
+import ExerciseCard from "./ExerciseCard";
 import { isBarbellExercise } from "../lib/barbell";
 import RestScreen from "./RestScreen";
 import LiveWorkout, { setText } from "./LiveWorkout";
 import SortableList from "./SortableList";
-import { restAfterSet, getRestTimer, restSecondsFromSettings } from "../lib/rest";
-import { unlockAudio } from "../lib/sound";
+import { restAfterSet, getRestTimer, restSecondsFromSettings, isFullRestAfterWarmup } from "../lib/rest";
+import { estimateSecondsForItems, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
 import { hapticTap } from "../lib/native";
-import { estimateSecondsForItems, formatDuration } from "../lib/stats";
 
 const readJSON = (k, fallback) => {
   try {
@@ -77,6 +77,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     setScheduleWorkout,
     updateExerciseFields,
     updateSettings,
+    startedAtFor,
+    markWorkoutStarted,
   } = useWorkout();
 
   const date = weekDays[currentDayIndex];
@@ -91,6 +93,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const isFuture = startOfDay(date) > today;
   const isToday = !isPast && !isFuture;
   const locked = isPast || isCompleted || isFuture;
+  // A finished workout looks the same today as it will on later days: subtle green / red, no glow
+  const review = isPast || isCompleted;
   const storageKey = `workout-${key}-${workoutId}`;
 
   const [completedSets, setCompletedSets] = useState({});
@@ -98,6 +102,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const [tested, setTested] = useState({}); // exerciseId -> new 1RM on test days
   const [rmModal, setRmModal] = useState(null); // { exercise, basis, value, test }
   const [plateFor, setPlateFor] = useState(null);
+  const [editingId, setEditingId] = useState(null); // live view: edit an exercise without leaving
   const [showComplete, setShowComplete] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [restRequest, setRestRequest] = useState(null);
@@ -105,7 +110,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const [params, setParams] = useSearchParams();
   const [live, setLive] = useState(false);
   const [resting, setResting] = useState(false);
-  const soundOn = settings.restSound !== false;
+  const buzzOn = settings.restSound !== false; // "restSound" now means vibrate (no sound)
 
   // Exercises with their plan for this day, in the workout's saved order
   const baseItems = useMemo(() => {
@@ -186,10 +191,10 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
   const toggleSet = (exerciseId, i) => {
     if (locked) return;
-    unlockAudio(); // browsers only allow timer sounds after a tap
     if (!completedSets[`${exerciseId}-${i}`]) hapticTap();
     const k = `${exerciseId}-${i}`;
     const next = { ...completedSets, [k]: !completedSets[k] };
+    if (next[k] && isToday) markWorkoutStarted?.(key); // the clock starts with the first set
     setCompletedSets(next);
     writeJSON(storageKey, next);
     const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
@@ -204,7 +209,10 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       const item = items.find((it) => it.exercise.id === exerciseId);
       const upcoming = nextOpenSet(next);
       if (item && upcoming) {
-        const { timer, seconds } = restAfterSet(item.exercise, item.plan[i], settings);
+        const { timer, seconds } = restAfterSet(item.exercise, item.plan[i], settings, {
+          nextSet: item.plan[i + 1] || null,
+          fullRest: isFullRestAfterWarmup(item.exercise, settings, big3ExerciseIds(exercises, settings)),
+        });
         const weight = upcoming.it.source === "test" && upcoming.j === upcoming.it.format.attemptIndex ? attemptWeight(upcoming.it.exercise) : null;
         setResting(true); // hold the live view on this set until rest is over
         setRestRequest({
@@ -289,6 +297,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     setRmModal({ exercise, basis, value: String(value), test: false });
   };
 
+  // How long a finished workout took (first set -> Finish)
+  const tookMinutes = isCompleted ? workoutDurationMinutes(entry, startedAtFor?.(key)) : null;
+
   const dayLabel = date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
   // Time left, from the real sets + the user's rest timers
@@ -303,6 +314,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   useEffect(() => {
     if (params.get("live") && workout && !locked) {
       setLive(true);
+      markWorkoutStarted?.(key);
       params.delete("live");
       setParams(params, { replace: true });
     }
@@ -317,8 +329,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         request={restRequest}
         hidden={isCompleted || showComplete}
         compact={!live}
-        sound={soundOn}
-        onToggleSound={() => updateSettings({ restSound: !soundOn }, { silent: true })}
+        buzz={buzzOn}
         onOpenChange={setResting}
       />
       {live && workout && (
@@ -331,6 +342,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           onToggle={toggleSet}
           onClose={() => setLive(false)}
           onUpdateWeight={openUpdateWeight}
+          onEditExercise={(ex) => setEditingId(ex.id)}
           attemptWeight={attemptWeight}
           prIncrements={prIncrements}
           onChoosePr={choosePr}
@@ -379,6 +391,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             </button>
           </div>
         )}
+      </Sheet>
+      <Sheet open={!!editingId} onClose={() => setEditingId(null)} title="Edit exercise" wide>
+        {editingId && exercises.find((e) => e.id === editingId) && <ExerciseCard exercise={exercises.find((e) => e.id === editingId)} defaultExpanded />}
       </Sheet>
       <Sheet open={plateFor !== null} onClose={() => setPlateFor(null)} title={plateFor !== null ? `Load ${formatWeight(plateFor, settings)}` : ""}>
         {plateFor !== null && <PlateCalculator weight={plateFor} />}
@@ -431,6 +446,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               </h4>
               <p className="text-sm text-gray-dark">
                 {doneSets}/{totalSets} sets
+                {tookMinutes ? ` · Took ${formatDuration(tookMinutes)}` : ""}
                 {isDeload ? ` · Deload (−${deloadPercent(settings.deloadPct)}%)` : ""}
                 {minutesLeft > 0 && !isCompleted ? ` · ~${formatDuration(minutesLeft)}${isToday && doneSets > 0 ? " left" : ""}` : ""}
                 {finishAt && isToday && !isCompleted ? ` · done ≈ ${finishAt}` : ""}
@@ -462,7 +478,14 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
           {/* Live view: lyrics-style, one set at a time */}
           {!isPast && !isCompleted && (
-            <button onClick={() => { unlockAudio(); setLive(true); }} disabled={isFuture} className="btn w-full flex items-center justify-center gap-2 disabled:opacity-50">
+            <button
+              onClick={() => {
+                setLive(true);
+                markWorkoutStarted?.(key);
+              }}
+              disabled={isFuture}
+              className="btn w-full flex items-center justify-center gap-2 disabled:opacity-50"
+            >
               <Play className="w-4 h-4" /> {doneSets > 0 ? "Resume live workout" : "Start live workout"}
             </button>
           )}
@@ -473,11 +496,11 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           )}
 
           {/* Progress bar */}
-          <div className={`h-2 rounded-full overflow-hidden ${isPast ? "bg-danger/40" : "bg-gray-light"}`} role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label="Sets completed">
+          <div className={`h-2 rounded-full overflow-hidden ${review ? "bg-danger/40" : "bg-gray-light"}`} role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label="Sets completed">
             <div
               className="h-full transition-all"
               style={
-                isPast
+                review
                   ? { background: "rgb(var(--c-success))", width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }
                   : { background: "var(--brand-gradient)", boxShadow: "0 0 10px rgb(var(--c-glow) / 0.5)", width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }
               }
@@ -521,14 +544,14 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               complete: { label: "Complete", pill: "bg-success/15 text-success", ring: "ex-complete", bar: "transparent", head: "ex-complete-fill", body: "ex-complete-fill" },
               missed: { label: prog.done ? `${prog.done}/${prog.total} · missed` : "Missed", pill: "bg-danger/15 text-danger", ring: "ex-missed", bar: "rgb(var(--c-success))", head: "ex-missed-fill", body: "ex-missed-fill" },
             };
-            const STATUS = isPast ? PAST[status === "complete" ? "complete" : "missed"] : {
+            const STATUS = review ? PAST[status === "complete" ? "complete" : "missed"] : {
               complete: { label: "Complete", pill: "bg-on-accent/20 text-on-accent", ring: open ? "ex-complete" : "border-transparent", bar: "transparent" },
               partial: { label: `${prog.done}/${prog.total} sets`, pill: "bg-primary/15 text-primary", ring: "border-primary/50", bar: "var(--brand-gradient)" },
               missed: { label: prog.done ? `${prog.done}/${prog.total} · missed` : "Missed", pill: "bg-danger/15 text-danger", ring: "border-danger/40", bar: "rgb(var(--c-danger))" },
               todo: { label: `${prog.total} sets`, pill: "bg-gray-light text-gray-dark", ring: "border-gray", bar: "transparent" },
             }[status];
             const done = status === "complete";
-            const solid = done && !isPast; // today's finished exercise: solid green header
+            const solid = done && !review; // finished exercise in a workout still going: solid green header
 
             return (
               <section
@@ -552,16 +575,16 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                         ? "bg-on-accent/20 text-on-accent"
                         : done
                         ? "bg-success text-on-accent"
-                        : isPast
+                        : review
                         ? "border-2 border-danger text-danger"
                         : status === "partial"
                         ? "border-2 border-primary text-primary"
                         : "border border-gray text-gray-dark"
                     }`}
                     style={
-                      isPast && !done && prog.done
+                      review && !done && prog.done
                         ? { background: `conic-gradient(rgb(var(--c-success) / 0.35) ${(prog.done / prog.total) * 360}deg, transparent 0)` }
-                        : status === "partial" && !isPast
+                        : status === "partial" && !review
                         ? { background: `conic-gradient(rgb(var(--c-primary) / 0.25) ${(prog.done / prog.total) * 360}deg, transparent 0)` }
                         : undefined
                     }
@@ -592,13 +615,13 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 </div>
                 {/* Thin per-exercise progress line under the header (the green fill says it all once complete) */}
                 {!done && (
-                  <div className={`mx-4 h-0.5 rounded-full overflow-hidden ${isPast ? "bg-danger/40" : "bg-gray-light"}`} aria-hidden>
+                  <div className={`mx-4 h-0.5 rounded-full overflow-hidden ${review ? "bg-danger/40" : "bg-gray-light"}`} aria-hidden>
                     <div className="h-full transition-all" style={{ width: `${(prog.done / prog.total) * 100}%`, background: STATUS.bar }} />
                   </div>
                 )}
 
                 {open && (
-                <div id={bodyId} className={`px-4 pt-3 pb-4 ${isPast ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
+                <div id={bodyId} className={`px-4 pt-3 pb-4 ${review ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
                 <div className="flex items-center justify-between gap-3 mb-2">
                   {(() => {
                     const t = getRestTimer(exercise);
@@ -657,8 +680,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                           </li>
                         )}
                         <li
-                          data-set-status={isPast ? (checked ? "done" : "missed") : undefined}
-                          className={`flex items-center gap-3 ${fade ? "opacity-40" : ""} ${isPast ? `rounded-md px-2 -mx-2 ${checked ? "bg-success/10" : "bg-danger/10"}` : ""}`}
+                          data-set-status={review ? (checked ? "done" : "missed") : undefined}
+                          className={`flex items-center gap-3 ${fade ? "opacity-40" : ""} ${review ? `rounded-md px-2 -mx-2 ${checked ? "bg-success/10" : "bg-danger/10"}` : ""}`}
                         >
                           <input
                             type="checkbox"
