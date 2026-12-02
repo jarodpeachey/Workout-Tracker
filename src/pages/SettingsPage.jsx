@@ -15,7 +15,8 @@ import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
 import OneRMTestSettings from "../components/OneRMTestSettings";
 import { THEMES, getThemePref, applyTheme, ACCENTS, getAccentPref, applyAccent } from "../lib/theme";
-import { restSecondsFromSettings } from "../lib/rest";
+import { restSecondsFromSettings, FULL_REST_POLICIES, DEFAULT_FULL_REST_POLICY } from "../lib/rest";
+import { MAX_WARMUPS } from "../lib/formats";
 import Sheet from "../components/Sheet";
 import Section, { SettingsSearchContext } from "../components/SettingsSection";
 
@@ -23,7 +24,7 @@ import Section, { SettingsSearchContext } from "../components/SettingsSection";
 // Settings tabs: [id, label, icon, section ids inside it (for #hash deep links)]
 export const SETTINGS_TABS = [
   ["training", "Training", Dumbbell, ["training", "big3", "onerm", "history"]],
-  ["workouts", "Workouts & timers", Timer, ["timers", "formats"]],
+  ["workouts", "Workouts & timers", Timer, ["timers", "warmups", "formats"]],
   ["display", "Display & appearance", Palette, ["appearance", "color-theme"]],
   ["account", "Account & billing", UserRound, ["account", "billing", "sandbox", "danger"]],
 ];
@@ -503,7 +504,7 @@ const SettingsPage = () => {
           <Section
             id="timers"
             title="Rest timers"
-            keywords="rest timer timers sound vibrate countdown warm-up light medium heavy break"
+            keywords="rest timer timers vibrate vibration buzz countdown warm-up light medium heavy break"
             description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page), and any 1–3 rep set at 85%+ automatically gets heavy rest."
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -533,12 +534,59 @@ const SettingsPage = () => {
               </label>
               <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
                 <input type="checkbox" checked={prefs.restSound !== false} onChange={(e) => setPrefs({ ...prefs, restSound: e.target.checked })} className="w-5 h-5" />
-                Play a sound (and vibrate) for the last 3 seconds and when rest is over
+                Vibrate for the last 3 seconds and when rest is over (no sound, so your music keeps playing)
               </label>
             </div>
             <button className="btn btn-sm mt-4" onClick={savePrefs}>
               Save timers
             </button>
+          </Section>
+
+          <Section
+            id="warmups"
+            title="Warm-ups"
+            keywords="warm up warmup warm-ups ramp sets default rest full rest last warm-up big 3"
+            description="Defaults for every exercise. Each exercise can still change these in its Basics and Advanced tabs."
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="default-warmups" className="block mb-1">
+                  Warm-up sets
+                </label>
+                <select
+                  id="default-warmups"
+                  value={settings.defaultWarmups === null || settings.defaultWarmups === undefined || settings.defaultWarmups === "" ? "" : String(settings.defaultWarmups)}
+                  onChange={(e) => updateSettings({ defaultWarmups: e.target.value === "" ? null : Number(e.target.value) })}
+                  className="w-full"
+                >
+                  <option value="">Each format's own number</option>
+                  {Array.from({ length: MAX_WARMUPS + 1 }, (_, n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? "No warm-ups" : `${n} warm-up${n === 1 ? "" : "s"}`}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-dark mt-1">For exercises that haven't picked their own. Fewer drops the lightest; more adds lighter ramp-up sets.</p>
+              </div>
+              <div>
+                <label htmlFor="full-rest-policy" className="block mb-1">
+                  Full rest after the last warm-up
+                </label>
+                <select
+                  id="full-rest-policy"
+                  value={settings.fullRestAfterWarmupPolicy || DEFAULT_FULL_REST_POLICY}
+                  onChange={(e) => updateSettings({ fullRestAfterWarmupPolicy: e.target.value })}
+                  className="w-full"
+                >
+                  {FULL_REST_POLICIES.map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-dark mt-1">Rest the full working rest before your first working set, instead of the short warm-up rest.</p>
+              </div>
+            </div>
           </Section>
 
           <FormatsSection />

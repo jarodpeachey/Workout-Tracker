@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Project 1,000 — Strength Training Tracker</title>
+    <meta name="description" content="The no-BS strength app that calculates every set from your maxes and tracks your road to the 1,000 lb club: bench + squat + deadlift." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="/" />
+    <meta name="theme-color" content="#070b14" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // Apply the saved appearance before first paint (see src/lib/theme.js). Dark by default.
+      var t = "dark";
+      try {
+        var saved = localStorage.getItem("p1k-theme");
+        if (saved === "light" || saved === "dark" || saved === "system") t = saved;
+      } catch (e) {}
+      document.documentElement.setAttribute("data-theme", t);
+      try {
+        var accent = localStorage.getItem("p1k-accent");
+        if (accent && accent !== "glow" && /^(ember|violet|ocean|steel)$/.test(accent)) document.documentElement.setAttribute("data-accent", accent);
+      } catch (e) {}
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Project 1K" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- Link previews (iMessage, Instagram, TikTok, Facebook, Slack, Discord, X). Previewers do not run JS. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Project 1,000" />
+    <meta property="og:title" content="Project 1,000 — Every set calculated. Every PR tracked." />
+    <meta property="og:description" content="The no-BS strength app. Enter your maxes once and every set is calculated for you. Track your road to the 1,000 lb club." />
+    <meta property="og:url" content="/" />
+    <meta property="og:image" content="/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Project 1,000: the strength app that calculates every set, shown on a phone with a Big 3 total of 985 of 1,000 lbs." />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Project 1,000 — Every set calculated. Every PR tracked." />
+    <meta name="twitter:description" content="The no-BS strength app. Enter your maxes once and every set is calculated for you." />
+    <meta name="twitter:image" content="/og.png" />
+    <meta name="twitter:image:alt" content="Project 1,000 app on a phone, Big 3 total 985 of 1,000 lbs." />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Project 1,000",
+        "url": "/",
+        "image": "/og.png",
+        "applicationCategory": "HealthApplication",
+        "applicationSubCategory": "Strength training tracker",
+        "operatingSystem": "Web, iOS, Android",
+        "browserRequirements": "Requires JavaScript",
+        "description": "Strength training tracker that calculates every set from your maxes and tracks your bench, squat and deadlift toward the 1,000 lb club.",
+        "offers": { "@type": "Offer", "price": "3.99", "priceCurrency": "USD", "description": "14-day free trial" }
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="/assets/index-BRBmmn1E.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/react-BqgKaNw4.js">
+    <link rel="modulepreload" crossorigin href="/assets/supabase-CRHRt2Ih.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-CNFCPT0a.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

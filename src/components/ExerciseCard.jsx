@@ -12,6 +12,8 @@ import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverri
 import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
 import { guessBarbell, isBarbellExercise } from "../lib/barbell";
+import { isFullRestAfterWarmup, fullRestPolicyDefault, REST_TIER_LABELS, getRestTimer } from "../lib/rest";
+import { big3ExerciseIds } from "../lib/stats";
 
 /** Local input state that saves after a pause or on blur. */
 const useAutosave = (value, save, delay = 1200) => {
@@ -87,8 +89,47 @@ const BarbellToggle = ({ exercise }) => {
   );
 };
 
-const ExerciseCard = ({ exercise }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+/** Advanced: rest the full working rest after the last warm-up (default on for the Big 3). */
+const FullRestToggle = ({ exercise }) => {
+  const { settings, updateSettings, exercises } = useWorkout();
+  const big3 = big3ExerciseIds(exercises, settings);
+  const on = isFullRestAfterWarmup(exercise, settings, big3);
+  const chosen = typeof settings?.fullRestAfterWarmup?.[exercise.id] === "boolean";
+  const auto = fullRestPolicyDefault(exercise, settings, big3);
+  const save = (value) => {
+    const next = { ...(settings.fullRestAfterWarmup || {}) };
+    if (value === null) delete next[exercise.id];
+    else next[exercise.id] = value;
+    updateSettings({ fullRestAfterWarmup: next }, { silent: true });
+  };
+  const tier = REST_TIER_LABELS[getRestTimer(exercise)]?.toLowerCase() || "working rest";
+  return (
+    <div className="rounded-lg border border-gray-light p-3">
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={on} onChange={(e) => save(e.target.checked)} className="w-5 h-5 mt-0.5" />
+        <span>
+          <span className="font-medium">Full rest after the last warm-up</span>
+          <span className="block text-xs text-gray-dark">Before your first working set, rest the full {tier} instead of the short warm-up rest.</span>
+        </span>
+      </label>
+      <p className="text-xs text-gray-dark mt-2 ml-8">
+        {chosen ? (
+          <>
+            Set by you.{" "}
+            <button type="button" className="underline hover:text-black" onClick={() => save(null)}>
+              Use the default ({auto ? "on" : "off"})
+            </button>
+          </>
+        ) : (
+          "Default from Settings → Warm-ups (on for the Big 3)."
+        )}
+      </p>
+    </div>
+  );
+};
+
+const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [tab, setTab] = useState("basics");
   const { workouts, customFormats, settings, updateExerciseFields, setExerciseFormat, deleteExercise, getPlan } = useWorkout();
@@ -184,6 +225,7 @@ const ExerciseCard = ({ exercise }) => {
             {tab === "advanced" ? (
               <>
                 <BarbellToggle exercise={exercise} />
+                <FullRestToggle exercise={exercise} />
                 <SetOverridesEditor exercise={exercise} />
               </>
             ) : (

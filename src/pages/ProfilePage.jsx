@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Flame, Percent, Trophy } from "lucide-react";
+import { CheckCircle2, Flame, Percent, Trophy, Clock } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase } from "../utils/supabaseClient";
-import { getConsistencyStats, scheduleDateOf, SHOW_COMPLETION_STATS, countSetsByCategory } from "../lib/stats";
+import { getConsistencyStats, scheduleDateOf, SHOW_COMPLETION_STATS, countSetsByCategory, timeTrainingStats, workoutDurationMinutes, formatDuration, SET_RANGES } from "../lib/stats";
 import CategorySetsChart from "../components/CategorySetsChart";
 import { formatWeight } from "../lib/settings";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
@@ -22,7 +22,7 @@ const Tile = ({ icon: Icon, label, value, sub }) => (
 );
 
 const ProfilePage = () => {
-  const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser, getPlan } = useWorkout();
+  const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser, getPlan, startedAtFor } = useWorkout();
   const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
   const [selectedId, setSelectedId] = useState(null);
   const [sessions, setSessions] = useState({});
@@ -96,12 +96,22 @@ const ProfilePage = () => {
     [schedule, sessions, workouts, exercises, getPlan, setRange, withWarmups]
   );
 
+  // Time training (same range as the sets chart)
+  const time = useMemo(() => timeTrainingStats({ schedule, startedAtFor, range: setRange }), [schedule, startedAtFor, setRange]);
+  const rangeLabel = SET_RANGES.find(([k]) => k === setRange)?.[3] || "";
+
   return (
     <div className="max-w-4xl mx-auto p-4 pt-6 space-y-5">
       <h2>Progress</h2>
 
       <div className={`grid gap-3 ${SHOW_COMPLETION_STATS ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1 sm:grid-cols-2"}`}>
         <Tile icon={Trophy} label="Big 3 total" value={big3.total ? formatWeight(big3.total, settings) : "—"} sub={big3.gained ? `${big3.gained > 0 ? "+" : ""}${big3.gained} since start` : null} />
+        <Tile
+          icon={Clock}
+          label="Time training"
+          value={time.total ? formatDuration(time.total) : "—"}
+          sub={time.count ? `${rangeLabel} · ${time.count} workout${time.count === 1 ? "" : "s"} · avg ${formatDuration(time.average)}` : `${rangeLabel} · timed from your first set to Finish`}
+        />
         {SHOW_COMPLETION_STATS && (
           <>
             <Tile icon={CheckCircle2} label="Completed" value={stats.totalCompleted} sub="workouts" />
@@ -199,6 +209,7 @@ const ProfilePage = () => {
               const date = scheduleDateOf(r);
               const w = workouts.find((x) => x.id === r.workout_id);
               const s = sessions[date];
+              const took = workoutDurationMinutes(r, r.started_at || startedAtFor?.(date));
               return (
                 <li key={date} className="py-3">
                   <details>
@@ -206,6 +217,7 @@ const ProfilePage = () => {
                       <span>
                         <span className="font-medium">{w?.name || "Deleted workout"}</span>
                         {r.deload && <span className="text-xs text-gray-dark"> · deload</span>}
+                        {took && <span className="text-xs text-gray-dark"> · {formatDuration(took)}</span>}
                       </span>
                       <span className="text-sm text-gray-dark">
                         {new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}

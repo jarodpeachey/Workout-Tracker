@@ -98,6 +98,7 @@ export const WorkoutProvider = ({ children }) => {
     workoutColumns: true,
     migration004: true,
     schedulesPerUser: true,
+    startedAt: true, // schedules.started_at (migration 006)
   });
   const [pendingCount, setPendingCount] = useState(0); // changes saved on this device, waiting for a migration
   // Migration columns the database doesn't have yet, per table (see pendingSync)
@@ -623,6 +624,44 @@ export const WorkoutProvider = ({ children }) => {
     }
   };
 
+  // ---------------------------------------------------------------------------
+  // Workout timing: when the first set is checked (or live view starts) we note
+  // the time; finishing sets completed_at. Duration = completed_at - started_at.
+  // schedules.started_at comes from migration 006; until it runs, the start time
+  // is kept on this device only.
+  // ---------------------------------------------------------------------------
+  const startedKey = (dateKey) => `p1k-started-${dateKey}`;
+  const startedAtFor = useCallback(
+    (dateKey) => {
+      const row = schedule[dateKey];
+      if (row?.started_at) return row.started_at;
+      try {
+        return localStorage.getItem(startedKey(dateKey)) || null;
+      } catch {
+        return null;
+      }
+    },
+    [schedule]
+  );
+
+  const markWorkoutStarted = async (dateKey) => {
+    const row = schedule[dateKey];
+    if (!row || row.completed || startedAtFor(dateKey)) return;
+    const at = new Date().toISOString();
+    try {
+      localStorage.setItem(startedKey(dateKey), at);
+    } catch {
+      /* storage unavailable */
+    }
+    setSchedule((prev) => (prev[dateKey] ? { ...prev, [dateKey]: { ...prev[dateKey], started_at: at } } : prev));
+    if (!schemaStatus.startedAt || !userId) return;
+    const { error } = await supabase.from("schedules").update({ started_at: at }).match(scheduleMatch(dateKey));
+    if (error) {
+      if (isMissingSchemaError(error)) setSchemaStatus((st) => ({ ...st, startedAt: false }));
+      else console.error("markWorkoutStarted", error);
+    }
+  };
+
   const setDeload = async (dateKey, deload) => {
     const before = schedule[dateKey];
     setSchedule((prev) => (prev[dateKey] ? { ...prev, [dateKey]: { ...prev[dateKey], deload } } : prev));
@@ -761,8 +800,8 @@ export const WorkoutProvider = ({ children }) => {
   // ---------------------------------------------------------------------------
   const getPlan = useCallback(
     (exercise, { workout = null, deload = false } = {}) =>
-      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest }),
-    [customFormats, settings.rounding, settings.oneRMTest, settings.deloadPct]
+      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups }),
+    [customFormats, settings.rounding, settings.oneRMTest, settings.deloadPct, settings.defaultWarmups]
   );
 
   // Everything the UI lists is alphabetical. (A workout's own exercise order and
@@ -832,6 +871,8 @@ export const WorkoutProvider = ({ children }) => {
         clearSchedule,
         setScheduleWorkout,
         setDeload,
+        startedAtFor,
+        markWorkoutStarted,
         saveSession,
         // formats
         addFormat,

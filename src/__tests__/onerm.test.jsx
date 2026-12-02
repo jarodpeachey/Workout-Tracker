@@ -117,7 +117,7 @@ describe("live view: finishing", () => {
     });
     renderAt("/schedule?view=daily&live=1");
     const live = await screen.findByRole("dialog", { name: "Quick — live workout" }, { timeout: 4000 });
-    for (let i = 0; i < 3; i++) fireEvent.click(within(live).getByRole("button", { name: /^Done$/ }));
+    for (let i = 0; i < 3; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
     // Close the auto prompt, then use the player's own Finish button
     fireEvent.click(await screen.findByRole("button", { name: "Not yet" }));
     fireEvent.click(within(live).getByRole("button", { name: /Finish workout/ }));

@@ -422,7 +422,10 @@ export const buildPlan = (format, exercise, { rounding = 5, deload = false, delo
   const notes = format.usesNotes ? exercise?.set_notes || exercise?.target_reps || "" : "";
   return (format.sets || []).map((set) => {
     let weight = null;
-    if (format.basis !== "none" && basisValue !== null) {
+    if (format.basis !== "none" && set.weight !== undefined && set.weight !== null && set.weight !== "" && Number(set.weight) > 0) {
+      // A warm-up with a weight typed in (Advanced tab): fixed, not a % and not deloaded
+      weight = Number(set.weight);
+    } else if (format.basis !== "none" && basisValue !== null) {
       weight = format.basis === "weight" && Number(set.pct) === 100
         ? basisValue
         : roundTo((basisValue * Number(set.pct)) / 100, rounding);
@@ -434,6 +437,7 @@ export const buildPlan = (format, exercise, { rounding = 5, deload = false, delo
       pct: Number(set.pct),
       kind: set.kind || "work",
       notes,
+      ...(set.weight !== undefined && set.weight !== null && set.weight !== "" ? { fixedWeight: true } : {}),
     };
   });
 };
@@ -487,6 +491,48 @@ export const applySetOverrides = (format, exercise) => {
     }),
   };
 };
+
+// ---------------------------------------------------------------------------
+// Warm-up tweaks, applied AFTER the warm-up count (so they also cover warm-ups
+// the count added). exercises.set_overrides["warmups:<format id>"] =
+//   [ { pct?, reps?, weight? } | null, ... ] index-aligned with the final
+// leading warm-ups. `weight` is a fixed weight that replaces the %.
+// (Kept apart from the format-aligned overrides above so existing tweaks never shift.)
+// ---------------------------------------------------------------------------
+export const warmupOverrideKey = (formatId) => `warmups:${formatId}`;
+
+export const getWarmupOverrides = (exercise, formatId) => getSetOverrides(exercise, warmupOverrideKey(formatId));
+
+const has = (v) => v !== undefined && v !== null && v !== "";
+
+export const applyWarmupOverrides = (format, exercise, formatId = format?.id) => {
+  const list = getWarmupOverrides(exercise, formatId);
+  if (!list.some(Boolean) || !format?.sets) return format;
+  return {
+    ...format,
+    customized: true,
+    sets: format.sets.map((set, i) => {
+      const o = list[i];
+      if (!o || set.kind !== "warmup") return set;
+      return {
+        ...set,
+        ...(has(o.pct) ? { pct: Number(o.pct) } : {}),
+        ...(has(o.reps) ? { reps: o.reps } : {}),
+        ...(has(o.weight) && Number(o.weight) > 0 ? { weight: Number(o.weight) } : {}),
+      };
+    }),
+  };
+};
+
+/** The exercise with the account-wide default warm-up count when it hasn't picked its own. */
+export const withDefaultWarmups = (exercise, defaultWarmups) => {
+  if (has(exercise?.warmup_sets) || !has(defaultWarmups)) return exercise;
+  return { ...exercise, warmup_sets: Number(defaultWarmups) };
+};
+
+/** Format tweaks -> warm-up count -> warm-up tweaks: the sets this exercise actually does. */
+export const prepareFormat = (format, exercise, { defaultWarmups = null } = {}) =>
+  applyWarmupOverrides(applyWarmupCount(applySetOverrides(format, exercise), withDefaultWarmups(exercise, defaultWarmups)), exercise, format?.id);
 
 /** Formats this exercise can run in: its own, workout overrides, and 1RM test days. */
 export const formatsUsedBy = (exercise, workouts = [], customFormats = [], testConfig = null) => {
@@ -555,15 +601,13 @@ export const applyWarmupCount = (format, exercise) => {
 };
 
 /** Plan for an exercise inside a workout (resolves overrides, 1RM test days, deload). */
-export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false, deloadPct = DEFAULT_DELOAD_PCT, testConfig = null } = {}) => {
+export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false, deloadPct = DEFAULT_DELOAD_PCT, testConfig = null, defaultWarmups = null } = {}) => {
   const resolved = resolveFormat(exercise, { workout, customFormats, testConfig });
   const isTest = resolved.format.id === ONE_RM_TEST_FORMAT.id;
   // Per-set % tweaks are index-aligned to the format, so they go first. A 1RM
   // test's warm-up count comes from the 1RM test settings, not the exercise.
-  const format = isTest
-    ? applySetOverrides(resolved.format, exercise)
-    : applyWarmupCount(applySetOverrides(resolved.format, exercise), exercise);
-  const baseFormat = applyWarmupCount(applySetOverrides(resolved.baseFormat, exercise), exercise);
+  const format = isTest ? applySetOverrides(resolved.format, exercise) : prepareFormat(resolved.format, exercise, { defaultWarmups });
+  const baseFormat = prepareFormat(resolved.baseFormat, exercise, { defaultWarmups });
   return {
     format,
     baseFormat,

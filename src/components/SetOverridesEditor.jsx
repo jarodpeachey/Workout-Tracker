@@ -1,34 +1,73 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
-import { formatsUsedBy, getSetOverrides, applySetOverrides, buildPlan, SET_KINDS, BASES } from "../lib/formats";
+import {
+  formatsUsedBy,
+  getSetOverrides,
+  getWarmupOverrides,
+  warmupOverrideKey,
+  applyWarmupCount,
+  withDefaultWarmups,
+  prepareFormat,
+  countWarmups,
+  buildPlan,
+  SET_KINDS,
+  BASES,
+  ONE_RM_TEST_FORMAT,
+} from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 
-/** Keep only fields that differ from the format; trailing empties trimmed. */
-const compact = (rows, baseSets) => {
-  const out = rows.map((r, i) => {
-    const base = baseSets[i] || {};
-    const o = {};
-    if (r.pct !== "" && r.pct !== undefined && Number(r.pct) !== Number(base.pct)) o.pct = Number(r.pct);
-    if (r.reps !== "" && r.reps !== undefined && String(r.reps) !== String(base.reps ?? "")) o.reps = isNaN(Number(r.reps)) ? r.reps : Number(r.reps);
-    return Object.keys(o).length ? o : null;
-  });
+const has = (v) => v !== undefined && v !== null && v !== "";
+const num = (v) => (isNaN(Number(v)) ? v : Number(v));
+
+/** Trim trailing empties. */
+const trim = (list) => {
+  const out = [...list];
   while (out.length && !out[out.length - 1]) out.pop();
   return out;
 };
 
 /**
- * "Advanced" tab: change the % and reps of each set for this exercise only.
- * Saved per format in exercises.set_overrides, so each format keeps its own tweaks.
+ * "Advanced" tab: change the %, reps (and, for warm-ups, a fixed weight) of each
+ * set for this exercise only. Shows the sets the exercise really does, including
+ * warm-ups added by its warm-up count.
+ *
+ * Saved per format in exercises.set_overrides:
+ *  - "<format id>": % / reps for sets that come from the format (index-aligned
+ *    with the format, same as before, so existing tweaks never move).
+ *  - "warmups:<format id>": fixed weights for warm-ups, and % / reps for the
+ *    extra warm-ups the count added (index-aligned with the final warm-ups).
  */
 const SetOverridesEditor = ({ exercise }) => {
   const { workouts, customFormats, settings, updateExerciseFields, schemaStatus } = useWorkout();
   const formats = useMemo(() => formatsUsedBy(exercise, workouts, customFormats, settings.oneRMTest), [exercise, workouts, customFormats, settings.oneRMTest]);
   const [formatId, setFormatId] = useState(formats[0]?.id);
   const format = formats.find((f) => f.id === formatId) || formats[0];
-  const saved = getSetOverrides(exercise, format?.id);
+  const isTest = format?.id === ONE_RM_TEST_FORMAT.id;
 
-  const toRows = () => (format?.sets || []).map((s, i) => ({ pct: saved[i]?.pct ?? s.pct, reps: saved[i]?.reps ?? s.reps ?? "" }));
+  // The sets as the exercise does them, before any of its own tweaks
+  const counted = useMemo(
+    () => (format && !isTest ? applyWarmupCount(format, withDefaultWarmups(exercise, settings.defaultWarmups)) : format),
+    [format, isTest, exercise, settings.defaultWarmups]
+  );
+  const have = countWarmups(format);
+  const shift = have - countWarmups(counted); // final index i -> format index i + shift (negative = added warm-up)
+  const formatIndex = (i) => i + shift;
+
+  const saved = getSetOverrides(exercise, format?.id);
+  const savedWarmups = getWarmupOverrides(exercise, format?.id);
+
+  const toRows = () =>
+    (counted?.sets || []).map((s, i) => {
+      const fi = formatIndex(i);
+      const base = fi >= 0 ? saved[fi] || {} : {};
+      const w = s.kind === "warmup" ? savedWarmups[i] || {} : {};
+      return {
+        pct: w.pct ?? base.pct ?? s.pct,
+        reps: w.reps ?? base.reps ?? s.reps ?? "",
+        weight: has(w.weight) ? String(w.weight) : "",
+      };
+    });
   const [rows, setRows] = useState(toRows);
   const dirty = useRef(false);
 
@@ -36,18 +75,49 @@ const SetOverridesEditor = ({ exercise }) => {
   useEffect(() => {
     if (!dirty.current) setRows(toRows());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [format?.id, JSON.stringify(saved)]);
+  }, [format?.id, counted?.sets?.length, JSON.stringify(saved), JSON.stringify(savedWarmups)]);
+
+  /** rows -> { base, warmups } lists to save */
+  const toOverrides = (list) => {
+    const base = format.sets.map((_, fi) => saved[fi] || null); // keep tweaks for sets not shown (dropped warm-ups)
+    const warmups = [];
+    list.forEach((r, i) => {
+      const ref = counted.sets[i];
+      const fi = formatIndex(i);
+      const pctChanged = has(r.pct) && Number(r.pct) !== Number(fi >= 0 ? format.sets[fi].pct : ref.pct);
+      const repsChanged = has(r.reps) && String(r.reps) !== String((fi >= 0 ? format.sets[fi].reps : ref.reps) ?? "");
+      const w = {};
+      if (fi >= 0) {
+        const o = {};
+        if (pctChanged) o.pct = Number(r.pct);
+        if (repsChanged) o.reps = num(r.reps);
+        base[fi] = Object.keys(o).length ? o : null;
+      } else {
+        if (pctChanged) w.pct = Number(r.pct);
+        if (repsChanged) w.reps = num(r.reps);
+      }
+      if (ref.kind === "warmup" && has(r.weight) && Number(r.weight) > 0) w.weight = Number(r.weight);
+      warmups[i] = Object.keys(w).length ? w : null;
+    });
+    return { base: trim(base), warmups: trim(warmups) };
+  };
+
+  const nextOverrides = (list) => {
+    const all = { ...(typeof exercise.set_overrides === "object" && exercise.set_overrides ? exercise.set_overrides : {}) };
+    const { base, warmups } = toOverrides(list);
+    if (base.length) all[format.id] = base;
+    else delete all[format.id];
+    if (warmups.length) all[warmupOverrideKey(format.id)] = warmups;
+    else delete all[warmupOverrideKey(format.id)];
+    return all;
+  };
 
   // Autosave shortly after edits
   useEffect(() => {
     if (!dirty.current || !format) return;
     const t = setTimeout(() => {
       dirty.current = false;
-      const all = { ...(typeof exercise.set_overrides === "object" && exercise.set_overrides ? exercise.set_overrides : {}) };
-      const c = compact(rows, format.sets);
-      if (c.length) all[format.id] = c;
-      else delete all[format.id];
-      updateExerciseFields(exercise.id, { set_overrides: all }, { silent: true });
+      updateExerciseFields(exercise.id, { set_overrides: nextOverrides(rows) }, { silent: true });
     }, 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,10 +125,10 @@ const SetOverridesEditor = ({ exercise }) => {
 
   if (!format) return null;
   const basis = BASES[format.basis];
-  const preview = buildPlan(applySetOverrides(format, { ...exercise, set_overrides: { [format.id]: compact(rows, format.sets) } }), exercise, {
-    rounding: settings.rounding,
-  });
-  const changed = compact(rows, format.sets).some(Boolean);
+  const draft = { ...exercise, set_overrides: nextOverrides(rows) };
+  const preview = buildPlan(isTest ? format : prepareFormat(format, draft, { defaultWarmups: settings.defaultWarmups }), exercise, { rounding: settings.rounding });
+  const { base: baseNow, warmups: warmupsNow } = toOverrides(rows);
+  const changed = baseNow.some(Boolean) || warmupsNow.some(Boolean);
   const edit = (i, patch) => {
     dirty.current = true;
     setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
@@ -67,7 +137,7 @@ const SetOverridesEditor = ({ exercise }) => {
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-dark">
-        Fine-tune the percentages and reps for <strong className="text-black">{exercise.name}</strong> only. Other exercises using the same format aren't affected.
+        Fine-tune the percentages and reps for <strong className="text-black">{exercise.name}</strong> only. Type a weight on a warm-up to use that exact weight. Other exercises using the same format aren't affected.
       </p>
       {!schemaStatus.formats && (
         <p className="text-xs bg-secondary/10 border border-secondary rounded-md px-3 py-2">Saving custom percentages needs the latest database update.</p>
@@ -86,7 +156,7 @@ const SetOverridesEditor = ({ exercise }) => {
               className={`px-3 py-1 rounded-full text-sm border ${f.id === format.id ? "chip-active" : "border-gray hover:bg-gray-light"}`}
             >
               {f.name}
-              {getSetOverrides(exercise, f.id).some(Boolean) ? " •" : ""}
+              {getSetOverrides(exercise, f.id).some(Boolean) || getWarmupOverrides(exercise, f.id).some(Boolean) ? " •" : ""}
             </button>
           ))}
         </div>
@@ -98,15 +168,20 @@ const SetOverridesEditor = ({ exercise }) => {
             <tr className="text-left text-gray-dark text-xs">
               <th className="font-normal py-1 pr-2">Set</th>
               <th className="font-normal py-1 pr-2">Reps</th>
-              {basis.field && <th className="font-normal py-1 pr-2">% of {basis.short}</th>}
+              {basis.field && <th className="font-normal py-1 pr-2">%<span className="hidden sm:inline"> of {basis.short}</span></th>}
               {basis.field && <th className="font-normal py-1 text-right">Weight</th>}
             </tr>
           </thead>
           <tbody>
-            {format.sets.map((set, i) => {
+            {counted.sets.map((set, i) => {
               const row = rows[i] || {};
-              const pctChanged = Number(row.pct) !== Number(set.pct);
-              const repsChanged = String(row.reps) !== String(set.reps ?? "");
+              const fi = formatIndex(i);
+              const ref = fi >= 0 ? format.sets[fi] : set;
+              const pctChanged = Number(row.pct) !== Number(ref.pct);
+              const repsChanged = String(row.reps) !== String(ref.reps ?? "");
+              const isWarmup = set.kind === "warmup";
+              const fixed = isWarmup && has(row.weight) && Number(row.weight) > 0;
+              const computed = preview[i]?.weight;
               return (
                 <tr key={i} className="border-t border-gray-light">
                   <td className="py-1.5 pr-2 whitespace-nowrap">
@@ -117,9 +192,9 @@ const SetOverridesEditor = ({ exercise }) => {
                     <input
                       aria-label={`Set ${i + 1} reps`}
                       value={row.reps ?? ""}
-                      placeholder={String(set.reps ?? "")}
+                      placeholder={String(ref.reps ?? "")}
                       onChange={(e) => edit(i, { reps: e.target.value })}
-                      className={`w-20 input-sm ${repsChanged ? "border-primary" : ""}`}
+                      className={`w-14 sm:w-20 input-sm ${repsChanged ? "border-primary" : ""}`}
                     />
                   </td>
                   {basis.field && (
@@ -131,13 +206,38 @@ const SetOverridesEditor = ({ exercise }) => {
                         min="1"
                         max="150"
                         value={row.pct ?? ""}
-                        placeholder={String(set.pct)}
+                        placeholder={String(ref.pct)}
+                        disabled={fixed}
+                        title={fixed ? "Using the weight you typed" : undefined}
                         onChange={(e) => edit(i, { pct: e.target.value })}
-                        className={`w-20 input-sm ${pctChanged ? "border-primary" : ""}`}
+                        className={`w-14 sm:w-20 input-sm disabled:opacity-40 ${pctChanged && !fixed ? "border-primary" : ""}`}
                       />
                     </td>
                   )}
-                  {basis.field && <td className="py-1.5 text-right tabular-nums">{preview[i]?.weight !== null && preview[i]?.weight !== undefined ? formatWeight(preview[i].weight, settings) : "—"}</td>}
+                  {basis.field && (
+                    <td className="py-1.5 text-right tabular-nums">
+                      {isWarmup ? (
+                        <span className="inline-flex items-center gap-1 justify-end">
+                          <input
+                            aria-label={`Set ${i + 1} weight`}
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="any"
+                            value={row.weight ?? ""}
+                            placeholder={fixed || computed === null || computed === undefined ? "" : String(computed)}
+                            onChange={(e) => edit(i, { weight: e.target.value })}
+                            className={`w-16 sm:w-20 input-sm text-right placeholder:text-gray-dark ${fixed ? "border-primary" : ""}`}
+                          />
+                          <span className="hidden sm:inline text-xs text-gray-dark w-6 text-left">{settings.units === "kg" ? "kg" : "lbs"}</span>
+                        </span>
+                      ) : computed !== null && computed !== undefined ? (
+                        formatWeight(computed, settings)
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -146,12 +246,18 @@ const SetOverridesEditor = ({ exercise }) => {
       </div>
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-xs text-gray-dark">Highlighted fields differ from {format.name}. The number of sets comes from the format.</p>
+        <p className="text-xs text-gray-dark">
+          Highlighted fields differ from {format.name}. Warm-up weights you type stay fixed when your max changes. The number of warm-ups is set in Basics.
+        </p>
         <button
           disabled={!changed}
           onClick={() => {
             dirty.current = true;
-            setRows(format.sets.map((s) => ({ pct: s.pct, reps: s.reps ?? "" })));
+            setRows(counted.sets.map((s, i) => {
+              const fi = formatIndex(i);
+              const ref = fi >= 0 ? format.sets[fi] : s;
+              return { pct: ref.pct, reps: ref.reps ?? "", weight: "" };
+            }));
           }}
           className="text-sm text-primary inline-flex items-center gap-1 disabled:opacity-40 hover:underline"
         >

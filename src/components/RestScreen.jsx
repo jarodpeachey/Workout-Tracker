@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Minimize2, Maximize2, X, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { Minimize2, Maximize2, X, SkipForward } from "lucide-react";
 import { REST_TIER_LABELS } from "../lib/rest";
-import { playTick, playDone, unlockAudio } from "../lib/sound";
+import { playTick, playDone } from "../lib/sound";
 
 // Ring geometry
 const R = 108;
@@ -16,8 +16,9 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
  * Pass a new request (new id) to start; `hidden` closes it (e.g. workout complete).
  * `compact` starts it as the small pill at the bottom of the screen (outside live view);
  * the pill can be expanded to full screen.
+ * `buzz` vibrates for the last 3 seconds and at the end (no sound: it would interrupt music).
  */
-const RestScreen = ({ request, hidden = false, compact = false, sound = true, onToggleSound, onOpenChange }) => {
+const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onOpenChange }) => {
   const [remaining, setRemaining] = useState(0);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState(false);
@@ -26,10 +27,10 @@ const RestScreen = ({ request, hidden = false, compact = false, sound = true, on
   const lastTick = useRef(null);
   const totalRef = useRef(0);
   const ringRef = useRef(null);
-  const soundRef = useRef(sound);
+  const buzzRef = useRef(buzz);
   const compactRef = useRef(compact);
   compactRef.current = compact;
-  soundRef.current = sound;
+  buzzRef.current = buzz;
 
   useEffect(() => {
     if (!request?.id || !request.seconds) return;
@@ -53,16 +54,8 @@ const RestScreen = ({ request, hidden = false, compact = false, sound = true, on
       setRemaining(left);
       if (left !== lastTick.current) {
         lastTick.current = left;
-        if (soundRef.current && left > 0 && left <= 3) playTick();
-        if (left === 0) {
-          if (soundRef.current) playDone();
-          else
-            try {
-              navigator.vibrate?.([180, 80, 180]);
-            } catch {
-              /* unsupported */
-            }
-        }
+        if (buzzRef.current && left > 0 && left <= 3) playTick();
+        if (buzzRef.current && left === 0) playDone();
       }
     }, 200);
     return () => clearInterval(t);
@@ -112,7 +105,6 @@ const RestScreen = ({ request, hidden = false, compact = false, sound = true, on
   if (!open || hidden) return null;
 
   const adjust = (delta) => {
-    unlockAudio();
     endRef.current = Math.max(Date.now(), endRef.current + delta * 1000);
     const left = Math.max(0, Math.ceil((endRef.current - Date.now()) / 1000));
     setRemaining(left);
@@ -161,11 +153,6 @@ const RestScreen = ({ request, hidden = false, compact = false, sound = true, on
         <div className="flex items-center justify-between -mt-1 mb-2">
           <span className="text-[11px] uppercase tracking-[0.18em] text-gray-dark">{tierLabel}</span>
           <div className="flex">
-            {onToggleSound && (
-              <button aria-label={sound ? "Mute timer sounds" : "Unmute timer sounds"} onClick={() => { unlockAudio(); onToggleSound(); }} className="p-2 rounded-full hover:bg-gray-light text-gray-dark">
-                {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
-            )}
             <button aria-label="Minimize rest timer" onClick={() => setMinimized(true)} className="p-2 rounded-full hover:bg-gray-light text-gray-dark">
               <Minimize2 className="w-4 h-4" />
             </button>
