@@ -282,7 +282,7 @@ export const SET_RANGES = [
  * @param getPlan    (exercise, { workout }) -> { plan }
  * @returns { counts: { [category]: n }, total, workouts, estimated }
  */
-export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], exercises = [], getPlan, categoryOf, range = "all", includeWarmups = false, today = new Date() }) => {
+export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], exercises = [], getPlan, categoryOf, musclesOf = () => [], range = "all", includeWarmups = false, today = new Date() }) => {
   const days = SET_RANGES.find(([k]) => k === range)?.[2] ?? null;
   const todayKey = toKey(today);
   let fromKey = null;
@@ -292,13 +292,22 @@ export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], ex
     fromKey = toKey(from);
   }
   const counts = {};
+  // Inside a group, by muscle: a set is split evenly across the muscles it works
+  // (a squat set: 1/3 quads, 1/3 glutes, 1/3 hamstrings), so a group's muscles
+  // add up to its total. "" = the group in general (e.g. calf raises).
+  const muscles = {};
   let total = 0;
   let workoutCount = 0;
   let estimated = 0;
-  const add = (cat, n) => {
+  const add = (ex, n) => {
     if (!n) return;
+    const cat = categoryOf(ex);
     counts[cat] = (counts[cat] || 0) + n;
     total += n;
+    const list = musclesOf(ex) || [];
+    const by = (muscles[cat] ||= {});
+    if (!list.length) by[""] = (by[""] || 0) + n;
+    else for (const m of list) by[m] = (by[m] || 0) + n / list.length;
   };
   const keep = (kind) => includeWarmups || kind !== "warmup";
 
@@ -311,7 +320,7 @@ export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], ex
       workoutCount++;
       for (const item of session.performed) {
         const ex = exercises.find((e) => String(e.id) === String(item.exercise_id)) || { name: item.name };
-        add(categoryOf(ex), (item.sets || []).filter((s) => s?.done && keep(s.kind)).length);
+        add(ex, (item.sets || []).filter((s) => s?.done && keep(s.kind)).length);
       }
       continue;
     }
@@ -322,8 +331,8 @@ export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], ex
     for (const id of workout.exerciseIds || []) {
       const ex = exercises.find((e) => e.id === id);
       if (!ex) continue;
-      add(categoryOf(ex), (getPlan(ex, { workout }).plan || []).filter((s) => keep(s.kind)).length);
+      add(ex, (getPlan(ex, { workout }).plan || []).filter((s) => keep(s.kind)).length);
     }
   }
-  return { counts, total, workouts: workoutCount, estimated };
+  return { counts, muscles, total, workouts: workoutCount, estimated };
 };

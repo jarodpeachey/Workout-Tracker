@@ -1,5 +1,5 @@
 // Settings → 1RM history (add back-dated maxes, edit, delete; migration 005)
-// and the Arms → Biceps / Triceps split.
+// and muscle groups with muscles inside them (Arms: biceps / triceps; Legs: quads, hamstrings, glutes).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, within, cleanup, waitFor } from "@testing-library/react";
@@ -39,16 +39,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Biceps / Triceps", () => {
-  it("replace Arms, and exercises saved as Arms are split by name", () => {
-    expect(CATEGORIES).toContain("Biceps");
-    expect(CATEGORIES).toContain("Triceps");
-    expect(CATEGORIES).not.toContain("Arms");
-    expect(getExerciseCategory({ name: "EZ Bar Curl", category: "Arms" })).toBe("Biceps");
-    expect(getExerciseCategory({ name: "Tricep Pushdowns", category: "Arms" })).toBe("Triceps");
-    expect(getExerciseCategory({ name: "Skull Crushers", category: "Arms" })).toBe("Triceps");
-    expect(getExerciseCategory({ name: "Hammer Curls" })).toBe("Biceps"); // no category: from the library
-    expect(getExerciseCategory({ name: "Close Grip Push-ups" })).toBe("Triceps");
+describe("muscle groups and muscles", () => {
+  it("Biceps / Triceps are muscles in Arms, whatever was saved", async () => {
+    const { getExerciseMuscles } = await import("../lib/exerciseLibrary");
+    expect(CATEGORIES).toContain("Arms");
+    expect(CATEGORIES).not.toContain("Biceps");
+    for (const category of ["Arms", "Triceps", undefined]) {
+      expect(getExerciseCategory({ name: "Tricep Pushdowns", category })).toBe("Arms");
+      expect(getExerciseMuscles({ name: "Tricep Pushdowns", category })).toEqual(["Triceps"]);
+    }
+    expect(getExerciseMuscles({ name: "EZ Bar Curl", category: "Arms" })).toEqual(["Biceps"]);
+    expect(getExerciseMuscles({ name: "Skull Crushers", category: "Arms" })).toEqual(["Triceps"]);
+  });
+  it("Legs exercises work quads, hamstrings and/or glutes, or legs in general", async () => {
+    const { getExerciseMuscles } = await import("../lib/exerciseLibrary");
+    expect(getExerciseMuscles({ name: "Squat", category: "Legs" })).toEqual(["Quads", "Glutes", "Hamstrings"]);
+    expect(getExerciseMuscles({ name: "Leg Extension", category: "Legs" })).toEqual(["Quads"]);
+    expect(getExerciseMuscles({ name: "Hamstring curls", category: "Legs" })).toEqual(["Hamstrings"]);
+    expect(getExerciseMuscles({ name: "Calf raises", category: "Legs" })).toEqual([]);
+    // Picked on the exercise: wins, and only muscles in its group count
+    expect(getExerciseMuscles({ name: "Squat", category: "Legs", muscles: ["Glutes", "Biceps"] })).toEqual(["Glutes"]);
+    expect(getExerciseMuscles({ name: "Bench Press", category: "Chest", muscles: ["Quads"] })).toEqual([]);
   });
 });
 
@@ -133,9 +144,7 @@ describe.skipIf(!hasSeed)("sets by muscle group (Progress page)", () => {
       fireEvent.click(within(range).getByRole("radio", { name: label }));
       const list = within(card).queryByRole("list", { name: "Sets by muscle group" });
       if (!list) return 0;
-      return within(list)
-        .getAllByRole("listitem")
-        .reduce((n, li) => n + Number(li.getAttribute("aria-label").match(/: (\d+) sets/)[1]), 0);
+      return [...list.querySelectorAll("[data-group-row]")].reduce((n, row) => n + Number(row.getAttribute("aria-label").match(/: (\d+) sets/)[1]), 0);
     };
     const week = await totalFor("Week");
     const month = await totalFor("Month");
@@ -147,8 +156,16 @@ describe.skipIf(!hasSeed)("sets by muscle group (Progress page)", () => {
     expect(year).toBeLessThanOrEqual(all);
 
     // Every row names its category and share; shares add up to ~100%
-    const rows = within(within(card).getByRole("list", { name: "Sets by muscle group" })).getAllByRole("listitem");
-    const shares = rows.map((li) => Number(li.getAttribute("aria-label").match(/([\d.]+)%$/)[1]));
+    const rows = [...within(card).getByRole("list", { name: "Sets by muscle group" }).querySelectorAll("[data-group-row]")];
+    const shares = rows.map((row) => Number(row.getAttribute("aria-label").match(/([\d.]+)%$/)[1]));
+    // Legs and Arms break down by muscle, and their muscles add up to the group
+    for (const group of ["Legs", "Arms"]) {
+      const sub = within(card).queryByRole("list", { name: `${group} by muscle` });
+      if (!sub) continue;
+      const groupSets = Number(card.querySelector(`[data-group-row="${group}"]`).getAttribute("aria-label").match(/: (\d+) sets/)[1]);
+      const subSets = [...sub.querySelectorAll("[data-muscle-row]")].reduce((n, li) => n + Number(li.getAttribute("aria-label").match(/: (\d+) sets/)[1]), 0);
+      expect(Math.abs(subSets - groupSets)).toBeLessThanOrEqual(2); // rounding of shared sets
+    }
     expect(Math.abs(shares.reduce((a, b) => a + b, 0) - 100)).toBeLessThan(1);
     expect(within(card).getByText(/counted from the workout plan/)).toBeTruthy();
 

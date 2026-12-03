@@ -6,7 +6,7 @@ import { supabase } from "../utils/supabaseClient";
 import { getConsistencyStats, scheduleDateOf, SHOW_COMPLETION_STATS, countSetsByCategory, timeTrainingStats, workoutDurationMinutes, formatDuration, SET_RANGES } from "../lib/stats";
 import CategorySetsChart from "../components/CategorySetsChart";
 import { formatWeight } from "../lib/settings";
-import { getExerciseCategory } from "../lib/exerciseLibrary";
+import { getExerciseCategory, getExerciseMuscles } from "../lib/exerciseLibrary";
 import { toNumber, BASES } from "../lib/formats";
 import Sparkline from "../components/Sparkline";
 import HistoryChart from "../components/HistoryChart";
@@ -92,7 +92,7 @@ const ProfilePage = () => {
     }
   };
   const setsByCategory = useMemo(
-    () => countSetsByCategory({ schedule, sessions, workouts, exercises, getPlan, categoryOf: getExerciseCategory, range: setRange, includeWarmups: withWarmups }),
+    () => countSetsByCategory({ schedule, sessions, workouts, exercises, getPlan, categoryOf: getExerciseCategory, musclesOf: getExerciseMuscles, range: setRange, includeWarmups: withWarmups }),
     [schedule, sessions, workouts, exercises, getPlan, setRange, withWarmups]
   );
 

@@ -4,14 +4,38 @@
 
 import { byName, compareText } from "./sort.js";
 
-// Alphabetical; "Other" (custom exercises) always goes last where it appears.
-export const CATEGORIES = ["Back", "Biceps", "Chest", "Core", "Full Body", "Legs", "Shoulders", "Triceps"];
+// Muscle groups. Alphabetical; "Other" (custom exercises) always goes last where it appears.
+export const CATEGORIES = ["Arms", "Back", "Chest", "Core", "Full Body", "Legs", "Shoulders"];
+export const CATEGORIES_WITH_OTHER = [...CATEGORIES, "Other"];
 
-/** "Arms" was split into Biceps / Triceps. Same rule as migration 005: triceps
- *  movements by name, everything else (curls etc.) is Biceps. */
+// Subcategories (muscles) inside a group, for finer tracking. An exercise can
+// hit several (Squat: quads, glutes, hamstrings) or none in particular (Calf
+// Raise is just "Legs"). Stored in exercises.muscles; until an exercise sets
+// its own, they come from the library or its name.
+export const SUBCATEGORIES = { Arms: ["Biceps", "Triceps"], Legs: ["Quads", "Hamstrings", "Glutes"] };
+export const ALL_MUSCLES = Object.values(SUBCATEGORIES).flat();
+
+/** Triceps movements by name, everything else in Arms (curls etc.) is Biceps. Same rule as migration 005. */
 const TRICEPS = /(tricep|skull|push ?-?down|dip|close.?grip|kickback|overhead.*extension|french press|jm press)/i;
 export const splitArms = (name) => (TRICEPS.test(name || "") ? "Triceps" : "Biceps");
-export const CATEGORIES_WITH_OTHER = [...CATEGORIES, "Other"];
+
+// Legs by name, most specific first
+const LEG_RULES = [
+  [/leg extension|sissy/i, ["Quads"]],
+  [/hamstring|leg curl|nordic|glute.?ham/i, ["Hamstrings"]],
+  [/hip thrust|glute bridge/i, ["Glutes", "Hamstrings"]],
+  [/abduct|kickback|glute/i, ["Glutes"]],
+  [/front squat|hack squat|leg press|goblet|split squat|lunge|step.?up/i, ["Quads", "Glutes"]],
+  [/squat/i, ["Quads", "Glutes", "Hamstrings"]],
+  [/adduct|calf|calves/i, []],
+];
+
+/** Best guess at the muscles from an exercise's name, inside its group. */
+export const inferMuscles = (name, category) => {
+  if (category === "Arms") return [splitArms(name)];
+  if (category === "Legs") return LEG_RULES.find(([re]) => re.test(name || ""))?.[1] || [];
+  return [];
+};
 
 // Default rest tier (see src/lib/rest.js):
 //  heavy  - CNS-taxing barbell lifts: squat & deadlift variations, rack pulls, cleans
@@ -27,15 +51,20 @@ const restTierFor = (name, category, equipment, extra) => {
   return "light";
 };
 
-const e = (name, category, equipment, format = "reverse", extra = {}) => ({
-  key: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
-  name,
-  category,
-  equipment,
-  format,
-  rest: restTierFor(name, category, equipment, extra),
-  ...extra,
-});
+// Entries below say "Biceps" / "Triceps" for readability; those are muscles in Arms.
+const e = (name, category, equipment, format = "reverse", extra = {}) => {
+  const group = category === "Biceps" || category === "Triceps" ? "Arms" : category;
+  return {
+    key: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+    name,
+    category: group,
+    muscles: group === "Arms" ? [category] : inferMuscles(name, group),
+    equipment,
+    format,
+    rest: restTierFor(name, category, equipment, extra),
+    ...extra,
+  };
+};
 
 export const EXERCISE_LIBRARY = byName([
   // Big 3
@@ -167,9 +196,26 @@ export const matchLibraryExercise = (name) => {
   return bestScore >= 34 ? best : null;
 };
 
+/** An exercise's muscle group. Biceps / Triceps saved as the category (2026 split) are Arms. */
 export const getExerciseCategory = (exercise) => {
-  if (exercise?.category === "Arms") return splitArms(exercise.name); // saved before the split
-  return exercise?.category || matchLibraryExercise(exercise?.name)?.category || "Other";
+  const c = exercise?.category;
+  if (c === "Biceps" || c === "Triceps" || c === "Arms") return "Arms";
+  return c || matchLibraryExercise(exercise?.name)?.category || "Other";
+};
+
+/** True once the exercise has picked its own muscles (even none). */
+export const hasOwnMuscles = (exercise) => Array.isArray(exercise?.muscles);
+
+/** The muscles (subcategories) an exercise works, inside its group. [] = the group in general. */
+export const getExerciseMuscles = (exercise) => {
+  const group = getExerciseCategory(exercise);
+  const subs = SUBCATEGORIES[group];
+  if (!subs) return [];
+  if (hasOwnMuscles(exercise)) return exercise.muscles.filter((m) => subs.includes(m));
+  if (exercise?.category === "Biceps" || exercise?.category === "Triceps") return [exercise.category];
+  const lib = matchLibraryExercise(exercise?.name);
+  if (lib && lib.category === group) return lib.muscles || [];
+  return inferMuscles(exercise?.name, group);
 };
 
 /** Search the library; returns entries sorted by relevance. */

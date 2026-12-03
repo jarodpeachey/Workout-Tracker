@@ -68,6 +68,16 @@ export const sanitizeExercise = (row) => {
   const warmups = row.warmup_sets === null || row.warmup_sets === undefined || row.warmup_sets === "" ? null : Math.round(Number(row.warmup_sets));
   ex.warmup_sets = Number.isFinite(warmups) && warmups >= 0 && warmups <= 10 ? warmups : null;
   ex.category = row.category ? asText(row.category) : null;
+  // Muscles (subcategories): null = not picked yet (worked out from the library / name)
+  let muscles = row.muscles;
+  if (typeof muscles === "string") {
+    try {
+      muscles = JSON.parse(muscles);
+    } catch {
+      muscles = muscles.replace(/^{|}$/g, "").split(",").filter(Boolean);
+    }
+  }
+  ex.muscles = Array.isArray(muscles) ? muscles.map((m) => asText(m).replace(/"/g, "")).filter(Boolean) : null;
   const overrides = asObject(row.set_overrides);
   ex.set_overrides = Object.fromEntries(
     Object.entries(overrides)

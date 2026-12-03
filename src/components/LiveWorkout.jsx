@@ -42,6 +42,8 @@ const LiveWorkout = ({
   onChoosePr,
   tested,
   onSaveTest,
+  awaitingNextAttempt = () => false,
+  onAddAttempt,
   resting = false,
   onFinish,
 }) => {
@@ -97,9 +99,13 @@ const LiveWorkout = ({
   const isAttempt = (l) => l.it.source === "test" && l.i === l.it.format.attemptIndex;
   const weightFor = (l) => (isAttempt(l) ? attemptWeight(l.it.exercise) ?? l.set.weight : l.set.weight);
   const needsPr = active && isAttempt(active) && !prIncrements[active.it.exercise.id] && !locked;
-  const testToSave = items.find(
-    (it) => it.source === "test" && tested[it.exercise.id] === undefined && completedSets[`${it.exercise.id}-${it.format.attemptIndex}`]
-  );
+  // 1RM test: the latest attempt is done. Go again, or stop and save the new 1RM.
+  const nextAttemptFor = !locked && !needsPr ? items.find((it) => awaitingNextAttempt(it)) : null;
+  const lastAttemptWeight = (it) => {
+    const i = it.plan.length - 1;
+    return i === it.format.attemptIndex ? attemptWeight(it.exercise) ?? it.plan[i].weight : it.plan[i].weight;
+  };
+  const unit = settings.units === "kg" ? "kg" : "lbs";
 
   return (
     <div
@@ -208,6 +214,7 @@ const LiveWorkout = ({
                           {set.kind !== "work" ? ` · ${SET_KINDS[set.kind]?.label}` : ""}
                           {it.basis?.field && set.pct ? ` · ${set.pct}%` : ""}
                           {isAttempt(l) ? " · PR attempt" : ""}
+                          {set.extraAttempt ? ` · PR attempt ${i - it.format.attemptIndex + 1}` : ""}
                         </span>
                       </button>
                       {/* Plates for the set you're about to do (barbell lifts) */}
@@ -239,15 +246,27 @@ const LiveWorkout = ({
             <div className="grid grid-cols-2 gap-2">
               {oneRMTestConfig(settings.oneRMTest).jumps.map((n) => (
                 <button key={n} onClick={() => onChoosePr(active.it.exercise.id, n)} className="btn">
-                  +{n} {settings.units === "kg" ? "kg" : "lbs"}
+                  +{n} {unit}
                 </button>
               ))}
             </div>
           </div>
-        ) : testToSave && !locked ? (
-          <button onClick={() => onSaveTest(testToSave)} className="btn w-full">
-            Save {testToSave.exercise.name} 1RM result
-          </button>
+        ) : nextAttemptFor ? (
+          <div className="text-center" data-next-attempt>
+            <p className="text-sm mb-2">
+              <strong>{formatWeight(lastAttemptWeight(nextAttemptFor), settings)}</strong> done. Go again?
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {oneRMTestConfig(settings.oneRMTest).jumps.map((n) => (
+                <button key={n} onClick={() => onAddAttempt(nextAttemptFor.exercise.id, n)} className="btn">
+                  +{n} {unit}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => onSaveTest(nextAttemptFor)} className="btn btn-secondary w-full mt-2">
+              No, save my new 1RM
+            </button>
+          </div>
         ) : (
           <div className="flex gap-2">
             <button

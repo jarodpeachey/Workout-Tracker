@@ -9,7 +9,7 @@ import RestTimerPicker from "./RestTimerPicker";
 import SetOverridesEditor from "./SetOverridesEditor";
 import WarmupPicker from "./WarmupPicker";
 import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber, getVariationIds, withVariations, BUILT_IN_FORMATS, FORMAT_TEMPLATES } from "../lib/formats";
-import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
+import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
 import { guessBarbell, isBarbellExercise } from "../lib/barbell";
 import { isFullRestAfterWarmup, fullRestPolicyDefault, REST_TIER_LABELS, getRestTimer } from "../lib/rest";
@@ -84,6 +84,41 @@ const BarbellToggle = ({ exercise }) => {
         ) : (
           "Automatic: guessed from the name (bench, squat, deadlift, military press…)."
         )}
+      </p>
+    </div>
+  );
+};
+
+/** Muscles inside the group (Arms: biceps / triceps; Legs: quads, hamstrings, glutes). */
+const MusclePicker = ({ exercise }) => {
+  const { updateExerciseFields } = useWorkout();
+  const group = getExerciseCategory(exercise);
+  const subs = SUBCATEGORIES[group];
+  if (!subs) return null;
+  const muscles = getExerciseMuscles(exercise);
+  const toggle = (m) => {
+    const next = muscles.includes(m) ? muscles.filter((x) => x !== m) : subs.filter((x) => x === m || muscles.includes(x));
+    updateExerciseFields(exercise.id, { muscles: next }, { silent: true });
+  };
+  return (
+    <div>
+      <p className="mb-1 text-sm font-medium">Muscles</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={`${exercise.name} muscles`}>
+        {subs.map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={muscles.includes(m)}
+            onClick={() => toggle(m)}
+            className={`rounded-full border px-3 py-1 text-sm ${muscles.includes(m) ? "chip-active font-semibold" : "border-gray text-gray-dark hover:bg-gray-light"}`}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-gray-dark mt-1">
+        {muscles.length ? `Counts toward ${subs.filter((m) => muscles.includes(m)).join(", ")} in Sets by muscle group.` : `Counts toward ${group} in general.`}
+        {!hasOwnMuscles(exercise) ? " Picked from the exercise library; tap to change." : ""}
       </p>
     </div>
   );
@@ -311,7 +346,8 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
                 <select
                   id={`${exercise.id}-cat`}
                   value={category}
-                  onChange={(e) => updateExerciseFields(exercise.id, { category: e.target.value })}
+                  // A new group starts from its best-guess muscles again
+                  onChange={(e) => updateExerciseFields(exercise.id, { category: e.target.value, muscles: null })}
                   className="w-full"
                 >
                   {[...CATEGORIES, "Other"].map((c) => (
@@ -320,6 +356,8 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
                 </select>
               </div>
             </div>
+
+            <MusclePicker exercise={exercise} />
 
             <div>
               <label htmlFor={`${exercise.id}-format`} className="block mb-1">

@@ -108,7 +108,9 @@ export const WorkoutProvider = ({ children }) => {
     const ex = missingRef.current.exercises;
     setSchemaStatus((s) => ({
       ...s,
-      exerciseColumns: !ex.some((c) => !MIGRATION_004_COLUMNS.includes(c) && c !== "rest_timer"),
+      // muscles (migration 007) doesn't raise the notice: muscles are worked out from the
+      // library until then, and edits wait on the device (counted in pendingCount)
+      exerciseColumns: !ex.some((c) => !MIGRATION_004_COLUMNS.includes(c) && c !== "rest_timer" && c !== "muscles"),
       workoutColumns: !missingRef.current.workouts.length,
       migration004: !ex.some((c) => MIGRATION_004_COLUMNS.includes(c)) && restMediumRef.current,
     }));

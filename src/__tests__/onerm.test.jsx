@@ -128,3 +128,38 @@ describe("live view: finishing", () => {
     await waitFor(() => expect(sandboxTable("schedules")[0].completed).toBe(true));
   });
 });
+
+describe("1RM test attempts in the live view", () => {
+  const U = "55555555-5555-5555-5555-555555555555";
+  it("asks +5 / +10, then 'go again?' after every attempt until you stop, then saves the new 1RM", async () => {
+    loadSandboxFixture({
+      user: { id: U, email: "attempts@example.com", created_at: "2026-01-01T00:00:00Z" },
+      tables: {
+        profiles: [{ id: U, settings: { onboardedAt: "2026-01-01", restTimerAuto: false } }],
+        exercises: [{ id: "b", user_id: U, name: "Bench Press", format_id: "tensets", type: "tensets", oneRM: 200 }],
+        workouts: [{ id: "w", user_id: U, name: "Max day", exerciseIds: ["b"], format_overrides: { b: "test:1rm" } }],
+        schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false }],
+      },
+    });
+    renderAt("/schedule?view=daily&live=1");
+    const live = await screen.findByRole("dialog", { name: "Max day — live workout" }, { timeout: 4000 });
+    // 6 warm-ups, then the first attempt asks how much over the current 1RM
+    for (let i = 0; i < 6; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    expect(within(live).getByText(/how much over 200 lbs/i)).toBeTruthy();
+    fireEvent.click(within(live).getByRole("button", { name: "+5 lbs" }));
+    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    // Made 205: go again
+    expect(live.querySelector("[data-next-attempt]").textContent).toMatch(/205 lbs done. Go again?/);
+    expect(screen.queryByText("Done with your workout?")).toBeNull();
+    fireEvent.click(within(live).getByRole("button", { name: "+10 lbs" }));
+    expect(within(live).getByRole("button", { name: /Set 8: 215 lbs × 1/ })).toBeTruthy();
+    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    // Made 215: stop, and the new 1RM starts at the heaviest attempt
+    expect(live.querySelector("[data-next-attempt]").textContent).toMatch(/215 lbs done. Go again?/);
+    fireEvent.click(within(live).getByRole("button", { name: "No, save my new 1RM" }));
+    const input = await screen.findByLabelText(/1 Rep Max/);
+    expect(input.value).toBe("215");
+    fireEvent.click(screen.getByRole("button", { name: "Save 1RM" }));
+    await waitFor(() => expect(sandboxTable("exercises").find((e) => e.id === "b").oneRM).toBe(215));
+  });
+});

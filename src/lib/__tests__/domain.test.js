@@ -55,8 +55,8 @@ describe("exercise library", () => {
     expect(searchLibrary("ohp")[0].name).toBe("Overhead Press");
     expect(searchLibrary("rdl")[0].name).toBe("Romanian Deadlift");
     expect(matchLibraryExercise("Hamstring curls")?.category).toBe("Legs");
-    expect(matchLibraryExercise("Tricep Pulldowns")?.category).toBe("Triceps");
-    expect(matchLibraryExercise("Hammer Curls")?.category).toBe("Biceps");
+    expect(matchLibraryExercise("Tricep Pulldowns")).toMatchObject({ category: "Arms", muscles: ["Triceps"] });
+    expect(matchLibraryExercise("Hammer Curls")).toMatchObject({ category: "Arms", muscles: ["Biceps"] });
     expect(matchLibraryExercise("Db Bench")?.category).toBe("Chest");
     expect(new Set(EXERCISE_LIBRARY.map((e) => e.name)).size).toBe(EXERCISE_LIBRARY.length);
   });

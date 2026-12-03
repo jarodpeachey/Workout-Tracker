@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { countSetsByCategory } from "../stats.js";
-import { getExerciseCategory } from "../exerciseLibrary.js";
+import { getExerciseCategory, getExerciseMuscles } from "../exerciseLibrary.js";
 
 const exercises = [
   { id: "sq", name: "Squat", category: "Legs" },
@@ -11,7 +11,7 @@ const workouts = [{ id: "w1", name: "Legs & arms", exerciseIds: ["sq", "cu", "pd
 // Plan: 2 warm-ups + 3 work sets for every exercise
 const getPlan = () => ({ plan: [{ kind: "warmup" }, { kind: "warmup" }, { kind: "work" }, { kind: "work" }, { kind: "top" }] });
 const today = new Date("2026-11-30T10:00:00");
-const run = (opts) => countSetsByCategory({ workouts, exercises, getPlan, categoryOf: getExerciseCategory, today, ...opts });
+const run = (opts) => countSetsByCategory({ workouts, exercises, getPlan, categoryOf: getExerciseCategory, musclesOf: getExerciseMuscles, today, ...opts });
 
 describe("countSetsByCategory", () => {
   const schedule = {
@@ -33,7 +33,11 @@ describe("countSetsByCategory", () => {
 
   it("uses what was ticked off when a session was saved, by category", () => {
     const r = run({ schedule, sessions, range: "week" });
-    expect(r.counts).toEqual({ Legs: 2, Biceps: 1, Triceps: 2 });
+    expect(r.counts).toEqual({ Legs: 2, Arms: 3 });
+    // Inside Arms by muscle; a squat set is shared by quads, glutes and hamstrings
+    expect(r.muscles.Arms).toEqual({ Biceps: 1, Triceps: 2 });
+    expect(r.muscles.Legs.Quads).toBeCloseTo(2 / 3);
+    expect(r.muscles.Legs.Glutes + r.muscles.Legs.Quads + r.muscles.Legs.Hamstrings).toBeCloseTo(2);
     expect(r.total).toBe(5);
     expect(r).toMatchObject({ workouts: 1, estimated: 0 });
   });
@@ -41,7 +45,8 @@ describe("countSetsByCategory", () => {
   it("falls back to the workout plan for older workouts and reports them as estimated", () => {
     const r = run({ schedule, sessions, range: "month" });
     // + 3 work sets each for squat, curl, pushdown on Nov 10
-    expect(r.counts).toEqual({ Legs: 5, Biceps: 4, Triceps: 5 });
+    expect(r.counts).toEqual({ Legs: 5, Arms: 9 });
+    expect(r.muscles.Arms).toEqual({ Biceps: 4, Triceps: 5 });
     expect(r).toMatchObject({ workouts: 2, estimated: 1 });
   });
 
@@ -57,6 +62,6 @@ describe("countSetsByCategory", () => {
   });
 
   it("empty when nothing is finished", () => {
-    expect(run({ schedule: {}, sessions: {}, range: "all" })).toEqual({ counts: {}, total: 0, workouts: 0, estimated: 0 });
+    expect(run({ schedule: {}, sessions: {}, range: "all" })).toEqual({ counts: {}, muscles: {}, total: 0, workouts: 0, estimated: 0 });
   });
 });

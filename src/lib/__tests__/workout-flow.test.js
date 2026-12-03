@@ -89,8 +89,10 @@ describe("workout time estimate", () => {
 
 describe("migration columns are tracked one by one", () => {
   it("a database with 001 but not 004 only holds back the 004 column", () => {
-    const row = { id: 1, format_id: "reverse", category: null, rest_timer: null, set_overrides: {}, starting_threerm: null, starting_weight: null };
+    const row = { id: 1, format_id: "reverse", category: null, rest_timer: null, set_overrides: {}, starting_threerm: null, starting_weight: null, muscles: null };
     expect(missingColumns("exercises", [row])).toEqual(["warmup_sets"]);
+    // ...and a database before 007 holds back muscles
+    expect(missingColumns("exercises", [{ ...row, warmup_sets: null, muscles: undefined }].map(({ muscles, ...r }) => r))).toEqual(["muscles"]);
     expect(missingColumns("exercises", [])).toBeNull();
     expect(splitPayload({ warmup_sets: 2, format_id: "reverse", name: "X" }, ["warmup_sets"])).toEqual({
       now: { format_id: "reverse", name: "X" },
