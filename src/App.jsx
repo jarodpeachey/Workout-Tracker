@@ -25,6 +25,7 @@ import LegalPage from "./pages/LegalPage";
 import OneRMHistoryPage from "./pages/OneRMHistoryPage";
 import ExerciseLibraryPage from "./pages/ExerciseLibraryPage";
 import { IS_NATIVE } from "./lib/platform";
+import ThemeStudioPage from "./pages/ThemeStudioPage";
 
 const Spinner = () => (
   <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
@@ -75,6 +76,7 @@ const AppShell = () => {
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/formats" element={<SettingsPage />} />
               <Route path="/settings/1rm-history" element={<OneRMHistoryPage />} />
+              <Route path="/admin/theme" element={<ThemeStudioPage />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

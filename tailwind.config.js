@@ -1,7 +1,22 @@
+import defaultTheme from "tailwindcss/defaultTheme";
+
+// Theme studio tokens (src/theme/tokens.js): padding, margins and gaps follow
+// --space-scale; text sizes follow --font-scale. Widths/heights stay fixed.
+const scaled = (map, v) =>
+  Object.fromEntries(Object.entries(map).map(([k, val]) => [k, typeof val === "string" && val.endsWith("rem") ? `calc(${val} * var(--${v}, 1))` : val]));
+const spacing = scaled(defaultTheme.spacing, "space-scale");
+const fontSize = Object.fromEntries(
+  Object.entries(defaultTheme.fontSize).map(([k, [size, opts]]) => [k, [`calc(${size} * var(--font-scale, 1))`, opts]])
+);
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
+    padding: spacing,
+    margin: { auto: "auto", ...spacing },
+    gap: spacing,
+    space: spacing,
     extend: {
       screens: {
         // Phone on its side: wide but short. Used to lay full-screen views out side by side.
@@ -40,7 +55,7 @@ export default {
         },
       },
       borderWidth: {
-        DEFAULT: "1px",
+        DEFAULT: "var(--border-w, 1px)",
         0: "0",
         2: "2px",
         4: "4px",
@@ -48,13 +63,13 @@ export default {
       },
       borderRadius: {
         none: "0",
-        sm: "4px",
-        md: "6px",
-        lg: "10px",
-        xl: "12px",
-        "2xl": "16px",
+        sm: "var(--radius-sm, 4px)",
+        md: "var(--radius-md, 6px)",
+        lg: "var(--radius-lg, 10px)",
+        xl: "var(--radius-xl, 12px)",
+        "2xl": "var(--radius-2xl, 16px)",
         gym: "0",
-        DEFAULT: "4px",
+        DEFAULT: "var(--radius-sm, 4px)",
       },
       fontFamily: {
         display: ["Bebas Neue", "sans-serif"], // For PROJECT 1,000 and main titles
@@ -63,8 +78,9 @@ export default {
         gym: ["Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"], // Legacy
       },
       fontSize: {
-        base: "16px",
-        p: "16px",
+        ...fontSize,
+        base: "calc(16px * var(--font-scale, 1))",
+        p: "calc(16px * var(--font-scale, 1))",
         h6: "16px",
         h5: "16px",
         h4: "20px",
