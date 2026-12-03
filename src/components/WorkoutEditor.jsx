@@ -5,7 +5,7 @@ import Sheet from "./Sheet";
 import SortableList from "./SortableList";
 import AddExerciseSheet from "./AddExerciseSheet";
 import { useWorkout } from "../context/WorkoutContext";
-import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, ONE_RM_TEST_FORMAT, getVariationIds, summarizeFormat } from "../lib/formats";
+import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, whyNoOneRMTest, ONE_RM_TEST_FORMAT, getVariationIds, summarizeFormat } from "../lib/formats";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
 
 /** Create or edit a workout template. Pass `workout` to edit. */
@@ -32,7 +32,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
       if (!ex) continue;
       const o = getWorkoutOverrideId(ex, workout);
       const f = findFormat(o && o !== ONE_RM_TEST_FORMAT.id ? o : getExerciseFormatId(ex), customFormats);
-      if (o === ONE_RM_TEST_FORMAT.id || ((workout?.is_1rm || workout?.is1rm) && canTestOneRM(f))) ids.add(id);
+      if (o === ONE_RM_TEST_FORMAT.id || ((workout?.is_1rm || workout?.is1rm) && canTestOneRM(f, ex))) ids.add(id);
     }
     return ids;
   });
@@ -120,7 +120,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
               if (!ex) return null;
               const own = findFormat(getExerciseFormatId(ex), customFormats);
               const override = overrides[id] ? findFormat(overrides[id], customFormats) : null;
-              const testable = canTestOneRM(override || own);
+              const testable = canTestOneRM(override || own, ex);
               const isTest = tests.has(id) && testable;
               // Only the exercise's variations (plus one this workout already uses)
               const variationIds = getVariationIds(ex, workouts);
@@ -143,7 +143,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                       disabled={!testable}
                       aria-pressed={isTest}
                       aria-label={`1RM test for ${ex.name}`}
-                      title={testable ? "Ramp up to a new max attempt for this exercise" : "Standard and bodyweight exercises don't have a 1RM to test"}
+                      title={testable ? "Ramp up to a new max attempt for this exercise" : whyNoOneRMTest(override || own, ex)}
                       className={`text-[11px] font-semibold uppercase tracking-wider rounded-full px-2 py-1 border inline-flex items-center gap-1 disabled:opacity-30 ${
                         isTest ? "border-primary bg-primary/10 text-primary" : "border-gray text-gray-dark hover:bg-gray-light"
                       }`}
