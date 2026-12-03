@@ -579,8 +579,8 @@ export const prepareFormat = (format, exercise, { defaultWarmups = null } = {}) 
 // (e.g. Bench Press: UFpwrLifter by default, Bench 3x3-5 on Fridays). Picked on
 // the exercise; a workout can only switch an exercise to one of its variations.
 // Stored with the exercise's set tweaks: set_overrides._variations = [{ id }, ...]
-// An exercise that hasn't picked any yet allows the formats its workouts
-// already use, so existing setups keep working.
+// Formats its workouts already use always count too, so existing setups
+// keep working (migration 008 saves them into the list).
 // ---------------------------------------------------------------------------
 export const VARIATIONS_KEY = "_variations";
 
@@ -600,16 +600,13 @@ export const hasOwnVariations = (exercise) => {
 /** Format ids this exercise may use in a workout, besides its own. */
 export const getVariationIds = (exercise, workouts = []) => {
   const own = String(getExerciseFormatId(exercise));
-  let ids;
-  if (hasOwnVariations(exercise)) {
-    ids = getSetOverrides(exercise, VARIATIONS_KEY).map((v) => v?.id).filter(Boolean).map(String);
-  } else {
-    ids = [];
-    for (const w of workouts) {
-      if (!(w.exerciseIds || []).includes(exercise.id)) continue;
-      const o = getWorkoutOverrideId(exercise, w);
-      if (o && o !== ONE_RM_TEST_FORMAT.id) ids.push(String(o));
-    }
+  // Its own list, plus any format a workout already runs it in, so an
+  // existing setup never loses a variation it is using.
+  const ids = hasOwnVariations(exercise) ? getSetOverrides(exercise, VARIATIONS_KEY).map((v) => v?.id).filter(Boolean).map(String) : [];
+  for (const w of workouts) {
+    if (!(w.exerciseIds || []).includes(exercise.id)) continue;
+    const o = getWorkoutOverrideId(exercise, w);
+    if (o && o !== ONE_RM_TEST_FORMAT.id) ids.push(String(o));
   }
   return [...new Set(ids)].filter((id) => id !== own && id !== ONE_RM_TEST_FORMAT.id);
 };

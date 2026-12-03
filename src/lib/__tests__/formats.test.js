@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { getPlanFor, buildPlan, findFormat, validateFormat, summarizeFormat, roundTo, BUILT_IN_FORMATS } from "../formats.js";
+import { getPlanFor, buildPlan, findFormat, validateFormat, summarizeFormat, roundTo, BUILT_IN_FORMATS, getVariationIds } from "../formats.js";
 import { migrateAccount } from "../accountMigration.js";
 import { legacyPlan } from "./legacyPlans.js";
 
@@ -144,5 +144,22 @@ describe("custom formats", () => {
     const topset = findFormat("legacy:topset");
     expect(summarizeFormat(topset)).toBe("3 warm-ups · 1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%");
     expect(summarizeFormat(BUILT_IN_FORMATS.find((f) => f.id === "standard"))).toBe("3 sets");
+  });
+});
+
+describe("variations on existing accounts", () => {
+
+  const ex = { id: "b", name: "Bench Press", format_id: "tensets" };
+  const workouts = [
+    { id: "w1", exerciseIds: ["b"], format_overrides: {} },
+    { id: "w2", exerciseIds: ["b"], format_overrides: { b: "legacy:bench_threes" } },
+    { id: "w3", exerciseIds: ["b"], format_overrides: { b: "test:1rm" } },
+  ];
+  it("no saved list: the formats its workouts use are its variations", () => {
+    expect(getVariationIds(ex, workouts)).toEqual(["legacy:bench_threes"]);
+  });
+  it("a saved list never hides a format a workout still uses", () => {
+    const withList = { ...ex, set_overrides: { _variations: [{ id: "reverse" }] } };
+    expect(getVariationIds(withList, workouts)).toEqual(["reverse", "legacy:bench_threes"]);
   });
 });
