@@ -424,7 +424,7 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
                 </div>
               ))}
               <p className="text-xs text-gray-dark">
-                Need something else? Build your own in Settings → Workout formats, override a format for one workout (e.g. heavy bench on Fridays), or tweak
+                Need something else? Build your own in Settings → Workout formats, give an exercise variations to use in certain workouts (e.g. heavy bench on Fridays), or tweak
                 percentages per exercise in its <strong>Advanced</strong> tab.
               </p>
             </div>

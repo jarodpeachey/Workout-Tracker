@@ -557,9 +557,56 @@ export const prepareFormat = (format, exercise, { defaultWarmups = null } = {}) 
     format?.id
   );
 
-/** Formats this exercise can run in: its own, workout overrides, and 1RM test days. */
+// ---------------------------------------------------------------------------
+// Variations: the other formats an exercise is allowed to run in a workout
+// (e.g. Bench Press: UFpwrLifter by default, Bench 3x3-5 on Fridays). Picked on
+// the exercise; a workout can only switch an exercise to one of its variations.
+// Stored with the exercise's set tweaks: set_overrides._variations = [{ id }, ...]
+// An exercise that hasn't picked any yet allows the formats its workouts
+// already use, so existing setups keep working.
+// ---------------------------------------------------------------------------
+export const VARIATIONS_KEY = "_variations";
+
+/** True once the exercise has its own list (even an empty one). */
+export const hasOwnVariations = (exercise) => {
+  let all = exercise?.set_overrides;
+  if (typeof all === "string") {
+    try {
+      all = JSON.parse(all);
+    } catch {
+      all = null;
+    }
+  }
+  return !!all && Array.isArray(all[VARIATIONS_KEY]);
+};
+
+/** Format ids this exercise may use in a workout, besides its own. */
+export const getVariationIds = (exercise, workouts = []) => {
+  const own = String(getExerciseFormatId(exercise));
+  let ids;
+  if (hasOwnVariations(exercise)) {
+    ids = getSetOverrides(exercise, VARIATIONS_KEY).map((v) => v?.id).filter(Boolean).map(String);
+  } else {
+    ids = [];
+    for (const w of workouts) {
+      if (!(w.exerciseIds || []).includes(exercise.id)) continue;
+      const o = getWorkoutOverrideId(exercise, w);
+      if (o && o !== ONE_RM_TEST_FORMAT.id) ids.push(String(o));
+    }
+  }
+  return [...new Set(ids)].filter((id) => id !== own && id !== ONE_RM_TEST_FORMAT.id);
+};
+
+/** set_overrides with this list of variations. */
+export const withVariations = (exercise, ids) => {
+  const all = { ...(exercise?.set_overrides && typeof exercise.set_overrides === "object" ? exercise.set_overrides : {}) };
+  all[VARIATIONS_KEY] = [...new Set(ids.map(String))].map((id) => ({ id }));
+  return all;
+};
+
+/** Formats this exercise can run in: its own, its variations, workout overrides, and 1RM test days. */
 export const formatsUsedBy = (exercise, workouts = [], customFormats = [], testConfig = null) => {
-  const ids = [getExerciseFormatId(exercise)];
+  const ids = [getExerciseFormatId(exercise), ...getVariationIds(exercise, workouts)];
   let test = false;
   for (const w of workouts) {
     if (!(w.exerciseIds || []).includes(exercise.id)) continue;

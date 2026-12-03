@@ -1,17 +1,16 @@
 import React, { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { X, Search, Plus, Settings2, Target } from "lucide-react";
+import { X, Search, Plus, Shuffle, Target } from "lucide-react";
 import Sheet from "./Sheet";
 import SortableList from "./SortableList";
-import FormatSelect from "./FormatSelect";
 import AddExerciseSheet from "./AddExerciseSheet";
 import { useWorkout } from "../context/WorkoutContext";
-import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, ONE_RM_TEST_FORMAT } from "../lib/formats";
+import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, ONE_RM_TEST_FORMAT, getVariationIds, summarizeFormat } from "../lib/formats";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
 
 /** Create or edit a workout template. Pass `workout` to edit. */
 const WorkoutEditor = ({ open, onClose, workout = null }) => {
-  const { exercises, customFormats, addWorkout, updateWorkout } = useWorkout();
+  const { exercises, workouts, customFormats, addWorkout, updateWorkout } = useWorkout();
   const [name, setName] = useState(workout?.name || "");
   const [selected, setSelected] = useState(() => (workout?.exerciseIds || []).filter((id) => exercises.some((e) => e.id === id)));
   // Existing overrides, including legacy bench_variant ones, become explicit.
@@ -123,6 +122,10 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
               const override = overrides[id] ? findFormat(overrides[id], customFormats) : null;
               const testable = canTestOneRM(override || own);
               const isTest = tests.has(id) && testable;
+              // Only the exercise's variations (plus one this workout already uses)
+              const variationIds = getVariationIds(ex, workouts);
+              if (overrides[id] && !variationIds.includes(String(overrides[id]))) variationIds.push(String(overrides[id]));
+              const variations = variationIds.map((v) => findFormat(v, customFormats)).filter(Boolean);
               return (
                 <li {...itemProps} className="border border-gray rounded-md bg-white">
                   <div className="flex items-center gap-2 px-3 py-2">
@@ -147,8 +150,14 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                     >
                       <Target className="w-3 h-3" /> 1RM
                     </button>
-                    <button aria-label="Change format for this workout" onClick={() => setExpanded(expanded === id ? null : id)} className="p-1.5 rounded hover:bg-gray-light">
-                      <Settings2 className="w-4 h-4" />
+                    <button
+                      aria-label={`Variation of ${ex.name} in this workout`}
+                      aria-expanded={expanded === id}
+                      onClick={() => setExpanded(expanded === id ? null : id)}
+                      className={`p-1.5 rounded hover:bg-gray-light ${variations.length ? "" : "opacity-40"}`}
+                      title={variations.length ? "Pick a variation for this workout" : `${ex.name} has no variations`}
+                    >
+                      <Shuffle className="w-4 h-4" />
                     </button>
                     <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="p-1.5 rounded hover:bg-gray-light text-danger">
                       <X className="w-4 h-4" />
@@ -156,14 +165,31 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                   </div>
                   {expanded === id && (
                     <div className="px-3 pb-3">
-                      <label className="block mb-1 text-sm">Format in this workout</label>
-                      <FormatSelect
-                        value={overrides[id] || ""}
-                        allowDefault
-                        defaultLabel={`Default (${own?.name})`}
-                        onChange={(v) => setOverrides((o) => ({ ...o, [id]: v }))}
-                      />
-                      <p className="text-xs text-gray-dark mt-1">e.g. heavy 3x3-5 bench on Fridays, volume on Mondays.</p>
+                      {variations.length ? (
+                        <>
+                          <label htmlFor={`variation-${id}`} className="block mb-1 text-sm">
+                            Variation in this workout
+                          </label>
+                          <select
+                            id={`variation-${id}`}
+                            value={overrides[id] || ""}
+                            onChange={(e) => setOverrides((o) => ({ ...o, [id]: e.target.value || null }))}
+                            className="w-full"
+                          >
+                            <option value="">Default ({own?.name})</option>
+                            {variations.map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.name}
+                              </option>
+                            ))}
+                          </select>
+                          {override && <p className="text-xs text-gray-dark mt-1">{summarizeFormat(override)}</p>}
+                        </>
+                      ) : (
+                        <p className="text-sm text-gray-dark">
+                          {ex.name} always uses {own?.name}. To switch formats in some workouts, add variations to it on the Exercises page (Basics → Variations).
+                        </p>
+                      )}
                     </div>
                   )}
                 </li>

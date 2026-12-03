@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Trash2, ChevronDown } from "lucide-react";
+import { Trash2, ChevronDown, Plus, X, Shuffle } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
 import FormatSelect from "./FormatSelect";
@@ -8,7 +8,7 @@ import PlanPreview from "./PlanPreview";
 import RestTimerPicker from "./RestTimerPicker";
 import SetOverridesEditor from "./SetOverridesEditor";
 import WarmupPicker from "./WarmupPicker";
-import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber } from "../lib/formats";
+import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber, getVariationIds, withVariations, BUILT_IN_FORMATS, FORMAT_TEMPLATES } from "../lib/formats";
 import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
 import { guessBarbell, isBarbellExercise } from "../lib/barbell";
@@ -85,6 +85,73 @@ const BarbellToggle = ({ exercise }) => {
           "Automatic: guessed from the name (bench, squat, deadlift, military press…)."
         )}
       </p>
+    </div>
+  );
+};
+
+/**
+ * Variations: other formats this exercise may run in a workout. A workout picks
+ * one of these when you add the exercise (Workouts -> edit -> the shuffle button).
+ * Removing one a workout uses puts that workout back on the default format.
+ */
+const VariationsPicker = ({ exercise }) => {
+  const { workouts, customFormats, updateExerciseFields, updateWorkout } = useWorkout();
+  const own = String(getExerciseFormatId(exercise));
+  const ids = getVariationIds(exercise, workouts);
+  const usedIn = (id) => workouts.filter((w) => (w.exerciseIds || []).includes(exercise.id) && String(getWorkoutOverrideId(exercise, w)) === String(id));
+  // Standard formats, the classic bench ones (Bench 3x6-8, 3x3-5...), and your own
+  const classic = FORMAT_TEMPLATES.filter((t) => t.legacyKey);
+  const choices = [...BUILT_IN_FORMATS, ...classic, ...customFormats].filter((f) => String(f.id) !== own && !ids.includes(String(f.id)));
+  const save = (next) => updateExerciseFields(exercise.id, { set_overrides: withVariations(exercise, next) }, { silent: true });
+  const add = (id) => id && save([...ids, id]);
+  const remove = async (id) => {
+    for (const w of usedIn(id)) {
+      const overrides = { ...(w.format_overrides || {}) };
+      delete overrides[exercise.id];
+      await updateWorkout(w.id, { format_overrides: overrides, bench_variant: "upf" }, { silent: true });
+    }
+    save(ids.filter((x) => x !== id));
+  };
+  return (
+    <div>
+      <p className="mb-1 font-medium text-sm flex items-center gap-1.5">
+        <Shuffle className="w-4 h-4" /> Variations
+      </p>
+      <p className="text-xs text-gray-dark mb-2">Other formats {exercise.name} can use in a workout, e.g. heavy 3x3-5 on Fridays. Pick one per workout in Workouts.</p>
+      {ids.length > 0 && (
+        <ul className="flex flex-wrap gap-2 mb-2" aria-label={`${exercise.name} variations`}>
+          {ids.map((id) => {
+            const f = findFormat(id, customFormats);
+            const used = usedIn(id);
+            return (
+              <li key={id} className="inline-flex items-center gap-1 rounded-full border border-gray pl-3 pr-1 py-1 text-sm">
+                <span>{f?.name || "Deleted format"}</span>
+                {used.length > 0 && <span className="text-xs text-gray-dark">· {used.map((w) => w.name).join(", ")}</span>}
+                <button
+                  type="button"
+                  onClick={() => remove(id)}
+                  aria-label={`Remove variation ${f?.name || id}`}
+                  title={used.length ? `${used.map((w) => w.name).join(", ")} will go back to ${findFormat(own, customFormats)?.name || "the default"}` : undefined}
+                  className="p-1 rounded-full hover:bg-gray-light text-gray-dark"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex items-center gap-2">
+        <Plus className="w-4 h-4 text-gray-dark shrink-0" aria-hidden />
+        <select aria-label={`Add a variation to ${exercise.name}`} value="" onChange={(e) => add(e.target.value)} className="w-full">
+          <option value="">{ids.length ? "Add another variation…" : "Add a variation…"}</option>
+          {choices.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 };
@@ -260,6 +327,8 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
               </label>
               <FormatSelect id={`${exercise.id}-format`} value={formatId} onChange={(v) => v && setExerciseFormat(exercise.id, v)} />
             </div>
+
+            <VariationsPicker exercise={exercise} />
 
             <RestTimerPicker exercise={exercise} onChange={(t) => updateExerciseFields(exercise.id, { rest_timer: t })} />
 
