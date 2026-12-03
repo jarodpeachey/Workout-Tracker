@@ -41,10 +41,18 @@ const trim = (list) => {
  *    extra warm-ups the count added (index-aligned with the final warm-ups).
  */
 const SetOverridesEditor = ({ exercise }) => {
-  const { workouts, customFormats, settings, updateExerciseFields, schemaStatus } = useWorkout();
+  const { workouts, customFormats, settings } = useWorkout();
   const formats = useMemo(() => formatsUsedBy(exercise, workouts, customFormats, settings.oneRMTest), [exercise, workouts, customFormats, settings.oneRMTest]);
   const [formatId, setFormatId] = useState(formats[0]?.id);
   const format = formats.find((f) => f.id === formatId) || formats[0];
+  if (!format) return null;
+  // Keyed by format: each format's table starts from its own sets (formats have
+  // different numbers of sets, so rows from the previous one can't carry over)
+  return <FormatTweaks key={format.id} exercise={exercise} format={format} formats={formats} onPickFormat={setFormatId} />;
+};
+
+const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
+  const { settings, updateExerciseFields, schemaStatus } = useWorkout();
   const isTest = format?.id === ONE_RM_TEST_FORMAT.id;
 
   // The sets as the exercise does them, before any of its own tweaks
@@ -180,10 +188,7 @@ const SetOverridesEditor = ({ exercise }) => {
               key={f.id}
               role="tab"
               aria-selected={f.id === format.id}
-              onClick={() => {
-                dirty.current = false;
-                setFormatId(f.id);
-              }}
+              onClick={() => onPickFormat(f.id)}
               className={`px-3 py-1 rounded-full text-sm border ${f.id === format.id ? "chip-active" : "border-gray hover:bg-gray-light"}`}
             >
               {f.name}
