@@ -47,3 +47,18 @@ describe("full rest after the last warm-up", () => {
     expect(restAfterSet(squat, warm, settings, { nextSet: work, fullRest: false }).timer).toBe("warmup");
   });
 });
+
+describe("sets added on the Advanced tab", () => {
+  it("come after the format's sets, as working sets", () => {
+    const base = getPlanFor({ ...reverse }, { rounding: 5 }).plan;
+    const ex = { ...reverse, set_overrides: { "extra:reverse": [{ reps: 12, pct: 70 }] } };
+    const plan = getPlanFor(ex, { rounding: 5 }).plan;
+    expect(plan).toHaveLength(base.length + 1);
+    expect(plan[plan.length - 1]).toMatchObject({ reps: 12, weight: 140, kind: "work" });
+  });
+  it("UFpwrLifter has 2 warm-ups; the 5 @ 79% is a working set", () => {
+    const plan = getPlanFor({ id: "b", name: "Bench Press", format_id: "tensets", type: "tensets", oneRM: 200 }, { rounding: 5 }).plan;
+    expect(plan.filter((s) => s.kind === "warmup")).toHaveLength(2);
+    expect(plan[2]).toMatchObject({ reps: 5, pct: 79, kind: "work" });
+  });
+});

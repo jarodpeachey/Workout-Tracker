@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Play } from "lucide-react";
+import { Play, X, Timer } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import { formatWeight } from "../lib/settings";
+import { REST_TIER_LABELS } from "../lib/rest";
+import { useRest, setRest, useWorkoutOnScreen } from "../lib/restState";
+import { playDone } from "../lib/sound";
 
 const readJSON = (k, fallback) => {
   try {
@@ -65,22 +68,71 @@ export const useActiveWorkout = () => {
   }, [schedule, workouts, exercises, getPlan, startedAtFor, profileData?.timezone, location.pathname, tick]);
 };
 
-const elapsed = (m) => (m === null ? null : m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`);
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /**
- * "Workout in progress" bar, docked on top of the bottom navigation on every
- * page except Schedule (where the workout itself is). Tap to jump back in.
+ * The rest timer, carried on with you when you leave the workout: counts down
+ * above the workout bar, buzzes at the end, then clears itself.
+ */
+const RestRow = ({ rest, buzz }) => {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, Math.ceil((rest.endsAt - now) / 1000));
+  const done = left === 0;
+  useEffect(() => {
+    if (!done) return undefined;
+    if (buzz) playDone();
+    const t = setTimeout(() => setRest(null), 4000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+  const frac = rest.total ? Math.min(1, Math.max(0, (rest.endsAt - now) / (rest.total * 1000))) : 0;
+  const label = REST_TIER_LABELS[rest.timer] || "Rest";
+  return (
+    <div className="max-w-5xl mx-auto px-4 pt-2" role="timer" aria-live="polite" aria-label={`${label}: ${done ? "done" : `${clock(left)} left`}`} data-rest-row>
+      <div className="flex items-center gap-2 text-sm">
+        <Timer className="w-4 h-4 text-gray-dark shrink-0" aria-hidden />
+        <span className="text-[11px] uppercase tracking-[0.14em] text-gray-dark">{label}</span>
+        <span className={`ml-auto font-mono tabular-nums text-base ${done ? "text-success font-semibold" : ""}`}>{done ? "Go" : clock(left)}</span>
+        <button type="button" onClick={() => setRest(null)} aria-label="Dismiss rest timer" className="p-1 -mr-1 rounded-full hover:bg-gray-light text-gray-dark">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="h-1 mt-1.5 rounded-full bg-gray-light overflow-hidden" aria-hidden>
+        <div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: done ? "rgb(var(--c-success))" : "var(--brand-gradient)" }} />
+      </div>
+    </div>
+  );
+};
+
+const elapsed = (m) => (m === null ? null : m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`);
+
+/** Whether the bar shows: a workout under way that isn't on screen right now. */
+export const useWorkoutBarShown = (active) => {
+  const onScreen = useWorkoutOnScreen();
+  return !!active && !onScreen;
+};
+
+/**
+ * "Workout in progress" bar, docked on top of the bottom navigation whenever
+ * today's workout isn't on screen (and its rest timer, if one is running).
+ * Tap to jump back in.
  */
 const ActiveWorkoutBar = ({ active }) => {
   const navigate = useNavigate();
-  const location = useLocation();
-  if (!active || location.pathname.startsWith("/schedule")) return null;
+  const shown = useWorkoutBarShown(active);
+  const rest = useRest();
+  if (!shown) return null;
   const { workout, doneCount, total, next, minutes, settings } = active;
   const nextText = next
     ? `${next.exercise.name} · ${next.set.weight !== null && next.set.weight !== undefined ? formatWeight(next.set.weight, settings) : "Bodyweight"}${next.set.reps ? ` × ${next.set.reps}` : ""}`
     : "All sets done: finish your workout";
   return (
     <div className="border-b border-gray/70" data-active-workout>
+      {rest && rest.endsAt > Date.now() - 4000 && <RestRow key={rest.id} rest={rest} buzz={settings?.restSound !== false} />}
       <div className="max-w-5xl mx-auto flex items-center gap-3 px-4 py-2">
         <button
           type="button"

@@ -16,7 +16,7 @@ const Navigation = ({ active = null }) => (
   <nav
     aria-label="Main"
     className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-gray/70 z-50"
-    style={{ boxShadow: "0 -4px 12px 0 rgba(0,0,0,0.06)", paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))" }}
+    style={{ boxShadow: "0 -4px 12px 0 rgba(0,0,0,0.06)", paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}
   >
     <ActiveWorkoutBar active={active} />
     <div className="max-w-5xl mx-auto flex">

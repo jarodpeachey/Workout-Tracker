@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Minimize2, Maximize2, X, SkipForward } from "lucide-react";
+import { Minimize2, Maximize2, X, SkipForward, Weight } from "lucide-react";
 import { REST_TIER_LABELS } from "../lib/rest";
 import { playTick, playDone } from "../lib/sound";
+import { getRest, setRest } from "../lib/restState";
 
 // Ring geometry
 const R = 108;
@@ -12,13 +13,15 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /**
  * Full-screen rest timer shown between sets.
- * request: { id, seconds, timer: 'warmup'|'light'|'medium'|'heavy', next?: { exercise, set, detail, note } }
+ * request: { id, seconds, timer: 'warmup'|'light'|'medium'|'heavy', next?: { exercise, set, detail, note, weight, barbell } }
+ * The running rest is mirrored to lib/restState, so it survives leaving the day view
+ * (the bottom workout bar counts it down) and is picked back up when the view returns.
  * Pass a new request (new id) to start; `hidden` closes it (e.g. workout complete).
  * `compact` starts it as the small pill at the bottom of the screen (outside live view);
  * the pill can be expanded to full screen.
  * `buzz` vibrates for the last 3 seconds and at the end (no sound: it would interrupt music).
  */
-const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onOpenChange }) => {
+const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onOpenChange, onShowPlates }) => {
   const [remaining, setRemaining] = useState(0);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState(false);
@@ -28,6 +31,8 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
   const totalRef = useRef(0);
   const ringRef = useRef(null);
   const buzzRef = useRef(buzz);
+  const [info, setInfo] = useState(null); // { timer, next } for the rest on screen
+  const wasOpen = useRef(false);
   const compactRef = useRef(compact);
   compactRef.current = compact;
   buzzRef.current = buzz;
@@ -40,8 +45,35 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
     setTotal(request.seconds);
     setRemaining(request.seconds);
     setMinimized(!!compactRef.current);
+    setInfo({ timer: request.timer, next: request.next || null });
     setOpen(true);
+    setRest({ id: request.id, endsAt: endRef.current, total: request.seconds, timer: request.timer, next: request.next || null });
   }, [request?.id]);
+
+  // Back on the day view mid-rest (or after a reload): pick the running rest up as the pill
+  useEffect(() => {
+    const r = getRest();
+    if (!r || request?.id === r.id) return;
+    endRef.current = r.endsAt;
+    totalRef.current = r.total;
+    lastTick.current = null;
+    setTotal(r.total);
+    setRemaining(Math.max(0, Math.ceil((r.endsAt - Date.now()) / 1000)));
+    setInfo({ timer: r.timer, next: r.next || null });
+    setMinimized(true);
+    setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Closing it here (Skip, Go, workout finished) ends the shared rest too.
+  // Leaving the page doesn't: unmounting never changes `open`.
+  useEffect(() => {
+    if (open) wasOpen.current = true;
+    else if (wasOpen.current) {
+      wasOpen.current = false;
+      setRest(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (hidden) setOpen(false);
@@ -110,11 +142,13 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
     setRemaining(left);
     totalRef.current = Math.max(totalRef.current + delta, left, 1);
     setTotal(totalRef.current);
+    const r = getRest();
+    if (r) setRest({ ...r, endsAt: endRef.current, total: totalRef.current });
   };
   const skip = () => setOpen(false);
   const done = remaining === 0;
-  const tierLabel = REST_TIER_LABELS[request?.timer] || "Rest";
-  const next = request?.next;
+  const tierLabel = REST_TIER_LABELS[info?.timer] || "Rest";
+  const next = info?.next;
 
   if (minimized) {
     // Portaled to <body> so a transformed/filtered ancestor can't pull it off the bottom of the screen
@@ -147,10 +181,10 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
         role="dialog"
         aria-modal="true"
         aria-label={tierLabel}
-        className="w-full max-w-sm rounded-2xl bg-white border border-gray p-6 text-center"
+        className="w-full max-w-sm short:max-w-2xl rounded-2xl bg-white border border-gray p-6 short:p-4 text-center short:grid short:grid-cols-[auto_minmax(0,1fr)] short:gap-x-6 short:items-center"
         style={{ boxShadow: "0 24px 60px -20px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.08)" }}
       >
-        <div className="flex items-center justify-between -mt-1 mb-2">
+        <div className="flex items-center justify-between -mt-1 mb-2 short:col-span-2">
           <span className="text-[11px] uppercase tracking-[0.18em] text-gray-dark">{tierLabel}</span>
           <div className="flex">
             <button aria-label="Minimize rest timer" onClick={() => setMinimized(true)} className="p-2 rounded-full hover:bg-gray-light text-gray-dark">
@@ -160,7 +194,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
         </div>
 
         {/* Countdown ring */}
-        <div className="relative mx-auto my-2" style={{ width: 240, height: 240 }}>
+        <div className="relative mx-auto my-2 w-[240px] h-[240px] short:w-[170px] short:h-[170px] short:row-span-2 short:my-0">
           <svg viewBox="0 0 240 240" className="w-full h-full -rotate-90 overflow-visible" aria-hidden>
             <defs>
               <linearGradient id="rest-ring" x1="0" y1="0" x2="1" y2="1">
@@ -185,7 +219,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
             />
           </svg>
           <div role="timer" aria-live="polite" className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={`font-light tabular-nums leading-none ${done ? "text-success" : ""}`} style={{ fontSize: 64 }}>
+            <span className={`font-light tabular-nums leading-none text-[64px] short:text-[46px] ${done ? "text-success" : ""}`}>
               {done ? "Go" : fmt(remaining)}
             </span>
             {!done && <span className="text-xs text-gray-dark mt-2">of {fmt(total)}</span>}
@@ -193,17 +227,26 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
         </div>
 
         {next && (
-          <div className="mt-4 rounded-xl border border-gray-light bg-gray-light/40 px-4 py-3 text-left">
+          <div className="mt-4 short:mt-0 rounded-xl border border-gray-light bg-gray-light/40 px-4 py-3 text-left">
             <p className="text-[10px] uppercase tracking-[0.18em] text-gray-dark">Up next</p>
             <p className="font-semibold leading-tight mt-1 truncate">{next.exercise}</p>
             <p className="text-sm">
               <span className="text-gray-dark">{next.set}</span> · <strong>{next.detail}</strong>
             </p>
             {next.note && <p className="text-xs text-gray-dark mt-0.5">{next.note}</p>}
+            {onShowPlates && next.barbell && next.weight ? (
+              <button
+                type="button"
+                onClick={() => onShowPlates(next.weight)}
+                className="mt-2 text-xs rounded-full border border-gray px-3 py-1.5 hover:bg-gray-light inline-flex items-center gap-1.5"
+              >
+                <Weight className="w-3.5 h-3.5" /> View plates
+              </button>
+            ) : null}
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2 mt-5">
+        <div className="grid grid-cols-3 gap-2 mt-5 short:mt-3 short:col-start-2">
           <button onClick={() => adjust(15)} className="rounded-xl border border-gray py-3 text-sm hover:bg-gray-light" aria-label="15 seconds more">
             +15s
           </button>

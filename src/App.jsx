@@ -9,7 +9,7 @@ import DemoPage from "./pages/DemoPage";
 import Header from "./components/Header";
 import DatabaseNotice from "./components/DatabaseNotice";
 import Navigation from "./components/Navigation";
-import { useActiveWorkout } from "./components/ActiveWorkoutBar";
+import { useActiveWorkout, useWorkoutBarShown } from "./components/ActiveWorkoutBar";
 import ScrollToTop from "./components/ScrollToTop";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SandboxBanner from "./components/SandboxBanner";
@@ -36,6 +36,7 @@ const AppShell = () => {
   const { globalError, profileData, access } = useWorkout();
   const location = useLocation();
   const active = useActiveWorkout(); // today's workout if it's under way (bar above the bottom nav)
+  const barShown = useWorkoutBarShown(active);
 
   if (!profileData && !globalError) return <Spinner />;
   if (globalError && !profileData) {
@@ -53,10 +54,9 @@ const AppShell = () => {
   if (location.pathname === "/welcome") return <Navigate to="/" replace />;
 
   const paywalled = !access.hasAccess && !location.pathname.startsWith("/settings");
-  const barShown = !!active && !location.pathname.startsWith("/schedule");
 
   return (
-    <div className={`min-h-screen ${barShown ? "pb-40" : "pb-24"}`}>
+    <div className={`min-h-screen ${barShown ? "pb-52" : "pb-24"}`}>
       <Header />
       <DatabaseNotice compact />
       <main>

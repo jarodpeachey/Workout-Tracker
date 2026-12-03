@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, Plus, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import {
   formatsUsedBy,
   getSetOverrides,
   getWarmupOverrides,
   warmupOverrideKey,
+  extraSetsKey,
+  getExtraSets,
   applyWarmupCount,
   withDefaultWarmups,
   prepareFormat,
@@ -69,13 +71,20 @@ const SetOverridesEditor = ({ exercise }) => {
       };
     });
   const [rows, setRows] = useState(toRows);
+  // Sets added after the format's own (working sets by default)
+  const savedExtras = getExtraSets(exercise, format?.id);
+  const toExtras = () => savedExtras.map((x) => ({ reps: x.reps ?? "", pct: x.pct ?? "", kind: x.kind || "work" }));
+  const [extras, setExtras] = useState(toExtras);
   const dirty = useRef(false);
 
   // Reload when switching format or when saved data changes elsewhere
   useEffect(() => {
-    if (!dirty.current) setRows(toRows());
+    if (!dirty.current) {
+      setRows(toRows());
+      setExtras(toExtras());
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [format?.id, counted?.sets?.length, JSON.stringify(saved), JSON.stringify(savedWarmups)]);
+  }, [format?.id, counted?.sets?.length, JSON.stringify(saved), JSON.stringify(savedWarmups), JSON.stringify(savedExtras)]);
 
   /** rows -> { base, warmups } lists to save */
   const toOverrides = (list) => {
@@ -102,9 +111,15 @@ const SetOverridesEditor = ({ exercise }) => {
     return { base: trim(base), warmups: trim(warmups) };
   };
 
-  const nextOverrides = (list) => {
+  const extrasToSave = (list) =>
+    list.filter((x) => has(x.pct) || has(x.reps)).map((x) => ({ reps: has(x.reps) ? num(x.reps) : null, pct: Number(x.pct) || 0, ...(x.kind && x.kind !== "work" ? { kind: x.kind } : {}) }));
+
+  const nextOverrides = (list, extraList = extras) => {
     const all = { ...(typeof exercise.set_overrides === "object" && exercise.set_overrides ? exercise.set_overrides : {}) };
     const { base, warmups } = toOverrides(list);
+    const added = extrasToSave(extraList);
+    if (added.length) all[extraSetsKey(format.id)] = added;
+    else delete all[extraSetsKey(format.id)];
     if (base.length) all[format.id] = base;
     else delete all[format.id];
     if (warmups.length) all[warmupOverrideKey(format.id)] = warmups;
@@ -117,22 +132,38 @@ const SetOverridesEditor = ({ exercise }) => {
     if (!dirty.current || !format) return;
     const t = setTimeout(() => {
       dirty.current = false;
-      updateExerciseFields(exercise.id, { set_overrides: nextOverrides(rows) }, { silent: true });
+      updateExerciseFields(exercise.id, { set_overrides: nextOverrides(rows, extras) }, { silent: true });
     }, 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows]);
+  }, [rows, extras]);
 
   if (!format) return null;
   const basis = BASES[format.basis];
   const draft = { ...exercise, set_overrides: nextOverrides(rows) };
   const preview = buildPlan(isTest ? format : prepareFormat(format, draft, { defaultWarmups: settings.defaultWarmups }), exercise, { rounding: settings.rounding });
   const { base: baseNow, warmups: warmupsNow } = toOverrides(rows);
-  const changed = baseNow.some(Boolean) || warmupsNow.some(Boolean);
+  const changed = baseNow.some(Boolean) || warmupsNow.some(Boolean) || extras.length > 0;
   const edit = (i, patch) => {
     dirty.current = true;
     setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
   };
+  const editExtra = (k, patch) => {
+    dirty.current = true;
+    setExtras((list) => list.map((x, j) => (j === k ? { ...x, ...patch } : x)));
+  };
+  const addSet = () => {
+    dirty.current = true;
+    // Start from the last set: same reps and %
+    const last = extras[extras.length - 1] || rows[rows.length - 1] || {};
+    setExtras((list) => [...list, { reps: last.reps ?? "", pct: last.pct ?? 100, kind: "work" }]);
+  };
+  const removeExtra = (k) => {
+    dirty.current = true;
+    setExtras((list) => list.filter((_, j) => j !== k));
+  };
+  // Warm-ups the format has but the warm-up count leaves out: shown grayed, not done anywhere
+  const dropped = shift > 0 ? format.sets.slice(0, shift) : [];
 
   return (
     <div className="space-y-3">
@@ -173,6 +204,26 @@ const SetOverridesEditor = ({ exercise }) => {
             </tr>
           </thead>
           <tbody>
+            {/* Left out by the warm-up count (Basics): kept here so you can see them, not done anywhere */}
+            {dropped.map((set, j) => (
+              <tr key={`dropped-${j}`} className="border-t border-gray-light opacity-40" data-set-row="dropped" title="Not done: the warm-up count in Basics leaves this warm-up out">
+                <td className="py-1.5 pr-2 whitespace-nowrap">
+                  –<span className="ml-1.5 text-[10px] uppercase tracking-wider text-gray-dark">
+                    <span className="sm:hidden">Off</span>
+                    <span className="hidden sm:inline">Warm-up · off</span>
+                  </span>
+                </td>
+                <td className="py-1.5 pr-2">
+                  <input aria-label={`Unused warm-up ${j + 1} reps`} value={saved[j]?.reps ?? set.reps ?? ""} disabled className="w-[4.25rem] sm:w-20 input-sm" />
+                </td>
+                {basis.field && (
+                  <td className="py-1.5 pr-2">
+                    <input aria-label={`Unused warm-up ${j + 1} percent`} value={saved[j]?.pct ?? set.pct} disabled className="w-[3.75rem] sm:w-20 input-sm" />
+                  </td>
+                )}
+                {basis.field && <td className="py-1.5 text-right text-xs text-gray-dark">Not done</td>}
+              </tr>
+            ))}
             {counted.sets.map((set, i) => {
               const row = rows[i] || {};
               const fi = formatIndex(i);
@@ -186,7 +237,12 @@ const SetOverridesEditor = ({ exercise }) => {
                 <tr key={i} className="border-t border-gray-light">
                   <td className="py-1.5 pr-2 whitespace-nowrap">
                     {i + 1}
-                    {set.kind !== "work" && <span className="ml-1.5 text-[10px] uppercase tracking-wider text-gray-dark">{SET_KINDS[set.kind]?.label}</span>}
+                    {set.kind !== "work" && (
+                      <span className="ml-1.5 text-[10px] uppercase tracking-wider text-gray-dark" title={SET_KINDS[set.kind]?.label}>
+                        <span className="sm:hidden">{SET_KINDS[set.kind]?.short}</span>
+                        <span className="hidden sm:inline">{SET_KINDS[set.kind]?.label}</span>
+                      </span>
+                    )}
                   </td>
                   <td className="py-1.5 pr-2">
                     <input
@@ -194,7 +250,7 @@ const SetOverridesEditor = ({ exercise }) => {
                       value={row.reps ?? ""}
                       placeholder={String(ref.reps ?? "")}
                       onChange={(e) => edit(i, { reps: e.target.value })}
-                      className={`w-14 sm:w-20 input-sm ${repsChanged ? "border-primary" : ""}`}
+                      className={`w-[4.25rem] sm:w-20 input-sm ${repsChanged ? "border-primary" : ""}`}
                     />
                   </td>
                   {basis.field && (
@@ -210,7 +266,7 @@ const SetOverridesEditor = ({ exercise }) => {
                         disabled={fixed}
                         title={fixed ? "Using the weight you typed" : undefined}
                         onChange={(e) => edit(i, { pct: e.target.value })}
-                        className={`w-14 sm:w-20 input-sm disabled:opacity-40 ${pctChanged && !fixed ? "border-primary" : ""}`}
+                        className={`w-[3.75rem] sm:w-20 input-sm disabled:opacity-40 ${pctChanged && !fixed ? "border-primary" : ""}`}
                       />
                     </td>
                   )}
@@ -241,13 +297,59 @@ const SetOverridesEditor = ({ exercise }) => {
                 </tr>
               );
             })}
+            {/* Sets you added */}
+            {extras.map((x, k) => {
+              const n = counted.sets.length + k;
+              const computed = preview[n]?.weight;
+              return (
+                <tr key={`extra-${k}`} className="border-t border-gray-light" data-set-row="added">
+                  <td className="py-1.5 pr-2 whitespace-nowrap">
+                    {n + 1}
+                    <span className="ml-1.5 text-[10px] uppercase tracking-wider text-primary">
+                      <span className="sm:hidden">+</span>
+                      <span className="hidden sm:inline">Added</span>
+                    </span>
+                  </td>
+                  <td className="py-1.5 pr-2">
+                    <input aria-label={`Set ${n + 1} reps`} value={x.reps ?? ""} onChange={(e) => editExtra(k, { reps: e.target.value })} className="w-[4.25rem] sm:w-20 input-sm border-primary" />
+                  </td>
+                  {basis.field && (
+                    <td className="py-1.5 pr-2">
+                      <input
+                        aria-label={`Set ${n + 1} percent`}
+                        type="number"
+                        inputMode="decimal"
+                        min="1"
+                        max="150"
+                        value={x.pct ?? ""}
+                        onChange={(e) => editExtra(k, { pct: e.target.value })}
+                        className="w-[3.75rem] sm:w-20 input-sm border-primary"
+                      />
+                    </td>
+                  )}
+                  <td className="py-1.5 text-right tabular-nums whitespace-nowrap">
+                    {basis.field && computed !== null && computed !== undefined ? <span className="text-sm">{formatWeight(computed, settings)}</span> : null}
+                    <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="ml-1 p-1 rounded-full hover:bg-gray-light text-gray-dark align-middle">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
+      {!isTest && (
+        <button type="button" onClick={addSet} className="btn btn-secondary btn-sm inline-flex items-center gap-1.5">
+          <Plus className="w-4 h-4" /> Add set
+        </button>
+      )}
+
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-gray-dark">
-          Highlighted fields differ from {format.name}. Warm-up weights you type stay fixed when your max changes. The number of warm-ups is set in Basics.
+          Highlighted fields differ from {format.name}. Warm-up weights you type stay fixed when your max changes. The number of warm-ups is set in Basics
+          {dropped.length ? `: grayed-out warm-ups are left out (${dropped.length} fewer than ${format.name})` : ""}.
         </p>
         <button
           disabled={!changed}
@@ -258,6 +360,7 @@ const SetOverridesEditor = ({ exercise }) => {
               const ref = fi >= 0 ? format.sets[fi] : s;
               return { pct: ref.pct, reps: ref.reps ?? "", weight: "" };
             }));
+            setExtras([]);
           }}
           className="text-sm text-primary inline-flex items-center gap-1 disabled:opacity-40 hover:underline"
         >

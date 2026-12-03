@@ -219,11 +219,11 @@ describe("no rest timer once the workout is done", () => {
 
 describe("workout in progress + timing", () => {
   const U = "33333333-3333-3333-3333-333333333333";
-  const fixture = (schedule) =>
+  const fixture = (schedule, settings = {}) =>
     loadSandboxFixture({
       user: { id: U, email: "timing@example.com", created_at: "2026-01-01T00:00:00Z" },
       tables: {
-        profiles: [{ id: U, settings: { onboardedAt: "2026-01-01", restTimerAuto: false } }],
+        profiles: [{ id: U, settings: { onboardedAt: "2026-01-01", restTimerAuto: false, ...settings } }],
         exercises: [{ id: "p", user_id: U, name: "Pullups", format_id: "bodyweight", bodyweight: true, same_weight: false }],
         workouts: [{ id: "w", user_id: U, name: "Quick", exerciseIds: ["p"], format_overrides: {} }],
         schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false, ...schedule }],
@@ -253,6 +253,38 @@ describe("workout in progress + timing", () => {
     const sheet = await screen.findByRole("dialog", { name: "Edit exercise" });
     expect(within(sheet).getByRole("heading", { name: "Pullups", level: 4 })).toBeTruthy();
     expect(within(sheet).getByRole("tab", { name: "Advanced" })).toBeTruthy();
+  });
+
+  it("the rest timer comes with you when you leave the workout, and back", async () => {
+    fixture({}, { restTimerAuto: true });
+    renderAt("/schedule?view=daily");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Set 1 of Pullups" }, { timeout: 4000 }));
+    expect(await screen.findByRole("timer", { name: /rest/i })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Home" }));
+    const bar = await screen.findByRole("button", { name: /Workout in progress/ });
+    const row = bar.closest("[data-active-workout]").querySelector("[data-rest-row]");
+    expect(row.getAttribute("aria-label")).toMatch(/rest: [0-9]:[0-9][0-9] left/i);
+    // Back to the workout: the same rest is still running, as the pill
+    fireEvent.click(bar);
+    expect(await screen.findByRole("button", { name: "Expand rest timer" })).toBeTruthy();
+    expect(document.querySelector("[data-active-workout]")).toBeNull();
+  });
+
+  it("live view: View plates on the next barbell set", async () => {
+    loadSandboxFixture({
+      user: { id: U, email: "plates@example.com", created_at: "2026-01-01T00:00:00Z" },
+      tables: {
+        profiles: [{ id: U, settings: { onboardedAt: "2026-01-01", restTimerAuto: false } }],
+        exercises: [{ id: "b", user_id: U, name: "Bench Press", format_id: "standard", same_weight_value: 135 }],
+        workouts: [{ id: "w", user_id: U, name: "Bench", exerciseIds: ["b"], format_overrides: {} }],
+        schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false }],
+      },
+    });
+    renderAt("/schedule?view=daily&live=1");
+    const live = await screen.findByRole("dialog", { name: "Bench — live workout" }, { timeout: 4000 });
+    expect(within(live).getAllByRole("button", { name: /View plates/ })).toHaveLength(1);
+    fireEvent.click(within(live).getByRole("button", { name: /View plates/ }));
+    expect(await screen.findByTestId("barbell-graphic")).toBeTruthy();
   });
 
   it("a finished workout shows how long it took", async () => {

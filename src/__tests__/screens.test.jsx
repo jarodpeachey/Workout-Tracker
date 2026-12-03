@@ -68,6 +68,26 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     expect(within(setup).getByText(/225 lbs × 6-8/)).toBeTruthy();
   });
 
+  it("Advanced tab: add a set; warm-ups left out by the count show grayed out", async () => {
+    renderAt("/exercises");
+    const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
+    fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    // One fewer warm-up in Basics
+    fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Advanced" }));
+    await waitFor(() => expect(card.querySelectorAll('[data-set-row="dropped"]')).toHaveLength(1));
+    expect(within(card).getByLabelText("Unused warm-up 1 percent").disabled).toBe(true);
+    fireEvent.click(within(card).getByRole("button", { name: "Add set" }));
+    expect(card.querySelectorAll('[data-set-row="added"]')).toHaveLength(1);
+    await waitFor(
+      async () => {
+        const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
+        expect(data.set_overrides?.["extra:reverse"]).toHaveLength(1);
+      },
+      { timeout: 4000 }
+    );
+  });
+
   it("workout editor opens with existing overrides", async () => {
     renderAt("/workouts");
     fireEvent.click(await screen.findByRole("button", { name: "Edit Friday" }, { timeout: 4000 }));

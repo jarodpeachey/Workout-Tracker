@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { X, Check, Undo2, Scale, Clock, Pencil } from "lucide-react";
+import { X, Check, Undo2, Scale, Clock, Pencil, Weight } from "lucide-react";
 import { SET_KINDS, oneRMTestConfig } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import { estimateSecondsForItems, formatDuration } from "../lib/stats";
@@ -35,6 +35,8 @@ const LiveWorkout = ({
   onClose,
   onUpdateWeight,
   onEditExercise,
+  onShowPlates,
+  isBarbell = () => false,
   attemptWeight,
   prIncrements,
   onChoosePr,
@@ -100,9 +102,11 @@ const LiveWorkout = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }} role="dialog" aria-modal="true" aria-label={`${workoutName} — live workout`}>
+    <div
+      className="fixed inset-0 z-[80] flex flex-col short:grid short:grid-cols-2 short:grid-rows-[auto_auto_minmax(0,1fr)_auto] short:gap-x-4"
+      style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }} role="dialog" aria-modal="true" aria-label={`${workoutName} — live workout`}>
       {/* Header */}
-      <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-2xl w-full mx-auto" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+      <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 short:pb-1 max-w-2xl short:max-w-none w-full mx-auto short:col-span-2" style={{ paddingTop: "calc(0.5rem + max(0.5rem, env(safe-area-inset-top)))" }}>
         <button onClick={onClose} aria-label="Close live workout" className="p-2 -ml-2 rounded-full hover:bg-gray-light">
           <X className="w-5 h-5" />
         </button>
@@ -121,21 +125,21 @@ const LiveWorkout = ({
         <span className="w-9" />
       </header>
       {/* Progress */}
-      <div className="h-[3px] bg-gray-light max-w-2xl w-full mx-auto rounded-full overflow-hidden" aria-hidden>
+      <div className="h-[3px] bg-gray-light max-w-2xl short:max-w-none w-full mx-auto rounded-full overflow-hidden short:col-span-2" aria-hidden>
         <div className="h-full transition-all duration-500" style={{ background: "var(--brand-gradient)", boxShadow: "0 0 12px rgb(var(--c-glow) / 0.6)", width: `${lines.length ? (doneCount / lines.length) * 100 : 0}%` }} />
       </div>
 
       {/* "Now playing" */}
       {current && (
-        <div className="px-6 pt-5 pb-2 max-w-2xl w-full mx-auto">
+        <div className="px-6 pt-5 pb-2 max-w-2xl w-full mx-auto short:col-start-1 short:row-start-3 short:self-center short:pt-2">
           <p className="text-[11px] uppercase tracking-[0.18em] text-gray-dark">
             Exercise {exIndex + 1} of {items.length}
           </p>
-          <div className="flex items-end justify-between gap-3">
+          <div className="flex items-end justify-between gap-3 short:flex-col short:items-start short:gap-2">
             <h2 className="leading-tight line-clamp-2 break-words" style={{ fontSize: 30 }}>
               {current.exercise.name}
             </h2>
-            <div className="shrink-0 mb-1 flex flex-col sm:flex-row items-end gap-1.5">
+            <div className="shrink-0 mb-1 flex flex-col sm:flex-row items-end short:items-start gap-1.5">
               {!locked && current.basis?.field && (
                 <button
                   onClick={() => onUpdateWeight(current)}
@@ -163,7 +167,7 @@ const LiveWorkout = ({
       )}
 
       {/* Lyrics */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 max-w-2xl w-full mx-auto" style={{ maskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)" }}>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 max-w-2xl w-full mx-auto short:col-start-2 short:row-start-3 short:row-span-2 short:min-h-0 short:h-full" style={{ maskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 12%, #000 80%, transparent)" }}>
         <div className="h-[30vh]" aria-hidden />
         <ol aria-label="Sets">
           {items.map((it) => (
@@ -180,8 +184,10 @@ const LiveWorkout = ({
                   // The focused line stays big while resting (with its check) until the view moves on
                   const isActive = focus?.key === l.key;
                   const state = isActive ? "active" : done ? "done" : l.skip ? "skipped" : "upcoming";
+                  // Only the next set to do (the one you're resting before, while a rest runs)
+                  const showPlates = !!onShowPlates && !locked && active?.key === l.key && isBarbell(it.exercise) && weightFor(l) > 0;
                   return (
-                    <li key={l.key} ref={(el) => (lineRefs.current[l.key] = el)} aria-current={isActive ? "step" : undefined}>
+                    <li key={l.key} ref={(el) => (lineRefs.current[l.key] = el)} aria-current={isActive ? "step" : undefined} className="relative">
                       <button
                         type="button"
                         disabled={locked || l.skip}
@@ -197,13 +203,24 @@ const LiveWorkout = ({
                           {setText(set, { weight: weightFor(l), basis: it.basis, settings })}
                           {done && <Check className="inline w-6 h-6 ml-2 -mt-1 text-success check-pop" aria-hidden />}
                         </span>
-                        <span className="block text-xs text-gray-dark mt-0.5">
+                        <span className={`block text-xs text-gray-dark mt-0.5 ${showPlates ? "pr-28" : ""}`}>
                           Set {i + 1}
                           {set.kind !== "work" ? ` · ${SET_KINDS[set.kind]?.label}` : ""}
                           {it.basis?.field && set.pct ? ` · ${set.pct}%` : ""}
                           {isAttempt(l) ? " · PR attempt" : ""}
                         </span>
                       </button>
+                      {/* Plates for the set you're about to do (barbell lifts) */}
+                      {showPlates && (
+                        <button
+                          type="button"
+                          onClick={() => onShowPlates(weightFor(l))}
+                          className="absolute right-0 bottom-2 text-xs rounded-full border border-gray px-3 py-1.5 bg-white/60 hover:bg-gray-light inline-flex items-center gap-1.5"
+                          aria-label={`View plates for ${setText(set, { weight: weightFor(l), basis: it.basis, settings })}`}
+                        >
+                          <Weight className="w-3.5 h-3.5" /> View plates
+                        </button>
+                      )}
                     </li>
                   );
                 })}
@@ -215,7 +232,7 @@ const LiveWorkout = ({
       </div>
 
       {/* Controls */}
-      <footer className="px-4 pb-6 pt-3 max-w-2xl w-full mx-auto" style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}>
+      <footer className="px-4 pb-6 pt-3 short:pb-3 max-w-2xl w-full mx-auto short:col-start-1 short:row-start-4" style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}>
         {needsPr ? (
           <div className="text-center">
             <p className="text-sm mb-2">PR attempt — how much over {formatWeight(active.it.exercise.oneRM, settings)}?</p>
