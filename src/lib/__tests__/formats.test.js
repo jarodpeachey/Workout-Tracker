@@ -19,7 +19,9 @@ const comparable = (plan) =>
 const unmigrate = (seed) => ({
   user_id: seed.user.id,
   profile: { ...seed.tables.profiles[0], settings: undefined },
-  exercises: seed.tables.exercises.map(({ format_id, ...rest }) => rest),
+  // Personal tweaks made after the migration (Advanced tab, warm-up count) aren't
+  // part of the legacy data this checks, so they're left out
+  exercises: seed.tables.exercises.map(({ format_id, set_overrides, warmup_sets, ...rest }) => rest),
   workouts: seed.tables.workouts.map(({ format_overrides, ...rest }) => rest),
   formats: [],
 });
@@ -91,6 +93,9 @@ describe.skipIf(!seed)("real account: every exercise in every workout is unchang
         for (const id of workout.exerciseIds || []) {
           const before = raw.exercises.find((e) => e.id === id);
           if (!before) continue; // workout references a deleted exercise
+          // Intended change: on an old whole-workout 1RM day, a same-weight lift with a
+          // 1RM saved is now tested too (production skipped it). See canTestOneRM.
+          if ((workout.is_1rm || workout.is1rm) && before.same_weight && Number(before.oneRM) > 0) continue;
           const after = migrated.exercises.find((e) => e.id === id);
           const expected = comparable(legacyPlan(before, workout, { deload }));
           const unmigratedPlan = getPlanFor(before, { workout, deload }).plan;

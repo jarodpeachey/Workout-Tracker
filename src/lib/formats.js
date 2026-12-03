@@ -390,16 +390,33 @@ export const resolveFormat = (exercise, { workout = null, customFormats = [], te
       BUILT_IN_BY_ID.tensets;
   }
   // 1RM test: per exercise (a "test:1rm" override in the workout) or, for older
-  // workouts, the whole-workout is_1rm flag. Only rep-max based formats can test.
+  // workouts, the whole-workout is_1rm flag. See canTestOneRM for which can.
   const is1RM = testOverride || workout?.is_1rm || workout?.is1rm;
-  if (is1RM && canTestOneRM(format)) {
+  if (is1RM && canTestOneRM(format, exercise)) {
     return { format: buildOneRMTestFormat(testConfig), source: "test", baseFormat: format };
   }
   return { format, source, baseFormat: format };
 };
 
-/** Standard / bodyweight formats aren't based on a max, so they can't be a 1RM test. */
-export const canTestOneRM = (format) => !!format && format.basis !== "none" && format.basis !== "weight";
+/**
+ * Can this exercise do a 1RM test day? The test ramps up from the exercise's 1RM:
+ *  - rep-max formats (1RM / 3RM / 6RM): yes
+ *  - working-weight formats (Standard, 5x5, custom ones): yes when the exercise
+ *    has a 1RM saved (e.g. Deadlift on a 2x4-6 format with a 440 1RM)
+ *  - bodyweight: no
+ */
+export const canTestOneRM = (format, exercise = null) => {
+  if (!format || format.basis === "none") return false;
+  if (format.basis !== "weight") return true;
+  return Number(exercise?.oneRM) > 0;
+};
+
+/** Why an exercise can't be 1RM-tested (for the disabled button's hint), or null. */
+export const whyNoOneRMTest = (format, exercise) => {
+  if (canTestOneRM(format, exercise)) return null;
+  if (!format || format.basis === "none") return "Bodyweight exercises don't have a 1RM to test";
+  return `Add a 1RM to ${exercise?.name || "this exercise"} (Exercises page) to test it`;
+};
 
 /** True if any exercise in this workout is a 1RM test (per-exercise or legacy whole-workout). */
 export const isOneRMTestWorkout = (workout) =>
@@ -616,7 +633,7 @@ export const formatsUsedBy = (exercise, workouts = [], customFormats = [], testC
     if (w.is_1rm || w.is1rm) test = true;
   }
   const list = ids.map((id) => findFormat(id, customFormats)).filter(Boolean);
-  if (test && list.some(canTestOneRM)) list.push(buildOneRMTestFormat(testConfig));
+  if (test && list.some((f) => canTestOneRM(f, exercise))) list.push(buildOneRMTestFormat(testConfig));
   return list;
 };
 

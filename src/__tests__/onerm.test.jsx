@@ -55,16 +55,17 @@ describe.skipIf(!hasSeed)("per-exercise 1RM tests (real account)", () => {
     // No whole-workout checkbox / description any more
     expect(within(dialog).queryByText(/1RM test day/)).toBeNull();
     expect(within(dialog).queryByText(/Ramps up to a new max attempt/)).toBeNull();
-    // Bench + Squat are tests; Weighted Chinups (same-weight) can't be
+    // Bench + Squat are tests, and so is Weighted Chinups: a same-weight format,
+    // but it has a 1RM saved, so it can ramp up to a max attempt too
     expect(within(dialog).getByRole("button", { name: "1RM test for Bench Press" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(dialog).getByRole("button", { name: "1RM test for Squat" }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(dialog).getByRole("button", { name: "1RM test for Weighted Chinups" }).disabled).toBe(true);
+    expect(within(dialog).getByRole("button", { name: "1RM test for Weighted Chinups" }).getAttribute("aria-pressed")).toBe("true");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
     await waitFor(() => {
       const after = sandboxTable("workouts").find((w) => w.id === before.id);
       expect(after.is_1rm).toBe(false);
-      expect(Object.values(after.format_overrides).filter((v) => v === "test:1rm")).toHaveLength(2);
+      expect(Object.values(after.format_overrides).filter((v) => v === "test:1rm")).toHaveLength(3);
       expect(JSON.stringify(planOf(after))).toBe(expected);
     });
   });
