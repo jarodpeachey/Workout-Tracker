@@ -40,6 +40,7 @@ const ExerciseTile = ({ item }) => {
           </span>
         )}
       </div>
+      {item.muscles?.length > 0 && <p className="text-xs text-primary -mt-1" data-muscles>{item.muscles.join(" · ")}</p>}
       <div className="flex flex-wrap gap-1.5 text-xs">
         <span className="rounded bg-gray-light px-2 py-0.5">{item.equipment}</span>
         <span className="rounded bg-gray-light px-2 py-0.5 inline-flex items-center gap-1">

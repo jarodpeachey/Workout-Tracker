@@ -16,8 +16,8 @@ import {
   SET_KINDS,
   BASES,
   ONE_RM_TEST_FORMAT,
+  getBasisValue,
 } from "../lib/formats";
-import { formatWeight } from "../lib/settings";
 
 const has = (v) => v !== undefined && v !== null && v !== "";
 const num = (v) => (isNaN(Number(v)) ? v : Number(v));
@@ -30,14 +30,14 @@ const trim = (list) => {
 };
 
 /**
- * "Advanced" tab: change the %, reps (and, for warm-ups, a fixed weight) of each
+ * "Advanced" tab: change the %, weight (linked: either one updates the other) and reps of each
  * set for this exercise only. Shows the sets the exercise really does, including
  * warm-ups added by its warm-up count.
  *
  * Saved per format in exercises.set_overrides:
  *  - "<format id>": % / reps for sets that come from the format (index-aligned
  *    with the format, same as before, so existing tweaks never move).
- *  - "warmups:<format id>": fixed weights for warm-ups, and % / reps for the
+ *  - "warmups:<format id>": % / reps for the
  *    extra warm-ups the count added (index-aligned with the final warm-ups).
  */
 const SetOverridesEditor = ({ exercise }) => {
@@ -66,14 +66,20 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
 
   const saved = getSetOverrides(exercise, format?.id);
   const savedWarmups = getWarmupOverrides(exercise, format?.id);
+  // % and weight are linked: change either and the other follows. Weights are
+  // saved as a % of the max, so they move with it (the plan rounds to your plates).
+  const basisValue = Number(getBasisValue(exercise, format?.basis)) || null;
+  const pctFor = (w) => (basisValue && Number(w) > 0 ? Math.round((Number(w) / basisValue) * 10000) / 100 : null);
 
   const toRows = () =>
     (counted?.sets || []).map((s, i) => {
       const fi = formatIndex(i);
       const base = fi >= 0 ? saved[fi] || {} : {};
       const w = s.kind === "warmup" ? savedWarmups[i] || {} : {};
+      // A weight typed before % and weight were linked becomes its %
+      const fromWeight = has(w.weight) ? pctFor(w.weight) : null;
       return {
-        pct: w.pct ?? base.pct ?? s.pct,
+        pct: fromWeight ?? w.pct ?? base.pct ?? s.pct,
         reps: w.reps ?? base.reps ?? s.reps ?? "",
         weight: has(w.weight) ? String(w.weight) : "",
       };
@@ -113,7 +119,6 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
         if (pctChanged) w.pct = Number(r.pct);
         if (repsChanged) w.reps = num(r.reps);
       }
-      if (ref.kind === "warmup" && has(r.weight) && Number(r.weight) > 0) w.weight = Number(r.weight);
       warmups[i] = Object.keys(w).length ? w : null;
     });
     return { base: trim(base), warmups: trim(warmups) };
@@ -156,6 +161,9 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
     dirty.current = true;
     setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
   };
+  // Typing a weight sets the %; typing a % clears the typed weight so it shows the new one
+  const editPct = (i, v) => edit(i, { pct: v, weight: "" });
+  const editWeight = (i, v) => edit(i, { weight: v, ...(pctFor(v) !== null ? { pct: pctFor(v) } : {}) });
   const editExtra = (k, patch) => {
     dirty.current = true;
     setExtras((list) => list.map((x, j) => (j === k ? { ...x, ...patch } : x)));
@@ -235,8 +243,6 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
               const ref = fi >= 0 ? format.sets[fi] : set;
               const pctChanged = Number(row.pct) !== Number(ref.pct);
               const repsChanged = String(row.reps) !== String(ref.reps ?? "");
-              const isWarmup = set.kind === "warmup";
-              const fixed = isWarmup && has(row.weight) && Number(row.weight) > 0;
               const computed = preview[i]?.weight;
               return (
                 <tr key={i} className="border-t border-gray-light">
@@ -266,37 +272,31 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
                         inputMode="decimal"
                         min="1"
                         max="150"
+                        step="any"
                         value={row.pct ?? ""}
                         placeholder={String(ref.pct)}
-                        disabled={fixed}
-                        title={fixed ? "Using the weight you typed" : undefined}
-                        onChange={(e) => edit(i, { pct: e.target.value })}
-                        className={`w-[3.75rem] sm:w-20 input-sm disabled:opacity-40 ${pctChanged && !fixed ? "border-primary" : ""}`}
+                        onChange={(e) => editPct(i, e.target.value)}
+                        className={`w-[3.75rem] sm:w-20 input-sm ${pctChanged ? "border-primary" : ""}`}
                       />
                     </td>
                   )}
                   {basis.field && (
                     <td className="py-1.5 text-right tabular-nums">
-                      {isWarmup ? (
-                        <span className="inline-flex items-center gap-1 justify-end">
-                          <input
-                            aria-label={`Set ${i + 1} weight`}
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            step="any"
-                            value={row.weight ?? ""}
-                            placeholder={fixed || computed === null || computed === undefined ? "" : String(computed)}
-                            onChange={(e) => edit(i, { weight: e.target.value })}
-                            className={`w-16 sm:w-20 input-sm text-right placeholder:text-gray-dark ${fixed ? "border-primary" : ""}`}
-                          />
-                          <span className="hidden sm:inline text-xs text-gray-dark w-6 text-left">{settings.units === "kg" ? "kg" : "lbs"}</span>
-                        </span>
-                      ) : computed !== null && computed !== undefined ? (
-                        formatWeight(computed, settings)
-                      ) : (
-                        "—"
-                      )}
+                      <span className="inline-flex items-center gap-1 justify-end">
+                        <input
+                          aria-label={`Set ${i + 1} weight`}
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="any"
+                          disabled={!basisValue}
+                          title={basisValue ? undefined : `Set a ${basis.short} first`}
+                          value={has(row.weight) ? row.weight : computed ?? ""}
+                          onChange={(e) => editWeight(i, e.target.value)}
+                          className={`w-16 sm:w-20 input-sm text-right disabled:opacity-40 ${pctChanged ? "border-primary" : ""}`}
+                        />
+                        <span className="hidden sm:inline text-xs text-gray-dark w-6 text-left">{settings.units === "kg" ? "kg" : "lbs"}</span>
+                      </span>
                     </td>
                   )}
                 </tr>
@@ -326,14 +326,27 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
                         inputMode="decimal"
                         min="1"
                         max="150"
+                        step="any"
                         value={x.pct ?? ""}
-                        onChange={(e) => editExtra(k, { pct: e.target.value })}
+                        onChange={(e) => editExtra(k, { pct: e.target.value, weight: "" })}
                         className="w-[3.75rem] sm:w-20 input-sm border-primary"
                       />
                     </td>
                   )}
                   <td className="py-1.5 text-right tabular-nums whitespace-nowrap">
-                    {basis.field && computed !== null && computed !== undefined ? <span className="text-sm">{formatWeight(computed, settings)}</span> : null}
+                    {basis.field && (
+                      <input
+                        aria-label={`Set ${n + 1} weight`}
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        disabled={!basisValue}
+                        value={has(x.weight) ? x.weight : computed ?? ""}
+                        onChange={(e) => editExtra(k, { weight: e.target.value, ...(pctFor(e.target.value) !== null ? { pct: pctFor(e.target.value) } : {}) })}
+                        className="w-16 sm:w-20 input-sm text-right border-primary align-middle"
+                      />
+                    )}
                     <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="ml-1 p-1 rounded-full hover:bg-gray-light text-gray-dark align-middle">
                       <X className="w-4 h-4" />
                     </button>
@@ -353,7 +366,7 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-gray-dark">
-          Highlighted fields differ from {format.name}. Warm-up weights you type stay fixed when your max changes. The number of warm-ups is set in Basics
+          Highlighted fields differ from {format.name}. Change a % or a weight and the other follows; weights round to your plates and move with your {basis.short || "max"}. The number of warm-ups is set in Basics
           {dropped.length ? `: grayed-out warm-ups are left out (${dropped.length} fewer than ${format.name})` : ""}.
         </p>
         <button

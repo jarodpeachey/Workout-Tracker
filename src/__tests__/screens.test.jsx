@@ -106,8 +106,8 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     const pct = within(card).getByLabelText("Set 1 percent");
     expect(pct.value).toBe("30");
     fireEvent.change(pct, { target: { value: "40" } });
-    // 40% of 6RM 210 = 84 -> 85 (shown as the warm-up weight box's hint)
-    expect(within(card).getByLabelText("Set 1 weight").getAttribute("placeholder")).toBe("85");
+    // 40% of 6RM 210 = 84 -> 85, and the weight box follows
+    expect(within(card).getByLabelText("Set 1 weight").value).toBe("85");
     await waitFor(
       async () => {
         const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
@@ -116,13 +116,17 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
       },
       { timeout: 4000 }
     );
-    // A typed warm-up weight is fixed: saved apart from the % tweaks, % box disabled
+    // Typing a weight sets the % (95 / 210 = 45.24%)
     fireEvent.change(within(card).getByLabelText("Set 2 weight"), { target: { value: "95" } });
-    expect(within(card).getByLabelText("Set 2 percent").disabled).toBe(true);
+    expect(within(card).getByLabelText("Set 2 percent").value).toBe("45.24");
+    // ...and on a working set too: 80% of 210 = 168 -> 170
+    fireEvent.change(within(card).getByLabelText("Set 5 percent"), { target: { value: "80" } });
+    expect(within(card).getByLabelText("Set 5 weight").value).toBe("170");
     await waitFor(
       async () => {
         const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
-        expect(data.set_overrides).toEqual({ reverse: [{ pct: 40 }], "warmups:reverse": [null, { weight: 95 }] });
+        expect(data.set_overrides.reverse.slice(0, 2)).toEqual([{ pct: 40 }, { pct: 45.24 }]);
+        expect(data.set_overrides.reverse[4]).toEqual({ pct: 80 });
       },
       { timeout: 4000 }
     );

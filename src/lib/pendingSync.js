@@ -12,7 +12,7 @@ const key = (userId) => `p1k-pending-v1:${userId}`;
 // Support is tracked per column, so a database that has 001 but not 004 only
 // holds back the 004 columns.
 export const NEW_COLUMNS = {
-  exercises: ["format_id", "category", "rest_timer", "set_overrides", "starting_threerm", "starting_weight", "warmup_sets"],
+  exercises: ["format_id", "category", "rest_timer", "set_overrides", "starting_threerm", "starting_weight", "warmup_sets", "muscles"],
   workouts: ["format_overrides"],
 };
 

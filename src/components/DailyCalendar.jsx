@@ -102,6 +102,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
   const [completedSets, setCompletedSets] = useState({});
   const [prIncrements, setPrIncrements] = useState({});
+  // 1RM tests: more attempts after the first, as jumps from the one before ({ exerciseId: [5, 10, ...] })
+  const [moreAttempts, setMoreAttempts] = useState({});
   const [tested, setTested] = useState({}); // exerciseId -> new 1RM on test days
   const [rmModal, setRmModal] = useState(null); // { exercise, basis, value, test }
   const [plateFor, setPlateFor] = useState(null);
@@ -121,8 +123,20 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     return (workout.exerciseIds || [])
       .map((id) => exercises.find((e) => e.id === id))
       .filter(Boolean)
-      .map((exercise) => ({ exercise, ...getPlan(exercise, { workout, deload: isDeload }) }));
-  }, [workout, exercises, getPlan, isDeload]);
+      .map((exercise) => {
+        const it = { exercise, ...getPlan(exercise, { workout, deload: isDeload }) };
+        // 1RM test: each extra attempt is another single, the jump above the last one
+        const extra = it.source === "test" ? moreAttempts[exercise.id] || [] : [];
+        if (!extra.length) return it;
+        const max = Number(exercise.oneRM) || 0;
+        let w = max && prIncrements[exercise.id] ? max + prIncrements[exercise.id] : it.plan[it.format.attemptIndex]?.weight || max;
+        const attempts = extra.map((jump) => {
+          w += jump;
+          return { reps: 1, weight: w, pct: max ? Math.round((w / max) * 100) : 100, kind: "top", notes: "", extraAttempt: true };
+        });
+        return { ...it, plan: [...it.plan, ...attempts] };
+      });
+  }, [workout, exercises, getPlan, isDeload, moreAttempts, prIncrements]);
 
   useEffect(() => {
     if (isCompleted && workout) {
@@ -133,6 +147,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       setCompletedSets(readJSON(storageKey, {}));
     }
     setPrIncrements(readJSON(`${storageKey}-1rm`, {}));
+    setMoreAttempts(readJSON(`${storageKey}-1rm-more`, {}));
     setTested({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, workoutId, isCompleted]);
@@ -202,7 +217,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     writeJSON(storageKey, next);
     const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
     const finished = done === totalSets && totalSets > 0;
-    if (next[k] && finished) {
+    // A 1RM test still deciding (go again, or save the new max) isn't done yet
+    const testPending = items.some((it) => it.source === "test" && tested[it.exercise.id] === undefined);
+    if (next[k] && finished && !testPending) {
       // Workout complete: no rest timer, close any that's running
       setRestRequest(null);
       setShowComplete(true);
@@ -211,6 +228,18 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     if (next[k] && settings.restTimerAuto) {
       const item = items.find((it) => it.exercise.id === exerciseId);
       const upcoming = nextOpenSet(next);
+      // Just made a 1RM attempt: rest, then decide on another one
+      if (item?.source === "test" && i >= item.format.attemptIndex && tested[item.exercise.id] === undefined) {
+        const { timer, seconds } = restAfterSet(item.exercise, item.plan[i], settings);
+        setResting(true);
+        setRestRequest({
+          id: `${Date.now()}-${++restSeq}`,
+          timer,
+          seconds,
+          next: { exercise: item.exercise.name, set: "Next attempt?", detail: "Go again, or save your new 1RM", note: null, weight: null, barbell: false },
+        });
+        return;
+      }
       if (item && upcoming) {
         const { timer, seconds } = restAfterSet(item.exercise, item.plan[i], settings, {
           nextSet: item.plan[i + 1] || null,
@@ -240,6 +269,37 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     setPrIncrements(next);
     writeJSON(`${storageKey}-1rm`, next);
   };
+
+  // 1RM test: after an attempt, go again (+5 / +10) or stop and save the new 1RM
+  const addAttempt = (exerciseId, jump) => {
+    const next = { ...moreAttempts, [exerciseId]: [...(moreAttempts[exerciseId] || []), jump] };
+    setMoreAttempts(next);
+    writeJSON(`${storageKey}-1rm-more`, next);
+  };
+  /** Weight of attempt row i (the first uses the chosen jump; extra ones carry their own). */
+  const attemptRowWeight = (it, i) => (i === it.format.attemptIndex ? attemptWeight(it.exercise) ?? it.plan[i]?.weight : it.plan[i]?.weight);
+  /** A test whose latest attempt is checked off and no 1RM saved yet: ask "go again?" */
+  const awaitingNextAttempt = (it) =>
+    it.source === "test" &&
+    tested[it.exercise.id] === undefined &&
+    it.format.attemptIndex !== undefined &&
+    it.plan.length > it.format.attemptIndex &&
+    !!completedSets[`${it.exercise.id}-${it.plan.length - 1}`];
+  /** Heaviest attempt checked off: the starting point for the new 1RM. */
+  const bestAttempt = (it) => {
+    let best = null;
+    for (let i = it.format.attemptIndex; i < it.plan.length; i++) {
+      if (completedSets[`${it.exercise.id}-${i}`]) best = Math.max(best || 0, Number(attemptRowWeight(it, i)) || 0);
+    }
+    return best;
+  };
+  const saveTestResult = (it) =>
+    setRmModal({
+      exercise: it.exercise,
+      basis: { ...it.basis, key: "oneRM", field: "oneRM", short: "1RM", label: "1 Rep Max" },
+      value: String(bestAttempt(it) || it.exercise.oneRM || ""),
+      test: true,
+    });
 
   const attemptWeight = (exercise) => {
     const inc = prIncrements[exercise.id];
@@ -365,14 +425,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           tested={tested}
           resting={resting}
           onFinish={() => setShowComplete(true)}
-          onSaveTest={(it) =>
-            setRmModal({
-              exercise: it.exercise,
-              basis: { ...it.basis, key: "oneRM", field: "oneRM", short: "1RM", label: "1 Rep Max" },
-              value: String(attemptWeight(it.exercise) || it.exercise.oneRM || ""),
-              test: true,
-            })
-          }
+          onSaveTest={saveTestResult}
+          awaitingNextAttempt={awaitingNextAttempt}
+          onAddAttempt={addAttempt}
         />
       )}
       <WorkoutPicker
@@ -746,11 +801,25 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 {isTest && canEdit && warmupsDone &&
                   (testedValue !== undefined ? (
                     <p className="mt-3 px-3 py-2 bg-success/10 text-success text-sm rounded-md border border-success">New 1RM — {formatWeight(testedValue, settings)}</p>
+                  ) : awaitingNextAttempt(items.find((x) => x.exercise.id === itemId)) ? (
+                    // Latest attempt done: go again, or stop and save the new 1RM
+                    <div className="mt-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-3 text-center" data-next-attempt>
+                      <p className="text-sm mb-2">
+                        <strong>{formatWeight(attemptRowWeight(items.find((x) => x.exercise.id === itemId), plan.length - 1), settings)}</strong> done. Go again?
+                      </p>
+                      <div className="flex justify-center gap-2 flex-wrap">
+                        {oneRMTestConfig(settings.oneRMTest).jumps.map((n) => (
+                          <button key={n} onClick={() => addAttempt(exercise.id, n)} className="btn btn-sm">
+                            +{n} {settings.units === "kg" ? "kg" : "lbs"}
+                          </button>
+                        ))}
+                        <button onClick={() => saveTestResult(items.find((x) => x.exercise.id === itemId))} className="btn btn-sm btn-secondary">
+                          No, save my new 1RM
+                        </button>
+                      </div>
+                    </div>
                   ) : (
-                    <button
-                      onClick={() => setRmModal({ exercise, basis: { ...basis, key: "oneRM", field: "oneRM", short: "1RM", label: "1 Rep Max" }, value: String(attempt || exercise.oneRM || ""), test: true })}
-                      className="btn btn-sm mt-3"
-                    >
+                    <button onClick={() => saveTestResult(items.find((x) => x.exercise.id === itemId))} className="btn btn-sm mt-3">
                       Save 1RM result
                     </button>
                   ))}
