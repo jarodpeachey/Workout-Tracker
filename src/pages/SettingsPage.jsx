@@ -19,13 +19,29 @@ import { restSecondsFromSettings, FULL_REST_POLICIES, DEFAULT_FULL_REST_POLICY }
 import { MAX_WARMUPS } from "../lib/formats";
 import Sheet from "../components/Sheet";
 import Section, { SettingsSearchContext } from "../components/SettingsSection";
+import { useIsAppAdmin } from "../theme/appTheme";
 
+
+/** App admins only: the Theme studio (corners, type, spacing, shadows for everyone). */
+const ThemeStudioLink = () => {
+  const { authUser } = useWorkout();
+  const admin = useIsAppAdmin(authUser?.id);
+  if (!admin) return null;
+  return (
+    <Section id="theme-studio" title="Theme studio" keywords="admin theme borders font sizes shadows radius spacing design">
+      <p className="text-sm text-gray-dark">Corners, borders, text sizes, spacing and shadows for the whole app. Only admins see this.</p>
+      <Link to="/admin/theme" className="btn btn-secondary inline-block mt-3">
+        Open Theme studio
+      </Link>
+    </Section>
+  );
+};
 
 // Settings tabs: [id, label, icon, section ids inside it (for #hash deep links)]
 export const SETTINGS_TABS = [
   ["training", "Training", Dumbbell, ["training", "big3", "onerm", "history"]],
   ["workouts", "Workouts & timers", Timer, ["timers", "warmups", "formats"]],
-  ["display", "Display & appearance", Palette, ["appearance", "color-theme"]],
+  ["display", "Display & appearance", Palette, ["appearance", "color-theme", "theme-studio"]],
   ["account", "Account & billing", UserRound, ["account", "billing", "sandbox", "danger"]],
 ];
 const TAB_IDS = SETTINGS_TABS.map(([id]) => id);
@@ -612,6 +628,7 @@ const SettingsPage = () => {
             <p className="text-xs text-gray-dark mt-2">Dark is the default. Saved on this device.</p>
           </Section>
           <ColorThemeSection />
+          <ThemeStudioLink />
         </SettingsTab>
         <SettingsTab id="account" active={tab === "account"} searching={!!search.query}>
           <Section id="account" title="Account" keywords="email password sign out log out logout export download data">

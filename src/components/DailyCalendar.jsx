@@ -461,7 +461,17 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           </div>
         )}
       </Sheet>
-      <Sheet open={!!editingId} onClose={() => setEditingId(null)} title="Edit exercise" wide>
+      <Sheet
+        open={!!editingId}
+        onClose={() => setEditingId(null)}
+        title="Edit exercise"
+        wide
+        footer={
+          <button type="button" className="btn w-full" onClick={() => setEditingId(null)}>
+            Done
+          </button>
+        }
+      >
         {editingId && exercises.find((e) => e.id === editingId) && <ExerciseCard exercise={exercises.find((e) => e.id === editingId)} defaultExpanded />}
       </Sheet>
       <Sheet open={plateFor !== null} onClose={() => setPlateFor(null)} title={plateFor !== null ? `Load ${formatWeight(plateFor, settings)}` : ""}>

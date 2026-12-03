@@ -86,7 +86,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(within(rest).getByText("Up next")).toBeTruthy();
     expect(within(rest).getByText("Squat")).toBeTruthy();
     expect(within(rest).getByText(/Set 2 of 7 · Warm-up/)).toBeTruthy();
-    expect(within(rest).getByText("135 lbs × 10")).toBeTruthy();
+    expect(rest.querySelector("[data-up-next]").textContent).toMatch(/135 lbs\s*× 10/);
     expect(within(rest).getByRole("timer").textContent).toMatch(/0:4[45]/);
 
     // While resting, the view stays on the set just finished (checked off)…
@@ -110,7 +110,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     // Complete the 3 Squat warm-ups, then the 220 x 3 top set
     for (let i = 0; i < 4; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
     expect(await screen.findByRole("dialog", { name: "Heavy rest" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
 
     fireEvent.click(within(live).getByRole("button", { name: /Update weight/ }));
     const input = await screen.findByLabelText(/1 Rep Max/);
@@ -258,6 +258,37 @@ describe("workout in progress + timing", () => {
     const sheet = await screen.findByRole("dialog", { name: "Edit exercise" });
     expect(within(sheet).getByRole("heading", { name: "Pullups", level: 4 })).toBeTruthy();
     expect(within(sheet).getByRole("tab", { name: "Sets" })).toBeTruthy();
+    // Done closes it and you are back on the workout
+    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit exercise" })).toBeNull());
+    expect(screen.getByRole("dialog", { name: "Quick — live workout" })).toBeTruthy();
+  });
+
+  it("live view: finished exercises fold to one line; tap to open, Jump to current set folds them back", async () => {
+    loadSandboxFixture({
+      user: { id: U, email: "fold@example.com", created_at: "2026-01-01T00:00:00Z" },
+      tables: {
+        profiles: [{ id: U, settings: { onboardedAt: "2026-01-01", restTimerAuto: false } }],
+        exercises: [
+          { id: "p", user_id: U, name: "Pullups", format_id: "bodyweight", bodyweight: true, same_weight: false },
+          { id: "d", user_id: U, name: "Dips", format_id: "bodyweight", bodyweight: true, same_weight: false },
+        ],
+        workouts: [{ id: "w", user_id: U, name: "Quick", exerciseIds: ["p", "d"], format_overrides: {} }],
+        schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false }],
+      },
+    });
+    renderAt("/schedule?view=daily&live=1");
+    const live = await screen.findByRole("dialog", { name: "Quick — live workout" }, { timeout: 4000 });
+    for (let i = 0; i < 3; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    const folded = await within(live).findByRole("button", { name: "Pullups: done, 3 sets. Show sets" });
+    expect(within(live).queryByRole("button", { name: /^Set 1: .*, done$/ })).toBeNull();
+    expect(within(live).queryByRole("button", { name: "Jump to current set" })).toBeNull();
+    // Open it: its sets are back, and you can jump back to the set you are on
+    fireEvent.click(folded);
+    expect(within(live).getAllByRole("button", { name: /^Set \d: .*, done$/ })).toHaveLength(3);
+    fireEvent.click(within(live).getByRole("button", { name: "Jump to current set" }));
+    expect(within(live).getByRole("button", { name: "Pullups: done, 3 sets. Show sets" })).toBeTruthy();
+    expect(within(live).queryByRole("button", { name: "Jump to current set" })).toBeNull();
   });
 
   it("the rest timer comes with you when you leave the workout, and back", async () => {

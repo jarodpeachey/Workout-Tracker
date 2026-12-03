@@ -34,7 +34,7 @@ const DEFAULTS = {
   formats: () => ({ progression: {} }),
 };
 
-const TABLES = ["profiles", "exercises", "workouts", "schedules", "formats", "lift_history", "subscriptions", "workout_sessions"];
+const TABLES = ["profiles", "exercises", "workouts", "schedules", "formats", "lift_history", "subscriptions", "workout_sessions", "app_theme", "app_admins"];
 
 const uuid = () =>
   globalThis.crypto?.randomUUID
@@ -283,6 +283,10 @@ class Query {
       if (this.op === "insert" || this.op === "upsert")
         return { data: null, error: { message: 'new row violates row-level security policy for table "lift_history"', code: "42501" }, status: 403 };
       if (this.op === "update") return { data: this.single_ ? null : [], error: null, status: 200 };
+    }
+    // Like migration 009's row-level security: only app admins change the app theme
+    if (this.table === "app_theme" && this.op !== "select" && !db.tables.app_admins.some((a) => a.user_id === db.currentUserId)) {
+      return { data: null, error: { message: 'new row violates row-level security policy for table "app_theme"', code: "42501" }, status: 403 };
     }
     const result = this.execInner(rows);
     if (result.data) {
