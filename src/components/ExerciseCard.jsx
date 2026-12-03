@@ -1,19 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Trash2, ChevronDown, Plus, X, Shuffle } from "lucide-react";
+import { Trash2, ChevronDown, Plus, X, Star } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
-import FormatSelect from "./FormatSelect";
+import Sheet from "./Sheet";
 import WeightInput from "./WeightInput";
 import PlanPreview from "./PlanPreview";
 import RestTimerPicker from "./RestTimerPicker";
 import SetOverridesEditor from "./SetOverridesEditor";
 import WarmupPicker from "./WarmupPicker";
-import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber, getVariationIds, withVariations, BUILT_IN_FORMATS, FORMAT_TEMPLATES } from "../lib/formats";
+import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber, getVariationIds, withVariations, BUILT_IN_FORMATS, FORMAT_TEMPLATES, summarizeFormat, legacyColumnsFor } from "../lib/formats";
 import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
 import { guessBarbell, isBarbellExercise } from "../lib/barbell";
 import { isFullRestAfterWarmup, fullRestPolicyDefault, REST_TIER_LABELS, getRestTimer } from "../lib/rest";
 import { big3ExerciseIds } from "../lib/stats";
+
+/*
+ * One exercise on the Exercises page. Collapsed: name, format, muscles, max.
+ * Expanded, three tabs in the order you need them:
+ *   Plan   - your max and the sets it gives you (what you change most)
+ *   Sets   - format, warm-up count, per-set % / weight / reps, variations
+ *   Setup  - name, group & muscles, rest timer, on/off options, delete
+ */
 
 /** Local input state that saves after a pause or on blur. */
 const useAutosave = (value, save, delay = 1200) => {
@@ -53,10 +61,55 @@ const WeightField = ({ exercise, basis, onSave, note }) => {
   );
 };
 
-/** Advanced: is this lifted on a barbell? Barbell exercises get plate loading in the day view. */
+/** A titled block inside a tab; blocks are separated by a hairline. */
+const Block = ({ title, hint, children, className = "" }) => (
+  <section className={`pt-4 first:pt-0 border-t border-gray-light first:border-t-0 ${className}`}>
+    {title && <h5 className="text-[11px] uppercase tracking-[0.14em] text-gray-dark font-semibold mb-2">{title}</h5>}
+    {hint && <p className="text-xs text-gray-dark -mt-1 mb-2">{hint}</p>}
+    <div className="space-y-3">{children}</div>
+  </section>
+);
+
+/**
+ * On/off option as a row: label + one-line description on the left, a switch on
+ * the right, and whether it's automatic or your choice (with a way back) below.
+ */
+const SwitchRow = ({ label, description, checked, onChange, auto, autoValue, onReset }) => (
+  <div className="flex items-start gap-3">
+    <div className="flex-1 min-w-0">
+      <p className="font-medium text-sm">{label}</p>
+      <p className="text-xs text-gray-dark">{description}</p>
+      <p className="text-[11px] mt-0.5">
+        {auto ? (
+          <span className="text-gray-dark">Automatic</span>
+        ) : (
+          <>
+            <span className="text-primary">Set by you</span>
+            <span className="text-gray-dark"> · </span>
+            <button type="button" onClick={onReset} className="text-gray-dark underline hover:text-black">
+              Back to automatic ({autoValue ? "on" : "off"})
+            </button>
+          </>
+        )}
+      </p>
+    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors mt-0.5 ${checked ? "" : "bg-gray-light border border-gray"}`}
+      style={checked ? { background: "var(--brand-gradient)" } : undefined}
+    >
+      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-[#ffffff] shadow transition-all ${checked ? "left-[1.375rem]" : "left-0.5"}`} />
+    </button>
+  </div>
+);
+
+/** Is this lifted on a barbell? Barbell exercises get plate loading in the day view. */
 const BarbellToggle = ({ exercise }) => {
   const { settings, updateSettings } = useWorkout();
-  const on = isBarbellExercise(exercise, settings);
   const chosen = typeof settings?.barbell?.[exercise.id] === "boolean";
   const save = (value) => {
     const next = { ...(settings.barbell || {}) };
@@ -65,27 +118,40 @@ const BarbellToggle = ({ exercise }) => {
     updateSettings({ barbell: next }, { silent: true });
   };
   return (
-    <div className="rounded-lg border border-gray-light p-3">
-      <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" checked={on} onChange={(e) => save(e.target.checked)} className="w-5 h-5 mt-0.5" />
-        <span>
-          <span className="font-medium">Barbell exercise</span>
-          <span className="block text-xs text-gray-dark">Tap a weight in the day view to see which plates to load.</span>
-        </span>
-      </label>
-      <p className="text-xs text-gray-dark mt-2 ml-8">
-        {chosen ? (
-          <>
-            Set by you.{" "}
-            <button type="button" className="underline hover:text-black" onClick={() => save(null)}>
-              Go back to automatic ({guessBarbell(exercise.name) ? "barbell" : "not a barbell"})
-            </button>
-          </>
-        ) : (
-          "Automatic: guessed from the name (bench, squat, deadlift, military press…)."
-        )}
-      </p>
-    </div>
+    <SwitchRow
+      label="Barbell exercise"
+      description="Tap a weight in the day view to see the plates to load."
+      checked={isBarbellExercise(exercise, settings)}
+      onChange={save}
+      auto={!chosen}
+      autoValue={guessBarbell(exercise.name)}
+      onReset={() => save(null)}
+    />
+  );
+};
+
+/** Rest the full working rest after the last warm-up (default on for the Big 3). */
+const FullRestToggle = ({ exercise }) => {
+  const { settings, updateSettings, exercises } = useWorkout();
+  const big3 = big3ExerciseIds(exercises, settings);
+  const chosen = typeof settings?.fullRestAfterWarmup?.[exercise.id] === "boolean";
+  const save = (value) => {
+    const next = { ...(settings.fullRestAfterWarmup || {}) };
+    if (value === null) delete next[exercise.id];
+    else next[exercise.id] = value;
+    updateSettings({ fullRestAfterWarmup: next }, { silent: true });
+  };
+  const tier = REST_TIER_LABELS[getRestTimer(exercise)]?.toLowerCase() || "working rest";
+  return (
+    <SwitchRow
+      label="Full rest after the last warm-up"
+      description={`Rest the full ${tier} before your first working set.`}
+      checked={isFullRestAfterWarmup(exercise, settings, big3)}
+      onChange={save}
+      auto={!chosen}
+      autoValue={fullRestPolicyDefault(exercise, settings, big3)}
+      onReset={() => save(null)}
+    />
   );
 };
 
@@ -102,7 +168,7 @@ const MusclePicker = ({ exercise }) => {
   };
   return (
     <div>
-      <p className="mb-1 text-sm font-medium">Muscles</p>
+      <p className="mb-1 text-sm">Muscles</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label={`${exercise.name} muscles`}>
         {subs.map((m) => (
           <button
@@ -117,8 +183,8 @@ const MusclePicker = ({ exercise }) => {
         ))}
       </div>
       <p className="text-xs text-gray-dark mt-1">
-        {muscles.length ? `Counts toward ${subs.filter((m) => muscles.includes(m)).join(", ")} in Sets by muscle group.` : `Counts toward ${group} in general.`}
-        {!hasOwnMuscles(exercise) ? " Picked from the exercise library; tap to change." : ""}
+        {muscles.length ? `Counts toward ${subs.filter((m) => muscles.includes(m)).join(", ")}` : `Counts toward ${group} in general`}
+        {hasOwnMuscles(exercise) ? "." : " (from the exercise library)."}
       </p>
     </div>
   );
@@ -131,121 +197,155 @@ const MusclePicker = ({ exercise }) => {
  */
 const VariationsPicker = ({ exercise }) => {
   const { workouts, customFormats, updateExerciseFields, updateWorkout } = useWorkout();
+  const [picking, setPicking] = useState(false);
+  const [confirming, setConfirming] = useState(null); // format id to remove
   const own = String(getExerciseFormatId(exercise));
+  const ownName = findFormat(own, customFormats)?.name || "the default";
   const ids = getVariationIds(exercise, workouts);
   const usedIn = (id) => workouts.filter((w) => (w.exerciseIds || []).includes(exercise.id) && String(getWorkoutOverrideId(exercise, w)) === String(id));
   // Standard formats, the classic bench ones (Bench 3x6-8, 3x3-5...), and your own
   const classic = FORMAT_TEMPLATES.filter((t) => t.legacyKey);
-  const choices = [...BUILT_IN_FORMATS, ...classic, ...customFormats].filter((f) => String(f.id) !== own && !ids.includes(String(f.id)));
+  const groups = [
+    ["Standard formats", BUILT_IN_FORMATS],
+    ["Classic bench formats", classic],
+    ["My formats", customFormats],
+  ].map(([label, list]) => [label, list.filter((f) => String(f.id) !== own)]).filter(([, list]) => list.length);
   const save = (next) => updateExerciseFields(exercise.id, { set_overrides: withVariations(exercise, next) }, { silent: true });
-  const add = (id) => id && save([...ids, id]);
+  const add = (id) => id && !ids.includes(String(id)) && save([...ids, String(id)]);
   const remove = async (id) => {
     for (const w of usedIn(id)) {
       const overrides = { ...(w.format_overrides || {}) };
       delete overrides[exercise.id];
       await updateWorkout(w.id, { format_overrides: overrides, bench_variant: "upf" }, { silent: true });
     }
-    save(ids.filter((x) => x !== id));
+    save(ids.filter((x) => x !== String(id)));
   };
+  // Make another format the default: the old default stays as a variation
+  const makeDefault = (id) => {
+    const next = [...ids.filter((x) => x !== String(id)), own];
+    updateExerciseFields(exercise.id, { format_id: String(id), ...legacyColumnsFor(String(id)), set_overrides: withVariations(exercise, next) }, { silent: true });
+  };
+  const confirmFormat = confirming ? findFormat(confirming, customFormats) : null;
+  const confirmUsed = confirming ? usedIn(confirming) : [];
+  const pills = [own, ...ids];
+
   return (
-    <div>
-      <p className="mb-1 font-medium text-sm flex items-center gap-1.5">
-        <Shuffle className="w-4 h-4" /> Variations
-      </p>
-      <p className="text-xs text-gray-dark mb-2">Other formats {exercise.name} can use in a workout, e.g. heavy 3x3-5 on Fridays. Pick one per workout in Workouts.</p>
-      {ids.length > 0 && (
-        <ul className="flex flex-wrap gap-2 mb-2" aria-label={`${exercise.name} variations`}>
-          {ids.map((id) => {
-            const f = findFormat(id, customFormats);
-            const used = usedIn(id);
-            return (
-              <li key={id} className="inline-flex items-center gap-1 rounded-full border border-gray pl-3 pr-1 py-1 text-sm">
-                <span>{f?.name || "Deleted format"}</span>
-                {used.length > 0 && <span className="text-xs text-gray-dark">· {used.map((w) => w.name).join(", ")}</span>}
+    <div className="space-y-3">
+      <Modal
+        isOpen={!!confirming}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => {
+          remove(confirming);
+          setConfirming(null);
+        }}
+        title={`Remove ${confirmFormat?.name || "this format"}?`}
+        message={
+          confirmUsed.length
+            ? `${confirmUsed.map((w) => w.name).join(", ")} will go back to ${ownName}. Your set changes for it are kept if you add it back.`
+            : `${exercise.name} won't be able to use it in a workout. Your set changes for it are kept if you add it back.`
+        }
+        confirmText="Remove"
+        cancelText="Keep it"
+        danger
+      />
+      <ul className="flex flex-wrap gap-2" aria-label={`${exercise.name} formats`}>
+        {pills.map((id) => {
+          const f = findFormat(id, customFormats);
+          const isDefault = id === own;
+          const used = isDefault ? [] : usedIn(id);
+          return (
+            <li
+              key={id}
+              className={`inline-flex items-center gap-1 rounded-full border text-sm pl-1 pr-1 py-0.5 ${isDefault ? "chip-active" : "border-gray"}`}
+              title={used.length ? `Used in ${used.map((w) => w.name).join(", ")}` : undefined}
+              data-format-pill={isDefault ? "default" : "variation"}
+            >
+              <button
+                type="button"
+                onClick={() => !isDefault && makeDefault(id)}
+                disabled={isDefault}
+                aria-label={isDefault ? `${f?.name} is the default` : `Make ${f?.name || "this format"} the default`}
+                title={isDefault ? "Default format" : "Make default"}
+                className={`p-1 rounded-full ${isDefault ? "" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+              >
+                <Star className={`w-3.5 h-3.5 ${isDefault ? "fill-current" : ""}`} aria-hidden />
+              </button>
+              <span className={isDefault ? "font-semibold" : ""}>{f?.name || "Deleted format"}</span>
+              {isDefault ? (
+                <span className="text-[10px] uppercase tracking-wider opacity-80 pr-2">Default</span>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => remove(id)}
+                  onClick={() => setConfirming(id)}
                   aria-label={`Remove variation ${f?.name || id}`}
-                  title={used.length ? `${used.map((w) => w.name).join(", ")} will go back to ${findFormat(own, customFormats)?.name || "the default"}` : undefined}
-                  className="p-1 rounded-full hover:bg-gray-light text-gray-dark"
+                  className="p-1 rounded-full text-gray-dark hover:text-black hover:bg-gray-light"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className="flex items-center gap-2">
-        <Plus className="w-4 h-4 text-gray-dark shrink-0" aria-hidden />
-        <select aria-label={`Add a variation to ${exercise.name}`} value="" onChange={(e) => add(e.target.value)} className="w-full">
-          <option value="">{ids.length ? "Add another variation…" : "Add a variation…"}</option>
-          {choices.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-            </option>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" onClick={() => setPicking(true)} className="btn btn-secondary btn-sm inline-flex items-center gap-1.5">
+        <Plus className="w-4 h-4" /> Add variation
+      </button>
+
+      <Sheet open={picking} onClose={() => setPicking(false)} title={`${exercise.name} variations`} footer={<button className="btn w-full" onClick={() => setPicking(false)}>Done</button>}>
+        <p className="text-sm text-gray-dark mb-3">
+          Tick the formats {exercise.name} can use in a workout. Its default is <strong className="text-black">{ownName}</strong>. Each workout then picks one in Workouts.
+        </p>
+        <div className="space-y-4" role="group" aria-label={`Formats ${exercise.name} can use`}>
+          {groups.map(([label, list]) => (
+            <fieldset key={label}>
+              <legend className="text-[11px] uppercase tracking-[0.14em] text-gray-dark font-semibold mb-1">{label}</legend>
+              <div className="divide-y divide-gray-light">
+                {list.map((f) => {
+                  const on = ids.includes(String(f.id));
+                  const used = usedIn(f.id);
+                  return (
+                    <label key={f.id} className="flex items-start gap-3 py-2 cursor-pointer">
+                      <input type="checkbox" className="w-5 h-5 mt-0.5 shrink-0" checked={on} onChange={(e) => (e.target.checked ? add(f.id) : remove(f.id))} />
+                      <span className="min-w-0">
+                        <span className="text-sm font-medium">{f.name}</span>
+                        <span className="block text-xs text-gray-dark">{summarizeFormat(f)}</span>
+                        {used.length > 0 && <span className="block text-xs text-primary">Used in {used.map((w) => w.name).join(", ")}</span>}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
           ))}
-        </select>
-      </div>
+        </div>
+      </Sheet>
     </div>
   );
 };
 
-/** Advanced: rest the full working rest after the last warm-up (default on for the Big 3). */
-const FullRestToggle = ({ exercise }) => {
-  const { settings, updateSettings, exercises } = useWorkout();
-  const big3 = big3ExerciseIds(exercises, settings);
-  const on = isFullRestAfterWarmup(exercise, settings, big3);
-  const chosen = typeof settings?.fullRestAfterWarmup?.[exercise.id] === "boolean";
-  const auto = fullRestPolicyDefault(exercise, settings, big3);
-  const save = (value) => {
-    const next = { ...(settings.fullRestAfterWarmup || {}) };
-    if (value === null) delete next[exercise.id];
-    else next[exercise.id] = value;
-    updateSettings({ fullRestAfterWarmup: next }, { silent: true });
-  };
-  const tier = REST_TIER_LABELS[getRestTimer(exercise)]?.toLowerCase() || "working rest";
-  return (
-    <div className="rounded-lg border border-gray-light p-3">
-      <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" checked={on} onChange={(e) => save(e.target.checked)} className="w-5 h-5 mt-0.5" />
-        <span>
-          <span className="font-medium">Full rest after the last warm-up</span>
-          <span className="block text-xs text-gray-dark">Before your first working set, rest the full {tier} instead of the short warm-up rest.</span>
-        </span>
-      </label>
-      <p className="text-xs text-gray-dark mt-2 ml-8">
-        {chosen ? (
-          <>
-            Set by you.{" "}
-            <button type="button" className="underline hover:text-black" onClick={() => save(null)}>
-              Use the default ({auto ? "on" : "off"})
-            </button>
-          </>
-        ) : (
-          "Default from Settings → Warm-ups (on for the Big 3)."
-        )}
-      </p>
-    </div>
-  );
-};
+const TABS = [
+  ["plan", "Plan"],
+  ["sets", "Sets"],
+  ["setup", "Setup"],
+];
 
 const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [tab, setTab] = useState("basics");
-  const { workouts, customFormats, settings, updateExerciseFields, setExerciseFormat, deleteExercise, getPlan } = useWorkout();
+  const [tab, setTab] = useState("plan");
+  const { workouts, customFormats, settings, updateExerciseFields, deleteExercise, getPlan } = useWorkout();
 
   const formatId = getExerciseFormatId(exercise);
   const format = findFormat(formatId, customFormats);
   const basis = BASES[format?.basis] || BASES.none;
   const { plan, topSetIndex } = getPlan(exercise);
   const category = getExerciseCategory(exercise);
+  const headerMuscles = getExerciseMuscles(exercise);
 
   const [name, setName] = useAutosave(exercise.name, (v) => v.trim() && v.trim() !== exercise.name && updateExerciseFields(exercise.id, { name: v.trim() }));
   const [notes, setNotes] = useAutosave(exercise.set_notes, (v) => v !== (exercise.set_notes || "") && updateExerciseFields(exercise.id, { set_notes: v }));
 
-  // Which weight fields are used, and by what: own format + per-workout overrides
+  // Which weight fields are used, and by what: own format + per-workout variations
   const usage = useMemo(() => {
     const map = {};
     if (basis.field) map[basis.key] = ["this exercise's format"];
@@ -261,6 +361,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
   const usedFields = WEIGHT_FIELDS.filter((b) => usage[b.key]);
   const unusedFields = WEIGHT_FIELDS.filter((b) => !usage[b.key]);
   const saveWeight = (field, value) => updateExerciseFields(exercise.id, { [field]: value });
+  const tabId = (key) => `${exercise.id}-tab-${key}`;
 
   return (
     <>
@@ -274,152 +375,163 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
         cancelText="Keep it"
         danger
       />
-      <div className="card p-0 overflow-hidden">
-        <div className="flex items-center">
-          <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            aria-expanded={isExpanded}
-            className="flex items-center gap-3 p-4 flex-1 text-left min-w-0"
-          >
-            <ChevronDown className={`w-5 h-5 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-            <div className="min-w-0">
-              <h4 className="truncate">{exercise.name}</h4>
-              <p className="text-sm text-gray-dark truncate">
-                {format?.name}
-                {exercise.set_notes && format?.usesNotes ? ` · ${exercise.set_notes}` : ""}
-              </p>
-            </div>
-          </button>
+      <div className={`card p-0 overflow-hidden ${isExpanded ? "ring-1 ring-primary/30" : ""}`}>
+        <button
+          onClick={() => setIsExpanded(!isExpanded)}
+          aria-expanded={isExpanded}
+          className="w-full flex items-center gap-3 px-4 py-3 text-left"
+        >
+          <ChevronDown className={`w-5 h-5 shrink-0 text-gray-dark transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+          <div className="min-w-0 flex-1">
+            <h4 className="truncate">{exercise.name}</h4>
+            <p className="text-sm text-gray-dark truncate">
+              {format?.name}
+              {/* The list is already grouped, so name the muscle only when it's short (Biceps, Quads...) */}
+              {headerMuscles.length > 0 && headerMuscles.length <= 2 ? ` · ${headerMuscles.join(", ")}` : ""}
+            </p>
+          </div>
           {basis.field && (
-            <div className="text-right pr-2 shrink-0">
+            <div className="text-right shrink-0">
               <p className="font-mono text-sm">{formatWeight(exercise[basis.field], settings)}</p>
               <p className="text-[10px] uppercase tracking-wider text-gray-dark">{basis.short}</p>
             </div>
           )}
-          <button
-            onClick={() => setShowDeleteModal(true)}
-            aria-label={`Delete ${exercise.name}`}
-            className="text-danger hover:bg-gray-light p-4 transition-colors"
-          >
-            <Trash2 className="w-5 h-5" />
-          </button>
-        </div>
+        </button>
 
         {isExpanded && (
-          <div className="px-4 pb-5 pt-3 border-t border-gray-light space-y-4">
-            <div className="flex gap-1 p-1 bg-gray-light rounded-md w-fit" role="tablist" aria-label={`${exercise.name} settings`}>
-              {[
-                ["basics", "Basics"],
-                ["advanced", "Advanced"],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  role="tab"
-                  aria-selected={tab === key}
-                  onClick={() => setTab(key)}
-                  className={`px-4 py-1.5 rounded text-sm ${tab === key ? "bg-white shadow-sm font-semibold" : "text-gray-dark"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {tab === "advanced" ? (
-              <>
-                <BarbellToggle exercise={exercise} />
-                <FullRestToggle exercise={exercise} />
-                <SetOverridesEditor exercise={exercise} />
-              </>
-            ) : (
-            <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor={`${exercise.id}-name`} className="block mb-1">
-                  Name
-                </label>
-                <input id={`${exercise.id}-name`} value={name} onChange={(e) => setName(e.target.value)} className="w-full" />
-              </div>
-              <div>
-                <label htmlFor={`${exercise.id}-cat`} className="block mb-1">
-                  Category
-                </label>
-                <select
-                  id={`${exercise.id}-cat`}
-                  value={category}
-                  // A new group starts from its best-guess muscles again
-                  onChange={(e) => updateExerciseFields(exercise.id, { category: e.target.value, muscles: null })}
-                  className="w-full"
-                >
-                  {[...CATEGORIES, "Other"].map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <MusclePicker exercise={exercise} />
-
-            <div>
-              <label htmlFor={`${exercise.id}-format`} className="block mb-1">
-                Format
-              </label>
-              <FormatSelect id={`${exercise.id}-format`} value={formatId} onChange={(v) => v && setExerciseFormat(exercise.id, v)} />
-            </div>
-
-            <VariationsPicker exercise={exercise} />
-
-            <RestTimerPicker exercise={exercise} onChange={(t) => updateExerciseFields(exercise.id, { rest_timer: t })} />
-
-            <WarmupPicker format={format} value={exercise.warmup_sets} onChange={(n) => updateExerciseFields(exercise.id, { warmup_sets: n })} />
-
-            {format?.usesNotes && (
-              <div>
-                <label htmlFor={`${exercise.id}-notes`} className="block mb-1">
-                  Rep target
-                </label>
-                <input
-                  id={`${exercise.id}-notes`}
-                  value={notes}
-                  placeholder='e.g. "8-12 reps" or "AMRAP on the last set"'
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full"
-                />
-              </div>
-            )}
-
-            {usedFields.length > 0 && (
-              <div className="space-y-3">
-                {usedFields.map((b) => (
-                  <WeightField
-                    key={b.key}
-                    exercise={exercise}
-                    basis={b}
-                    onSave={saveWeight}
-                    note={usage[b.key].length > 1 || usage[b.key][0] !== "this exercise's format" ? `Used by ${usage[b.key].join(", ")}` : null}
-                  />
+          <div className="border-t border-gray-light">
+            {/* Tabs: full width, equal */}
+            <div className="px-4 pt-3">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-gray-light rounded-lg" role="tablist" aria-label={`${exercise.name} settings`}>
+                {TABS.map(([key, label]) => (
+                  <button
+                    key={key}
+                    id={tabId(key)}
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() => setTab(key)}
+                    className={`py-1.5 rounded-md text-sm ${tab === key ? "bg-white shadow-sm font-semibold" : "text-gray-dark hover:text-black"}`}
+                  >
+                    {label}
+                  </button>
                 ))}
               </div>
-            )}
-
-            <div>
-              <h5 className="mb-2">Workout plan</h5>
-              <PlanPreview plan={plan} topSetIndex={topSetIndex} />
-              {format?.progression?.tip && <p className="text-xs text-gray-dark mt-2">💡 {format.progression.tip}</p>}
             </div>
 
-            <details className="pt-3 border-t border-gray-light group">
-              <summary className="cursor-pointer select-none font-semibold text-sm">
-                Not used in current format <span className="text-gray-dark font-normal">({unusedFields.length})</span>
-              </summary>
-              <p className="text-xs text-gray-dark mt-1 mb-3">Keep these up to date for when you switch formats or run a 1RM test.</p>
-              <div className="space-y-3">
-                {unusedFields.map((b) => (
-                  <WeightField key={b.key} exercise={exercise} basis={b} onSave={saveWeight} />
-                ))}
-              </div>
-            </details>
-            </>
-            )}
+            <div className="px-4 pt-4 pb-5 space-y-4" role="tabpanel" aria-labelledby={tabId(tab)}>
+              {tab === "plan" && (
+                <>
+                  {usedFields.length > 0 && (
+                    <Block title={usedFields.length > 1 ? "Your maxes" : "Your max"}>
+                      {usedFields.map((b) => (
+                        <WeightField
+                          key={b.key}
+                          exercise={exercise}
+                          basis={b}
+                          onSave={saveWeight}
+                          note={usage[b.key].length > 1 || usage[b.key][0] !== "this exercise's format" ? `Used by ${usage[b.key].join(", ")}` : null}
+                        />
+                      ))}
+                    </Block>
+                  )}
+
+                  {format?.usesNotes && (
+                    <Block title="Rep target">
+                      <input
+                        id={`${exercise.id}-notes`}
+                        aria-label="Rep target"
+                        value={notes}
+                        placeholder='e.g. "8-12 reps" or "AMRAP on the last set"'
+                        onChange={(e) => setNotes(e.target.value)}
+                        className="w-full"
+                      />
+                    </Block>
+                  )}
+
+                  <Block title="Workout plan" hint={`${format?.name || "Format"}${plan.length ? ` · ${plan.length} sets` : ""}. Change sets in the Sets tab.`}>
+                    <PlanPreview plan={plan} topSetIndex={topSetIndex} />
+                    {format?.progression?.tip && <p className="text-xs text-gray-dark">💡 {format.progression.tip}</p>}
+                  </Block>
+
+                  {unusedFields.length > 0 && (
+                    <details className="pt-4 border-t border-gray-light">
+                      <summary className="cursor-pointer select-none text-sm font-medium">
+                        Other maxes <span className="text-gray-dark font-normal">({unusedFields.length})</span>
+                      </summary>
+                      <p className="text-xs text-gray-dark mt-1 mb-3">Not used by this format. Keep them up to date for variations and 1RM tests.</p>
+                      <div className="space-y-3">
+                        {unusedFields.map((b) => (
+                          <WeightField key={b.key} exercise={exercise} basis={b} onSave={saveWeight} />
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                </>
+              )}
+
+              {tab === "sets" && (
+                <>
+                  <Block hint="Change any set's %, weight or reps for this exercise only.">
+                    <SetOverridesEditor
+                      exercise={exercise}
+                      beforeTable={<WarmupPicker format={format} value={exercise.warmup_sets} onChange={(n) => updateExerciseFields(exercise.id, { warmup_sets: n })} />}
+                    />
+                  </Block>
+                </>
+              )}
+
+              {tab === "setup" && (
+                <>
+                  <Block title="Details">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor={`${exercise.id}-name`} className="block mb-1 text-sm">
+                          Name
+                        </label>
+                        <input id={`${exercise.id}-name`} value={name} onChange={(e) => setName(e.target.value)} className="w-full" />
+                      </div>
+                      <div>
+                        <label htmlFor={`${exercise.id}-cat`} className="block mb-1 text-sm">
+                          Muscle group
+                        </label>
+                        <select
+                          id={`${exercise.id}-cat`}
+                          value={category}
+                          // A new group starts from its best-guess muscles again
+                          onChange={(e) => updateExerciseFields(exercise.id, { category: e.target.value, muscles: null })}
+                          className="w-full"
+                        >
+                          {[...CATEGORIES, "Other"].map((c) => (
+                            <option key={c}>{c}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <MusclePicker exercise={exercise} />
+                  </Block>
+                  <Block title="Formats" hint="The default is used in every workout. A workout can switch to a variation (heavy 3x3-5 bench on Fridays). Tap ☆ to make one the default.">
+                    <VariationsPicker exercise={exercise} />
+                  </Block>
+                  <Block title="Rest">
+                    <RestTimerPicker compact exercise={exercise} onChange={(t) => updateExerciseFields(exercise.id, { rest_timer: t })} />
+                  </Block>
+                  <Block title="Options">
+                    <BarbellToggle exercise={exercise} />
+                    <FullRestToggle exercise={exercise} />
+                  </Block>
+                  <Block>
+                    <button
+                      type="button"
+                      onClick={() => setShowDeleteModal(true)}
+                      aria-label={`Delete ${exercise.name}`}
+                      className="inline-flex items-center gap-2 text-sm text-danger rounded-md border border-danger/40 px-3 py-2 hover:bg-danger/10"
+                    >
+                      <Trash2 className="w-4 h-4" /> Delete exercise
+                    </button>
+                  </Block>
+                </>
+              )}
+            </div>
           </div>
         )}
       </div>

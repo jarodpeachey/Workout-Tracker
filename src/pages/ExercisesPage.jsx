@@ -44,7 +44,7 @@ const ExercisesPage = () => {
         </button>
       </div>
       <p className="text-gray-dark mb-5">
-        Each exercise has a format (how sets are built) and the weight that format is based on.{" "}
+        Your exercises with their format and max. Tap one to change it.{" "}
         <Link to="/exercises/library" className="text-primary hover:underline whitespace-nowrap">
           Browse the built-in library
         </Link>

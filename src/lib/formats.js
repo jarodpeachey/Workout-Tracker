@@ -751,7 +751,9 @@ export const summarizeFormat = (format) => {
     else groups.push({ ...set, count: 1 });
   }
   const parts = groups.map((g) => {
-    const reps = g.reps === null || g.reps === undefined || g.reps === "" ? "reps" : g.reps;
+    // No reps set (rep target comes from the exercise, e.g. "8-12 reps"): just the set count
+    if (g.reps === null || g.reps === undefined || g.reps === "") return `${g.count} set${g.count === 1 ? "" : "s"}${format.basis === "none" || (format.basis === "weight" && Number(g.pct) === 100) ? "" : ` @ ${g.pct}%`}`;
+    const reps = g.reps;
     if (format.basis === "none") return `${g.count}x${reps}`;
     if (format.basis === "weight" && Number(g.pct) === 100) return `${g.count}x${reps}`;
     return `${g.count}x${reps} @ ${g.pct}%`;

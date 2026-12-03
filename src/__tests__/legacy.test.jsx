@@ -103,6 +103,7 @@ describe("existing account on an un-migrated database", () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Bench Press", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Setup" }));
     fireEvent.click(within(card).getByRole("radio", { name: /Light/ }));
 
     // UI reflects it; the database couldn't store it; a banner says so
@@ -115,6 +116,7 @@ describe("existing account on an un-migrated database", () => {
     renderAt("/exercises");
     const again = (await screen.findByRole("heading", { name: "Bench Press", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(again).getByRole("button", { expanded: false }));
+    fireEvent.click(within(again).getByRole("tab", { name: "Setup" }));
     expect(within(again).getByRole("radio", { name: /Light/ }).getAttribute("aria-checked")).toBe("true");
     cleanup();
 

@@ -46,6 +46,7 @@ afterEach(() => {
 const openCard = async (name) => {
   const card = (await screen.findByRole("heading", { name, level: 4 }, { timeout: 4000 })).closest(".card");
   fireEvent.click(within(card).getByRole("button", { expanded: false }));
+  fireEvent.click(within(card).getByRole("tab", { name: "Sets" })); // format, sets and variations
   return card;
 };
 const editWorkout = async (name) => {
@@ -53,56 +54,84 @@ const editWorkout = async (name) => {
   return screen.findByRole("dialog", { name: `Edit ${name}` });
 };
 
-describe("Advanced tab with several formats", () => {
-  it("switches between formats without crashing", async () => {
+const openSetup = async (name) => {
+  const card = await openCard(name);
+  fireEvent.click(within(card).getByRole("tab", { name: "Setup" }));
+  return card;
+};
+
+describe("Sets tab: one variation at a time", () => {
+  it("a Variation dropdown at the top switches the table, without crashing", async () => {
     renderAt("/exercises");
     const card = await openCard("Bench Press");
-    fireEvent.click(within(card).getByRole("tab", { name: "Advanced" }));
-    const tabList = () => within(card).getByRole("tablist", { name: "Format to customize" });
-    const names = within(tabList()).getAllByRole("tab").map((t) => t.textContent.replace(" •", ""));
-    expect(names.length).toBeGreaterThanOrEqual(3);
-    for (const name of [...names, names[0]]) {
-      fireEvent.click(within(tabList()).getByRole("tab", { name: new RegExp(name.replace(/[()+]/g, ".")) }));
-      expect(within(tabList()).getByRole("tab", { selected: true }).textContent).toContain(name);
-      expect(within(card).getByText(/Fine-tune the percentages/)).toBeTruthy();
+    const picker = within(card).getByRole("combobox", { name: "Variation" });
+    const options = [...picker.options].map((o) => o.value);
+    expect(options.length).toBeGreaterThanOrEqual(3); // default, Bench 3x3-5, 1RM test days
+    expect(picker.options[0].textContent).toContain("UFpwrLifter Program (default)");
+    for (const value of [...options, options[0]]) {
+      fireEvent.change(within(card).getByRole("combobox", { name: "Variation" }), { target: { value } });
+      expect(within(card).getByRole("combobox", { name: "Variation" }).value).toBe(value);
+      expect(within(card).getAllByRole("table")).toHaveLength(1);
     }
+  });
+
+  it("one format: no dropdown, just its name and its sets", async () => {
+    renderAt("/exercises");
+    const card = await openCard("Squat");
+    expect(within(card).queryByRole("combobox", { name: "Variation" })).toBeNull();
+    expect(within(card).getByText("UFpwrLifter Program", { selector: "span" })).toBeTruthy();
+    expect(within(card).getByRole("table")).toBeTruthy();
   });
 });
 
-describe("variations", () => {
-  it("a format a workout already uses counts as a variation", async () => {
+describe("formats and variations (Setup tab)", () => {
+  const pillNames = (card, name) =>
+    [...within(card).getByRole("list", { name: `${name} formats` }).querySelectorAll("li")].map((li) => ({
+      text: li.textContent,
+      kind: li.getAttribute("data-format-pill"),
+    }));
+
+  it("the default and every variation are pills; a format a workout already uses counts", async () => {
     renderAt("/exercises");
-    const card = await openCard("Bench Press");
-    const list = within(card).getByRole("list", { name: "Bench Press variations" });
-    expect(list.textContent).toMatch(/Bench 3x3-5/);
-    expect(list.textContent).toMatch(/Friday/);
+    const card = await openSetup("Bench Press");
+    const pills = pillNames(card, "Bench Press");
+    expect(pills[0]).toMatchObject({ kind: "default" });
+    expect(pills[0].text).toMatch(/UFpwrLifter Program/);
+    expect(pills.some((p) => p.kind === "variation" && /Bench 3x3-5/.test(p.text))).toBe(true);
   });
 
-  it("an exercise without variations cannot be switched in a workout", async () => {
+  it("in a workout, only exercises with variations get a format dropdown", async () => {
     renderAt("/workouts");
     const dialog = await editWorkout("Monday");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Variation of Squat in this workout" }));
-    expect(within(dialog).getByText(/Squat always uses UFpwrLifter Program/)).toBeTruthy();
-    expect(within(dialog).queryByLabelText("Variation in this workout")).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: "Variation of Squat in this workout" })).toBeNull();
+    const bench = within(dialog).getByRole("combobox", { name: "Variation of Bench Press in this workout" });
+    expect([...bench.options].map((o) => o.textContent)).toEqual(["UFpwrLifter Program (default)", "Bench 3x3-5"]);
   });
 
-  it("add a variation on the exercise, then pick it in a workout", async () => {
+  it("add a variation, then pick it in a workout", async () => {
     renderAt("/exercises");
-    const card = await openCard("Squat");
-    fireEvent.change(within(card).getByRole("combobox", { name: "Add a variation to Squat" }), { target: { value: "reverse" } });
+    const card = await openSetup("Squat");
+    fireEvent.click(within(card).getByRole("button", { name: "Add variation" }));
+    const sheet = await screen.findByRole("dialog", { name: "Squat variations" });
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /^Reverse Pyramid/ }));
     await waitFor(() => expect(sandboxTable("exercises").find((e) => e.id === "s").set_overrides._variations).toEqual([{ id: "reverse" }]));
     cleanup();
     renderAt("/workouts");
     const dialog = await editWorkout("Monday");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Variation of Squat in this workout" }));
-    const select = within(dialog).getByLabelText("Variation in this workout");
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Default (UFpwrLifter Program)", "Reverse Pyramid"]);
+    const select = within(dialog).getByRole("combobox", { name: "Variation of Squat in this workout" });
+    expect([...select.options].map((o) => o.textContent)).toEqual(["UFpwrLifter Program (default)", "Reverse Pyramid"]);
+    fireEvent.change(select, { target: { value: "reverse" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(sandboxTable("workouts").find((w) => w.id === "w1").format_overrides).toEqual({ s: "reverse" }));
   });
 
-  it("removing a variation puts workouts using it back on the default", async () => {
+  it("removing a variation asks first, then puts workouts using it back on the default", async () => {
     renderAt("/exercises");
-    const card = await openCard("Bench Press");
+    const card = await openSetup("Bench Press");
     fireEvent.click(within(card).getByRole("button", { name: "Remove variation Bench 3x3-5" }));
+    expect(await screen.findByText("Remove Bench 3x3-5?")).toBeTruthy();
+    expect(screen.getByText(/Friday will go back to UFpwrLifter Program/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(
       () => {
         expect(sandboxTable("workouts").find((w) => w.id === "w2").format_overrides).toEqual({});
@@ -110,8 +139,20 @@ describe("variations", () => {
       },
       { timeout: 4000 }
     );
-    // ...and it can be added back
-    const add = within(card).getByRole("combobox", { name: "Add a variation to Bench Press" });
-    expect([...add.options].map((o) => o.textContent)).toContain("Bench 3x3-5");
+    expect(pillNames(card, "Bench Press")).toHaveLength(1);
+  });
+
+  it("any variation can be made the default; the old default becomes a variation", async () => {
+    renderAt("/exercises");
+    const card = await openSetup("Bench Press");
+    fireEvent.click(within(card).getByRole("button", { name: "Make Bench 3x3-5 the default" }));
+    await waitFor(() => {
+      const row = sandboxTable("exercises").find((e) => e.id === "b");
+      expect(row.format_id).toBe("legacy:bench_threes");
+      expect(row.set_overrides._variations).toEqual([{ id: "tensets" }]);
+    });
+    const pills = pillNames(card, "Bench Press");
+    expect(pills[0].text).toMatch(/Bench 3x3-5/);
+    expect(pills.some((p) => p.kind === "variation" && /UFpwrLifter Program/.test(p.text))).toBe(true);
   });
 });

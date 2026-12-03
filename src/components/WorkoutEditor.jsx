@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { X, Search, Plus, Shuffle, Target } from "lucide-react";
+import { X, Search, Plus, Target } from "lucide-react";
 import Sheet from "./Sheet";
 import SortableList from "./SortableList";
 import AddExerciseSheet from "./AddExerciseSheet";
 import { useWorkout } from "../context/WorkoutContext";
-import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, whyNoOneRMTest, ONE_RM_TEST_FORMAT, getVariationIds, summarizeFormat } from "../lib/formats";
+import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, whyNoOneRMTest, ONE_RM_TEST_FORMAT, getVariationIds } from "../lib/formats";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
 
 /** Create or edit a workout template. Pass `workout` to edit. */
@@ -44,7 +44,6 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
       return next;
     });
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState(null);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -133,9 +132,11 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                     <span className="text-gray-dark text-sm w-5">{i + 1}.</span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{ex.name}</p>
-                      <p className={`text-xs truncate ${override || isTest ? "text-primary" : "text-gray-dark"}`}>
-                        {isTest ? "1RM test in this workout" : override ? `${override.name} in this workout` : own?.name}
-                      </p>
+                      {!(variations.length && !isTest) && (
+                        <p className={`text-xs truncate ${override || isTest ? "text-primary" : "text-gray-dark"}`}>
+                          {isTest ? "1RM test in this workout" : override ? `${override.name} in this workout` : own?.name}
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -150,46 +151,26 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                     >
                       <Target className="w-3 h-3" /> 1RM
                     </button>
-                    <button
-                      aria-label={`Variation of ${ex.name} in this workout`}
-                      aria-expanded={expanded === id}
-                      onClick={() => setExpanded(expanded === id ? null : id)}
-                      className={`p-1.5 rounded hover:bg-gray-light ${variations.length ? "" : "opacity-40"}`}
-                      title={variations.length ? "Pick a variation for this workout" : `${ex.name} has no variations`}
-                    >
-                      <Shuffle className="w-4 h-4" />
-                    </button>
                     <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="p-1.5 rounded hover:bg-gray-light text-danger">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  {expanded === id && (
-                    <div className="px-3 pb-3">
-                      {variations.length ? (
-                        <>
-                          <label htmlFor={`variation-${id}`} className="block mb-1 text-sm">
-                            Variation in this workout
-                          </label>
-                          <select
-                            id={`variation-${id}`}
-                            value={overrides[id] || ""}
-                            onChange={(e) => setOverrides((o) => ({ ...o, [id]: e.target.value || null }))}
-                            className="w-full"
-                          >
-                            <option value="">Default ({own?.name})</option>
-                            {variations.map((f) => (
-                              <option key={f.id} value={f.id}>
-                                {f.name}
-                              </option>
-                            ))}
-                          </select>
-                          {override && <p className="text-xs text-gray-dark mt-1">{summarizeFormat(override)}</p>}
-                        </>
-                      ) : (
-                        <p className="text-sm text-gray-dark">
-                          {ex.name} always uses {own?.name}. To switch formats in some workouts, add variations to it on the Exercises page (Basics → Variations).
-                        </p>
-                      )}
+                  {/* An exercise with variations picks its format here, on its own full-width line */}
+                  {variations.length > 0 && !isTest && (
+                    <div className="px-3 pb-2.5 -mt-1 pl-[4.25rem]">
+                      <select
+                        aria-label={`Variation of ${ex.name} in this workout`}
+                        value={overrides[id] || ""}
+                        onChange={(e) => setOverrides((o) => ({ ...o, [id]: e.target.value || null }))}
+                        className={`w-full input-sm text-[13px] py-1.5 ${override ? "border-primary text-primary" : ""}`}
+                      >
+                        <option value="">{own?.name} (default)</option>
+                        {variations.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
                 </li>

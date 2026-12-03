@@ -40,7 +40,7 @@ const trim = (list) => {
  *  - "warmups:<format id>": % / reps for the
  *    extra warm-ups the count added (index-aligned with the final warm-ups).
  */
-const SetOverridesEditor = ({ exercise }) => {
+const SetOverridesEditor = ({ exercise, beforeTable = null }) => {
   const { workouts, customFormats, settings } = useWorkout();
   const formats = useMemo(() => formatsUsedBy(exercise, workouts, customFormats, settings.oneRMTest), [exercise, workouts, customFormats, settings.oneRMTest]);
   const [formatId, setFormatId] = useState(formats[0]?.id);
@@ -48,10 +48,10 @@ const SetOverridesEditor = ({ exercise }) => {
   if (!format) return null;
   // Keyed by format: each format's table starts from its own sets (formats have
   // different numbers of sets, so rows from the previous one can't carry over)
-  return <FormatTweaks key={format.id} exercise={exercise} format={format} formats={formats} onPickFormat={setFormatId} />;
+  return <FormatTweaks key={format.id} exercise={exercise} format={format} formats={formats} onPickFormat={setFormatId} beforeTable={beforeTable} />;
 };
 
-const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
+const FormatTweaks = ({ exercise, format, formats, onPickFormat, beforeTable }) => {
   const { settings, updateExerciseFields, schemaStatus } = useWorkout();
   const isTest = format?.id === ONE_RM_TEST_FORMAT.id;
 
@@ -106,6 +106,8 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
     const warmups = [];
     list.forEach((r, i) => {
       const ref = counted.sets[i];
+      // The warm-up count just changed: rows catch up on the next render
+      if (!ref) return;
       const fi = formatIndex(i);
       const pctChanged = has(r.pct) && Number(r.pct) !== Number(fi >= 0 ? format.sets[fi].pct : ref.pct);
       const repsChanged = has(r.reps) && String(r.reps) !== String((fi >= 0 ? format.sets[fi].reps : ref.reps) ?? "");
@@ -183,28 +185,32 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-dark">
-        Fine-tune the percentages and reps for <strong className="text-black">{exercise.name}</strong> only. Type a weight on a warm-up to use that exact weight. Other exercises using the same format aren't affected.
-      </p>
       {!schemaStatus.formats && (
         <p className="text-xs bg-secondary/10 border border-secondary rounded-md px-3 py-2">Saving custom percentages needs the latest database update.</p>
       )}
+      {/* One table at a time: the default format, or one of the exercise's variations */}
       {formats.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Format to customize">
-          {formats.map((f) => (
-            <button
-              key={f.id}
-              role="tab"
-              aria-selected={f.id === format.id}
-              onClick={() => onPickFormat(f.id)}
-              className={`px-3 py-1 rounded-full text-sm border ${f.id === format.id ? "chip-active" : "border-gray hover:bg-gray-light"}`}
-            >
-              {f.name}
-              {getSetOverrides(exercise, f.id).some(Boolean) || getWarmupOverrides(exercise, f.id).some(Boolean) ? " •" : ""}
-            </button>
-          ))}
+        <div>
+          <label htmlFor={`${exercise.id}-sets-format`} className="block mb-1 text-sm">
+            Variation
+          </label>
+          <select id={`${exercise.id}-sets-format`} value={format.id} onChange={(e) => onPickFormat(e.target.value)} className="w-full">
+            {formats.map((f, i) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+                {i === 0 ? " (default)" : f.id === ONE_RM_TEST_FORMAT.id ? " (1RM test days)" : ""}
+                {getSetOverrides(exercise, f.id).some(Boolean) || getWarmupOverrides(exercise, f.id).some(Boolean) || getExtraSets(exercise, f.id).length ? " · changed" : ""}
+              </option>
+            ))}
+          </select>
         </div>
       )}
+      {formats.length === 1 && (
+        <p className="text-sm">
+          <span className="text-gray-dark">Format:</span> <span className="font-medium">{format.name}</span>
+        </p>
+      )}
+      {beforeTable}
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -366,8 +372,8 @@ const FormatTweaks = ({ exercise, format, formats, onPickFormat }) => {
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-gray-dark">
-          Highlighted fields differ from {format.name}. Change a % or a weight and the other follows; weights round to your plates and move with your {basis.short || "max"}. The number of warm-ups is set in Basics
-          {dropped.length ? `: grayed-out warm-ups are left out (${dropped.length} fewer than ${format.name})` : ""}.
+          Change a % or a weight and the other follows. Highlighted = changed from {format.name}.
+          {dropped.length ? ` Grayed out: warm-ups left out by your warm-up count.` : ""}
         </p>
         <button
           disabled={!changed}

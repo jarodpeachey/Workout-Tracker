@@ -5,12 +5,41 @@ import { REST_TIMERS, TIMER_ORDER, getRestTimer, defaultRestTimerFor, restSecond
 
 const fmt = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 
-/** Light / Medium / Heavy rest for an exercise's working sets. */
-const RestTimerPicker = ({ exercise, value, onChange }) => {
+/** Light / Medium / Heavy rest for an exercise's working sets. `compact`: a one-line picker. */
+const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
   const { settings } = useWorkout();
   const secs = restSecondsFromSettings(settings);
   const current = value || getRestTimer(exercise);
   const suggested = defaultRestTimerFor(exercise);
+  if (compact) {
+    return (
+      <div>
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg border border-gray" role="radiogroup" aria-label="Rest timer">
+          {TIMER_ORDER.map((key) => {
+            const on = current === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onChange(key)}
+                className={`rounded-md py-1.5 text-sm leading-tight ${on ? "text-on-accent font-semibold" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+                style={on ? { background: "var(--brand-gradient)" } : undefined}
+              >
+                {REST_TIMERS[key].label}
+                <span className={`block text-[11px] tabular-nums ${on ? "opacity-90" : ""}`}>{fmt(secs[key])}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-gray-dark mt-1.5">
+          {REST_TIMERS[current]?.help}
+          {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}. Warm-ups rest {fmt(secs.warmup)}; heavy 1–3 rep sets get heavy rest.
+        </p>
+      </div>
+    );
+  }
   return (
     <div>
       <p className="mb-1 font-medium text-sm flex items-center gap-1.5">

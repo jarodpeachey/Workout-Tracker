@@ -135,7 +135,7 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     // 1RM (own format), 6RM (Monday override), 3RM (Friday override) are all "used"
     expect(within(card).getByText(/Used by Monday \(Bench 3x6-8\)/)).toBeTruthy();
     expect(within(card).getByText(/Used by Friday \(Bench 3x3-5\)/)).toBeTruthy();
-    expect(within(card).getByText(/Not used in current format/)).toBeTruthy();
+    expect(within(card).getByText(/Other maxes/)).toBeTruthy();
   });
 });
 
