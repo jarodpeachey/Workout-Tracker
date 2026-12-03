@@ -13,12 +13,15 @@ import WeightInput from "./WeightInput";
 import PlateCalculator from "./PlateCalculator";
 import ExerciseCard from "./ExerciseCard";
 import { isBarbellExercise } from "../lib/barbell";
+import { setWorkoutOnScreen } from "../lib/restState";
 import RestScreen from "./RestScreen";
 import LiveWorkout, { setText } from "./LiveWorkout";
 import SortableList from "./SortableList";
 import { restAfterSet, getRestTimer, restSecondsFromSettings, isFullRestAfterWarmup } from "../lib/rest";
 import { estimateSecondsForItems, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
 import { hapticTap } from "../lib/native";
+
+let restSeq = 0;
 
 const readJSON = (k, fallback) => {
   try {
@@ -216,7 +219,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         const weight = upcoming.it.source === "test" && upcoming.j === upcoming.it.format.attemptIndex ? attemptWeight(upcoming.it.exercise) : null;
         setResting(true); // hold the live view on this set until rest is over
         setRestRequest({
-          id: Date.now(),
+          id: `${Date.now()}-${++restSeq}`, // unique even if two rests start in the same millisecond
           timer,
           seconds,
           next: {
@@ -224,6 +227,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             set: `Set ${upcoming.j + 1} of ${upcoming.it.plan.length}${upcoming.set.kind !== "work" ? ` · ${SET_KINDS[upcoming.set.kind]?.label}` : ""}`,
             detail: setText(upcoming.set, { weight, basis: upcoming.it.basis, settings }),
             note: upcoming.it !== item ? "New exercise" : null,
+            weight: weight ?? upcoming.set.weight ?? null,
+            barbell: isBarbellExercise(upcoming.it.exercise, settings),
           },
         });
       }
@@ -297,6 +302,14 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     setRmModal({ exercise, basis, value: String(value), test: false });
   };
 
+  // Today's workout in progress is on screen: the bottom workout bar steps aside
+  const workoutShown = !!workout && isToday && !isCompleted;
+  useEffect(() => {
+    if (!workoutShown) return undefined;
+    setWorkoutOnScreen(true);
+    return () => setWorkoutOnScreen(false);
+  }, [workoutShown]);
+
   // How long a finished workout took (first set -> Finish)
   const tookMinutes = isCompleted ? workoutDurationMinutes(entry, startedAtFor?.(key)) : null;
 
@@ -330,6 +343,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         hidden={isCompleted || showComplete}
         compact={!live}
         buzz={buzzOn}
+        onShowPlates={setPlateFor}
         onOpenChange={setResting}
       />
       {live && workout && (
@@ -343,6 +357,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           onClose={() => setLive(false)}
           onUpdateWeight={openUpdateWeight}
           onEditExercise={(ex) => setEditingId(ex.id)}
+          onShowPlates={setPlateFor}
+          isBarbell={(ex) => isBarbellExercise(ex, settings)}
           attemptWeight={attemptWeight}
           prIncrements={prIncrements}
           onChoosePr={choosePr}

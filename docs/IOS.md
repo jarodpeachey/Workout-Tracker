@@ -7,7 +7,7 @@ The iOS app is the same React app, wrapped with **Capacitor 8**. The iOS project
 
 | Area | What | Where |
 |---|---|---|
-| Native project | Capacitor iOS project, iPhone only, portrait, display name "Project 1K", no export-compliance question | `native/ios`, `capacitor.config.json` |
+| Native project | Capacitor iOS project, iPhone only, portrait + landscape, display name "Project 1K", no export-compliance question | `native/ios`, `capacitor.config.json` |
 | App build | `npm run build:app` builds the web app for the app; `npm run ios:sync` builds and copies it into Xcode | `package.json`, `.env.app.example` |
 | Works inside the app | Functions called by full URL (`VITE_SITE_URL`) with CORS for `capacitor://localhost`; sign-up / reset emails link to the website; signed-out app opens straight to sign in | `src/lib/platform.js`, `netlify/functions/_shared.mjs`, `src/App.jsx` |
 | Rest notification | When the phone is locked / app in background mid-rest, iOS shows "Rest's up · Up next: …" at the right time; cancelled when you come back. Permission asked on the first rest. | `src/lib/restAlarm.js`, `RestScreen.jsx` |

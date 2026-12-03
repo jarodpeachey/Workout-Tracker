@@ -3,6 +3,10 @@ export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      screens: {
+        // Phone on its side: wide but short. Used to lay full-screen views out side by side.
+        short: { raw: "(orientation: landscape) and (max-height: 500px)" },
+      },
       colors: {
         // Theme-aware neutrals (defined in src/index.css, flipped in dark mode).
         // "white" = surface, "black" = ink, so existing classes follow the theme.

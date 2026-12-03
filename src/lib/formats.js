@@ -131,10 +131,11 @@ export const BUILT_IN_FORMATS = byName([
     name: "UFpwrLifter Program",
     description: "10 sets ramping up to a heavy single at 96%, then back down. Built around your 1RM.",
     basis: "oneRM",
+    // 2 warm-ups; from the 5 @ 79% on every set gets the full working rest
     sets: [
       s(10, 33, "warmup"),
       s(10, 56, "warmup"),
-      s(5, 79, "warmup"),
+      s(5, 79),
       s(3, 86),
       s(1, 91),
       s(1, 96, "top"),
@@ -197,7 +198,7 @@ export const FORMAT_TEMPLATES = byName([
     sets: [
       s(10, 5, "warmup"),
       s(10, 10, "warmup"),
-      s(5, 33, "warmup"),
+      s(5, 33),
       s(3, 60),
       s(1, 85),
       s(1, 96, "top"),
@@ -530,9 +531,31 @@ export const withDefaultWarmups = (exercise, defaultWarmups) => {
   return { ...exercise, warmup_sets: Number(defaultWarmups) };
 };
 
-/** Format tweaks -> warm-up count -> warm-up tweaks: the sets this exercise actually does. */
+// Sets added on the Advanced tab, after the format's own:
+// exercises.set_overrides["extra:<format id>"] = [ { reps, pct, kind? }, ... ]
+export const extraSetsKey = (formatId) => `extra:${formatId}`;
+export const getExtraSets = (exercise, formatId) => getSetOverrides(exercise, extraSetsKey(formatId)).filter(Boolean);
+
+export const applyExtraSets = (format, exercise, formatId = format?.id) => {
+  const extra = getExtraSets(exercise, formatId);
+  if (!extra.length || !format?.sets) return format;
+  return {
+    ...format,
+    customized: true,
+    sets: [
+      ...format.sets,
+      ...extra.map((x) => ({ reps: has(x.reps) ? x.reps : null, pct: Number(x.pct) || 0, kind: SET_KINDS[x.kind] && x.kind !== "warmup" ? x.kind : "work", added: true })),
+    ],
+  };
+};
+
+/** Format tweaks -> warm-up count -> warm-up tweaks -> added sets: the sets this exercise actually does. */
 export const prepareFormat = (format, exercise, { defaultWarmups = null } = {}) =>
-  applyWarmupOverrides(applyWarmupCount(applySetOverrides(format, exercise), withDefaultWarmups(exercise, defaultWarmups)), exercise, format?.id);
+  applyExtraSets(
+    applyWarmupOverrides(applyWarmupCount(applySetOverrides(format, exercise), withDefaultWarmups(exercise, defaultWarmups)), exercise, format?.id),
+    exercise,
+    format?.id
+  );
 
 /** Formats this exercise can run in: its own, workout overrides, and 1RM test days. */
 export const formatsUsedBy = (exercise, workouts = [], customFormats = [], testConfig = null) => {

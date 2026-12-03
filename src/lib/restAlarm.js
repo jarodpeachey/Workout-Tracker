@@ -5,6 +5,7 @@
 // time to iOS as a local notification and cancel it when you come back.
 // No-op on the web.
 import { IS_NATIVE } from "./platform";
+import { onRestChange, getRest } from "./restState";
 
 const NOTIFICATION_ID = 4100;
 let rest = null; // { endsAt: ms, body: string }
@@ -90,3 +91,11 @@ export const setRestEnd = (endsAt, { next = null } = {}) => {
     if (inBackground) schedule();
   });
 };
+
+// Follow the shared rest timer (lib/restState), wherever it's shown: the day
+// view, the live view, or the workout bar on another page.
+if (IS_NATIVE) {
+  const sync = (r) => setRestEnd(r && r.endsAt > Date.now() ? r.endsAt : null, { next: r?.next || null });
+  onRestChange(sync);
+  sync(getRest());
+}
