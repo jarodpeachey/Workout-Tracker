@@ -72,9 +72,9 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
-    // One fewer warm-up in Basics
+    // One fewer warm-up (Sets tab, same place as the table)
+    fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
     fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
-    fireEvent.click(within(card).getByRole("tab", { name: "Advanced" }));
     await waitFor(() => expect(card.querySelectorAll('[data-set-row="dropped"]')).toHaveLength(1));
     expect(within(card).getByLabelText("Unused warm-up 1 percent").disabled).toBe(true);
     fireEvent.click(within(card).getByRole("button", { name: "Add set" }));
@@ -92,17 +92,19 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     renderAt("/workouts");
     fireEvent.click(await screen.findByRole("button", { name: "Edit Friday" }, { timeout: 4000 }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Friday" });
-    expect(within(dialog).getByText("Bench 3x3-5 in this workout")).toBeTruthy();
+    const select = within(dialog).getByRole("combobox", { name: "Variation of Bench Press in this workout" });
+    expect(select.options[select.selectedIndex].textContent).toBe("Bench 3x3-5");
   });
 
   it("Advanced tab: change a warm-up % and the workout plan follows", async () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
-    // Basics has the light/heavy picker
+    // Setup has the light/medium/heavy picker
+    fireEvent.click(within(card).getByRole("tab", { name: "Setup" }));
     expect(within(card).getByRole("radiogroup", { name: "Rest timer" })).toBeTruthy();
     fireEvent.click(within(card).getByRole("radio", { name: /Light/ }));
-    fireEvent.click(within(card).getByRole("tab", { name: "Advanced" }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
     const pct = within(card).getByLabelText("Set 1 percent");
     expect(pct.value).toBe("30");
     fireEvent.change(pct, { target: { value: "40" } });

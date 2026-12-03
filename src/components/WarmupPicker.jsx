@@ -18,8 +18,8 @@ const WarmupPicker = ({ format, value, onChange }) => {
   const set = (n) => onChange(n === formatDefault ? null : Math.max(0, Math.min(MAX_WARMUPS, n)));
   return (
     <div>
-      <p className="mb-1 font-medium text-sm flex items-center gap-1.5">
-        <Flame className="w-4 h-4" /> Warm-up sets
+      <p className="mb-1 text-sm flex items-center gap-1.5">
+        <Flame className="w-4 h-4 text-gray-dark" /> Warm-up sets
       </p>
       <div className="flex items-center gap-3">
         <div className="inline-flex items-center rounded-md border border-gray" role="group" aria-label="Warm-up sets">
@@ -46,7 +46,7 @@ const WarmupPicker = ({ format, value, onChange }) => {
           )}
         </span>
       </div>
-      <p className="text-xs text-gray-dark mt-1">Fewer drops the lightest warm-ups; more adds lighter ramp-up sets. Applies on every day this exercise is trained.</p>
+      <p className="text-xs text-gray-dark mt-1">Fewer drops the lightest; more adds lighter ramp-up sets.</p>
     </div>
   );
 };

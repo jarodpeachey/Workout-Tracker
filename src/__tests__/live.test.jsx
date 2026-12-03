@@ -131,11 +131,13 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
     const group = within(card).getByRole("group", { name: "Warm-up sets" });
     expect(within(group).getByText("3")).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
     await waitFor(() => expect(sandboxTable("exercises").find((e) => e.name === "Leg Extension").warmup_sets).toBe(2));
     // Plan starts at the 40% warm-up now (85 lbs of 210)
+    fireEvent.click(within(card).getByRole("tab", { name: "Plan" }));
     await waitFor(() => expect(within(card).getAllByRole("listitem")[0].textContent).toMatch(/85 lbs × 5/));
   });
 
@@ -143,10 +145,11 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Bench Press", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Setup" }));
     const picker = within(card).getByRole("radiogroup", { name: "Rest timer" });
-    expect(within(picker).getAllByRole("radio").map((r) => r.textContent.split(" ·")[0])).toEqual(["Light", "Medium", "Heavy"]);
+    expect(within(picker).getAllByRole("radio").map((r) => r.textContent.replace(/[0-9:]+$/, ""))).toEqual(["Light", "Medium", "Heavy"]);
     expect(within(picker).getByRole("radio", { name: /Medium/ }).getAttribute("aria-checked")).toBe("true");
-    expect(within(picker).getByRole("radio", { name: /Medium/ }).textContent).toMatch(/Suggested/);
+    expect(within(card).getByText(/· suggested\./)).toBeTruthy();
   });
 
   it("schedule shows 5 weeks back and 5 ahead, no further", async () => {
@@ -175,7 +178,9 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Setup" }));
     fireEvent.click(within(card).getByRole("radio", { name: /Medium/ }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
     fireEvent.click(within(card).getByRole("button", { name: "More warm-up sets" }));
     expect(await screen.findByText(/saved on this device only/, {}, { timeout: 4000 })).toBeTruthy();
     const row = () => sandboxTable("exercises").find((e) => e.name === "Leg Extension");
@@ -252,7 +257,7 @@ describe("workout in progress + timing", () => {
     fireEvent.click(within(live).getByRole("button", { name: "Edit Pullups" }));
     const sheet = await screen.findByRole("dialog", { name: "Edit exercise" });
     expect(within(sheet).getByRole("heading", { name: "Pullups", level: 4 })).toBeTruthy();
-    expect(within(sheet).getByRole("tab", { name: "Advanced" })).toBeTruthy();
+    expect(within(sheet).getByRole("tab", { name: "Sets" })).toBeTruthy();
   });
 
   it("the rest timer comes with you when you leave the workout, and back", async () => {
