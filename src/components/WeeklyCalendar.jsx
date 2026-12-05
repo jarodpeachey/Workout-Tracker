@@ -74,7 +74,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
               data-status={done ? "complete" : missed ? "missed" : undefined}
               className={`rounded-lg border p-3 flex md:flex-col gap-3 md:gap-2 items-center md:items-stretch transition ${
                 filled
-                  ? `border-transparent text-on-accent shadow-md ${isToday ? "ring-2 ring-primary ring-offset-2 ring-offset-white" : ""}`
+                  ? `border-transparent text-white shadow-md ${isToday ? "ring-2 ring-primary ring-offset-2 ring-offset-white" : ""}`
                   : isToday
                   ? "border-primary border-2 bg-white"
                   : isPast
@@ -89,10 +89,10 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 className={`flex-1 text-left min-w-0 ${editable ? "cursor-pointer" : "cursor-default"}`}
                 aria-label={`${date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}: ${workout ? workout.name : "rest day"}${editable ? ". Change workout" : ""}`}
               >
-                <p className={`text-xs ${filled ? `text-on-accent/75 ${isToday ? "font-semibold" : ""}` : isToday ? "text-primary font-semibold" : "text-gray-dark"}`}>
+                <p className={`text-xs ${filled ? `text-white/80 ${isToday ? "font-semibold" : ""}` : isToday ? "text-primary font-semibold" : "text-gray-dark"}`}>
                   {isToday ? "Today" : date.toLocaleDateString("en-US", { weekday: "short" })} · {date.getDate()}
                 </p>
-                <p className={`font-semibold truncate ${isPast && !filled ? "text-gray-dark" : ""}`}>
+                <p className={`font-semibold truncate ${filled ? "text-white" : isPast ? "text-gray-dark" : ""}`}>
                   {workout ? workout.name : <span className="text-gray-dark font-normal inline-flex items-center gap-1"><Moon className="w-3.5 h-3.5" /> Rest</span>}
                 </p>
                 {workout && !done && !isPast && (
@@ -102,11 +102,11 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 )}
                 <p className="text-xs mt-0.5">
                   {done ? (
-                    <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 bg-on-accent/20 text-on-accent font-semibold">
+                    <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 bg-white/20 text-white font-semibold">
                       <CheckCircle2 className="w-3 h-3" /> Done
                     </span>
                   ) : missed ? (
-                    <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 bg-on-accent/20 text-on-accent font-semibold">
+                    <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 bg-white/20 text-white font-semibold">
                       <XCircle className="w-3 h-3" /> Missed
                     </span>
                   ) : editable ? (
@@ -121,7 +121,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 </button>
               )}
               {workout && (done || isPast) && (
-                <button onClick={() => onStartWorkout(idx)} className="text-xs text-on-accent/75 hover:text-on-accent hover:underline shrink-0">
+                <button onClick={() => onStartWorkout(idx)} className="text-xs text-white/80 hover:text-white hover:underline shrink-0">
                   View
                 </button>
               )}

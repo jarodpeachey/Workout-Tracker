@@ -15,7 +15,7 @@ import SubscribeActions from "../components/SubscribeActions";
 import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
 import OneRMTestSettings from "../components/OneRMTestSettings";
-import { THEMES, getThemePref, applyTheme, ACCENTS, getAccentPref, applyAccent } from "../lib/theme";
+import { THEMES, getThemePref, applyTheme, DESIGNS, getDesignPref, applyDesign, ACCENT_PRESETS, getAccentColor, applyAccentColor, modernStops } from "../lib/theme";
 import { restSecondsFromSettings, FULL_REST_POLICIES, DEFAULT_FULL_REST_POLICY } from "../lib/rest";
 import { MAX_WARMUPS } from "../lib/formats";
 import Sheet from "../components/Sheet";
@@ -42,7 +42,7 @@ const ThemeStudioLink = () => {
 export const SETTINGS_TABS = [
   ["training", "Training", Dumbbell, ["training", "big3", "onerm", "history"]],
   ["workouts", "Workouts & timers", Timer, ["timers", "warmups", "formats"]],
-  ["display", "Display & appearance", Palette, ["appearance", "color-theme", "theme-studio"]],
+  ["display", "Display & appearance", Palette, ["appearance", "design", "accent-color", "theme-studio"]],
   ["account", "Account & billing", UserRound, ["account", "billing", "sandbox", "danger"]],
 ];
 const TAB_IDS = SETTINGS_TABS.map(([id]) => id);
@@ -55,38 +55,52 @@ const SettingsTab = ({ id, active, searching, children }) => (
   </div>
 );
 
-const ColorThemeSection = () => {
-  const [accent, setAccent] = useState(getAccentPref());
+// Small picture of each design for its picker card
+const DESIGN_SWATCH = {
+  glow: { background: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 55%, #10b981 100%)" },
+  retro: { background: "linear-gradient(90deg, #121211 0 62%, #1d1d1c 62% 100%)", border: "1px solid rgb(255 255 255 / 0.07)" },
+};
+
+/** One accent color per design. Modern builds its gradient, glow and logo from it; Retro uses it flat. */
+const AccentSection = ({ design }) => {
+  const [accent, setAccent] = useState(() => getAccentColor(design));
+  useEffect(() => setAccent(getAccentColor(design)), [design]);
+  const pick = (hex) => {
+    setAccent(hex);
+    applyAccentColor(design, hex);
+  };
+  const modern = design !== "retro";
+  // What a swatch looks like: Modern shows the gradient the color makes
+  const look = (hex) => {
+    if (!hex) return modern ? "linear-gradient(135deg, #3b82f6 0%, #06b6d4 55%, #10b981 100%)" : "linear-gradient(135deg, #f3f1ec 0 50%, #1d1d1c 50% 100%)";
+    if (!modern) return hex;
+    const [a1, a2, a3] = modernStops(hex).map((c) => `rgb(${c.map(Math.round).join(" ")})`);
+    return `linear-gradient(135deg, ${a1} 0%, ${a2} 55%, ${a3} 100%)`;
+  };
+  const ring = "ring-2 ring-offset-2 ring-offset-white ring-black/60 border-transparent";
+  const swatch = (hex, name) => {
+    const on = accent === hex;
+    return (
+      <button key={name} type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={() => pick(hex)} className={`relative w-9 h-9 rounded-md border grid place-items-center ${on ? ring : "border-gray"}`} style={{ background: look(hex) }}>
+        {on && <Check className="w-4 h-4" style={{ color: "#fff", filter: "drop-shadow(0 0 2px rgb(0 0 0 / .6))" }} aria-hidden />}
+      </button>
+    );
+  };
+  const custom = accent && !ACCENT_PRESETS.some(([h]) => h === accent);
   return (
-    <Section id="color-theme" title="Color theme" keywords="color colour accent theme palette orange purple blue gray grey glow ember violet ocean steel" description="Changes buttons, highlights, glows and the logo. Saved on this device.">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" role="radiogroup" aria-label="Color theme">
-        {ACCENTS.map(([id, label, stops]) => {
-          const on = accent === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              data-accent-option={id}
-              onClick={() => {
-                setAccent(id);
-                applyAccent(id);
-              }}
-              className={`relative rounded-lg border p-2 text-left transition ${on ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
-            >
-              <span
-                className="block h-12 rounded-md"
-                style={{ background: `linear-gradient(135deg, ${stops[0]} 0%, ${stops[1]} 55%, ${stops[2]} 100%)`, boxShadow: on ? `0 6px 18px -8px ${stops[1]}` : undefined }}
-                aria-hidden
-              />
-              <span className="flex items-center justify-between mt-2 text-sm">
-                <span className={on ? "font-semibold" : ""}>{label}</span>
-                {on && <Check className="w-4 h-4 text-primary" aria-hidden />}
-              </span>
-            </button>
-          );
-        })}
+    <Section
+      id="accent-color"
+      title="Accent color"
+      keywords="accent primary color colour theme palette logo buttons glow gradient picker"
+      description={modern ? "Colors buttons, highlights, the glow and the logo; the gradient is made from it. Saved on this device." : "Colors the logo, buttons, tabs and indicators in Retro. Saved on this device."}
+    >
+      <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Accent color">
+        {swatch(null, modern ? "Default" : "Mono")}
+        {ACCENT_PRESETS.map(([hex, name]) => swatch(hex, name))}
+        <label className={`relative w-9 h-9 rounded-md border grid place-items-center cursor-pointer overflow-hidden ${custom ? ring : "border-gray"}`} style={{ background: custom ? look(accent) : "conic-gradient(#ef4444, #f59e0b, #22c55e, #14b8a6, #3b82f6, #8b5cf6, #ec4899, #ef4444)" }} title="Pick any color">
+          <Plus className="w-4 h-4 text-white" style={{ filter: "drop-shadow(0 0 2px rgb(0 0 0 / .6))" }} aria-hidden />
+          <input type="color" aria-label="Custom accent color" value={accent || "#3b82f6"} onChange={(e) => pick(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" />
+        </label>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3" aria-hidden>
         <span className="btn btn-sm pointer-events-none">Preview</span>
@@ -96,6 +110,54 @@ const ColorThemeSection = () => {
     </Section>
   );
 };
+
+/** Modern (default, id "glow") or Retro, each with its own accent color. */
+const DesignSection = () => {
+  const [design, setDesign] = useState(getDesignPref());
+  return (
+    <>
+      <Section id="design" title="Design" keywords="design style theme retro glow look font square mono" description="The whole look of the app: colors, fonts, corners and layout. Saved on this device.">
+        <div className="grid grid-cols-2 gap-2 max-w-md" role="radiogroup" aria-label="Design">
+          {DESIGNS.map(([id, label, help]) => {
+            const on = design === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                data-design-option={id}
+                onClick={() => {
+                  setDesign(id);
+                  applyDesign(id);
+                }}
+                className={`relative rounded-lg border p-2 text-left transition ${on ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
+              >
+                <span className="relative block h-12 rounded-md overflow-hidden" style={DESIGN_SWATCH[id]} aria-hidden>
+                  {id === "retro" && (
+                    <>
+                      <span className="absolute left-2 top-2 w-1.5 h-1.5 rounded-full" style={{ background: "#ef4444" }} />
+                      <span className="absolute left-2 bottom-2 font-mono text-[11px]" style={{ color: "#f1ebdd" }}>
+                        1,000
+                      </span>
+                    </>
+                  )}
+                </span>
+                <span className="flex items-center justify-between mt-2 text-sm">
+                  <span className={on ? "font-semibold" : ""}>{label}</span>
+                  {on && <Check className="w-4 h-4 text-primary" aria-hidden />}
+                </span>
+                <span className="block text-xs text-gray-dark mt-0.5">{help}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+      <AccentSection design={design} />
+    </>
+  );
+};
+
 
 export const FormatsSection = () => {
   const { customFormats, exercises, workouts, deleteFormat, schemaStatus } = useWorkout();
@@ -261,6 +323,24 @@ const SettingsPage = () => {
   };
   // Keep the selected tab visible in the sideways-scrolling phone bar
   const navRef = useRef(null);
+  // The tab bar only gets a background once it sticks under the header (before that it
+  // would show as a box against the page glow)
+  const [navStuck, setNavStuck] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const el = navRef.current;
+      if (!el) return;
+      const top = parseFloat(getComputedStyle(el).top) || 0;
+      setNavStuck(el.getBoundingClientRect().top <= top + 1 && window.scrollY > 0);
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, []);
   useEffect(() => {
     const nav = navRef.current;
     const el = document.getElementById(`settings-tab-${tab}`);
@@ -351,7 +431,7 @@ const SettingsPage = () => {
   return (
     <div className="max-w-5xl mx-auto p-4 pt-6 space-y-4">
       <h2>Settings</h2>
-      <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-30">
+      <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] retro:lg:top-2 z-30">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
         <input
           type="search"
@@ -374,15 +454,15 @@ const SettingsPage = () => {
         </p>
       )}
       <div className="md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-6 md:items-start">
-        {/* Top bar on phones (scrolls sideways), sidebar from md up */}
+        {/* Top bar on phones (scrolls sideways), sidebar from md up. Extra room below the
+            tabs so the selected one's glow isn't cut off; see-through so the page glow shows. */}
         <nav
           role="tablist"
           aria-label="Settings sections"
           aria-orientation="vertical"
           ref={navRef}
           onKeyDown={onTabKey}
-          className="sticky top-[calc(6.9rem+env(safe-area-inset-top))] md:top-[calc(7.5rem+env(safe-area-inset-top))] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
-          style={{ background: "var(--page-bg)" }}
+          className={`sticky top-[calc(6.9rem+env(safe-area-inset-top))] md:top-[calc(7.5rem+env(safe-area-inset-top))] retro:lg:top-[4.5rem] z-20 -mx-4 px-4 md:mx-0 md:px-0 pt-2 pb-5 md:py-0 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar transition-colors ${navStuck ? "bg-[color-mix(in_srgb,var(--page-bg)_82%,transparent)] backdrop-blur-md" : ""} md:bg-transparent md:backdrop-blur-none`}
         >
           {SETTINGS_TABS.map(([id, label, Icon]) => {
             const on = tab === id && !search.query;
@@ -620,7 +700,7 @@ const SettingsPage = () => {
             </div>
             <p className="text-xs text-gray-dark mt-2">Dark is the default. Saved on this device.</p>
           </Section>
-          <ColorThemeSection />
+          <DesignSection />
           <ThemeStudioLink />
         </SettingsTab>
         <SettingsTab id="account" active={tab === "account"} searching={!!search.query}>

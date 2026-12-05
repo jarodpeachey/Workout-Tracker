@@ -102,7 +102,7 @@ const SwitchRow = ({ label, description, checked, onChange, auto, autoValue, onR
       className={`relative shrink-0 w-11 h-6 rounded-full transition-colors mt-0.5 ${checked ? "" : "bg-gray-light border border-gray"}`}
       style={checked ? { background: "var(--brand-gradient)" } : undefined}
     >
-      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-[#ffffff] shadow transition-all ${checked ? "left-[1.375rem]" : "left-0.5"}`} />
+      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-[#ffffff] shadow transition-all retro:shadow-none ${checked ? "left-[1.375rem] retro:bg-on-accent" : "left-0.5 retro:bg-gray-dark"}`} />
     </button>
   </div>
 );

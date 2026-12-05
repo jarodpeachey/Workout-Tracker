@@ -644,7 +644,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     Completed: solid deep-green fill with white text (≈5:1 contrast). */}
                 <div
                   onClick={() => toggleCard(exercise.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer select-none ${solid ? "text-on-accent" : STATUS.head || ""}`}
+                  className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer select-none ${solid ? "text-white" : STATUS.head || ""}`}
                   style={solid ? { background: "var(--complete-bg)" } : undefined}
                 >
                   {/* Grip only where it can move: finished exercises are pinned at the top */}
@@ -653,7 +653,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     aria-hidden
                     className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${
                       solid
-                        ? "bg-on-accent/20 text-on-accent"
+                        ? "bg-white/20 text-white"
                         : done
                         ? "bg-success text-on-accent"
                         : review
@@ -674,7 +674,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   </span>
                   <div className="min-w-0 flex-1">
                     <h5 className="text-lg leading-tight line-clamp-2 break-words">{exercise.name}</h5>
-                    <span className={`block text-xs truncate ${solid ? "text-on-accent/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
+                    <span className={`block text-xs truncate ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
                       {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : format.name}
                       {!isTest && basis.field && basisValue !== null ? ` · ${basis.short} ${formatWeight(basisValue, settings)}` : ""}
                     </span>
@@ -691,7 +691,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     aria-label={`${open ? "Hide" : "Show"} sets for ${exercise.name}`}
                     className={`p-1 -mr-1 rounded-full shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"}`}
                   >
-                    <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${solid ? "text-on-accent/75" : "text-gray-dark"} ${open ? "rotate-180" : ""}`} />
+                    <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${solid ? "text-white/75" : "text-gray-dark"} ${open ? "rotate-180" : ""}`} />
                   </button>
                 </div>
                 {/* Thin per-exercise progress line under the header (the green fill says it all once complete) */}

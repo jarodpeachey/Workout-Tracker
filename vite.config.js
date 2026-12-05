@@ -2,6 +2,16 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'fs'
 import path from 'path'
+import { pathToFileURL } from 'url'
+
+// Local-only theme dashboard (git-ignored dev/ folder): saves src/theme/peach.json
+// from /dev/theme. Only loaded for the dev server, and only if the file exists.
+const localDevPlugins = async (command) => {
+  const file = path.resolve(__dirname, 'dev/theme-dev-plugin.mjs')
+  if (command !== 'serve' || process.env.VITEST || !fs.existsSync(file)) return []
+  const mod = await import(pathToFileURL(file).href)
+  return [mod.default()]
+}
 
 // The sandbox seed is a real account snapshot. It must only ever be bundled in
 // sandbox/test builds; every other build resolves "@sandbox-seed" to an empty stub.
@@ -52,8 +62,8 @@ const appBuildCheck = (mode) => ({
   },
 })
 
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), seo(mode), appBuildCheck(mode)],
+export default defineConfig(async ({ mode, command }) => ({
+  plugins: [react(), seo(mode), appBuildCheck(mode), ...(await localDevPlugins(command))],
   publicDir: 'public',
   resolve: {
     alias: { '@sandbox-seed': seedFor(mode) },

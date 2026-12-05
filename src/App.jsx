@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useWorkout } from "./context/WorkoutContext";
@@ -26,6 +26,10 @@ import OneRMHistoryPage from "./pages/OneRMHistoryPage";
 import ExerciseLibraryPage from "./pages/ExerciseLibraryPage";
 import { IS_NATIVE } from "./lib/platform";
 import ThemeStudioPage from "./pages/ThemeStudioPage";
+
+// Local-only theme dashboard (src/dev/, git-ignored): only on the dev server, only if the file exists
+const devPages = import.meta.env.DEV ? import.meta.glob("./dev/ThemeDashboard.jsx") : {};
+const ThemeDashboard = devPages["./dev/ThemeDashboard.jsx"] ? lazy(devPages["./dev/ThemeDashboard.jsx"]) : null;
 
 const Spinner = () => (
   <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
@@ -58,7 +62,7 @@ const AppShell = () => {
   const paywalled = !access.hasAccess && !location.pathname.startsWith("/settings");
 
   return (
-    <div className={`min-h-screen ${barShown ? "pb-52" : "pb-24"}`}>
+    <div className={`min-h-screen ${barShown ? "pb-52" : "pb-24"} retro:lg:pb-10 retro:lg:pl-[var(--sidebar-w,240px)]`}>
       <Header />
       <DatabaseNotice compact />
       <main>
@@ -109,6 +113,16 @@ const App = () => {
           <Route path="/privacy" element={<LegalPage kind="privacy" />} />
           <Route path="/terms" element={<LegalPage kind="terms" />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          {ThemeDashboard && (
+            <Route
+              path="/dev/theme"
+              element={
+                <Suspense fallback={<Spinner />}>
+                  <ThemeDashboard />
+                </Suspense>
+              }
+            />
+          )}
           {authUser ? (
             <Route path="*" element={<AppShell />} />
           ) : (
