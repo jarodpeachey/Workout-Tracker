@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS = {
   restWarmupSeconds: 45, // after warm-up sets
   restLightSeconds: 75, // accessories / isolation
   restMediumSeconds: 180, // compound lifts
-  restHeavySeconds: 300, // CNS-taxing lifts + 1-3 rep sets at 85%+
+  restHeavySeconds: 300, // CNS-taxing lifts (heavy squats & deadlifts)
   restTimerAuto: true, // start rest timer when a set is checked off
   restSound: true, // vibrate for the last 3s + when rest ends (no sound; key kept for saved settings)
   barWeight: 45, // for the plate calculator

@@ -35,7 +35,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
         </div>
         <p className="text-xs text-gray-dark mt-1.5">
           {REST_TIMERS[current]?.help}
-          {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}. Warm-ups rest {fmt(secs.warmup)}; heavy 1–3 rep sets get heavy rest.
+          {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}. Every working set rests this long; warm-ups rest {fmt(secs.warmup)}.
         </p>
       </div>
     );
@@ -67,7 +67,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
         })}
       </div>
       <p className="text-xs text-gray-dark mt-1">
-        Warm-up sets always use the warm-up rest ({fmt(secs.warmup)}). Heavy 1–3 rep sets at 85%+ automatically get heavy rest. Change the times in Settings.
+        Every working set uses this rest; warm-up sets use the warm-up rest ({fmt(secs.warmup)}). Change the times in Settings.
       </p>
     </div>
   );

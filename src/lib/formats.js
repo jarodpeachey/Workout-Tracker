@@ -321,13 +321,30 @@ export const getExerciseFormatId = (exercise) => {
 };
 
 /** Look a format up by id among built-ins, legacy templates and the user's custom formats. */
+const ownCopyOf = (id, customFormats = []) => {
+  const key = String(id).slice(7);
+  return customFormats.find((f) => (f.legacy_key || f.legacyKey) === key && !f.builtIn) || null;
+};
+
+/** One id per format: a classic id ("legacy:bench_threes") becomes your own copy of it, if you have one. */
+export const canonicalFormatId = (id, customFormats = []) => {
+  if (id === null || id === undefined || id === "") return id;
+  if (!String(id).startsWith("legacy:")) return String(id);
+  const own = ownCopyOf(id, customFormats);
+  return own ? String(own.id) : String(id);
+};
+
 export const findFormat = (id, customFormats = []) => {
   if (!id) return null;
   if (BUILT_IN_BY_ID[id]) return BUILT_IN_BY_ID[id];
   if (id === ONE_RM_TEST_FORMAT.id) return ONE_RM_TEST_FORMAT;
   const custom = customFormats.find((f) => String(f.id) === String(id));
   if (custom) return normalizeFormat(custom);
-  if (String(id).startsWith("legacy:")) return LEGACY_BY_KEY[String(id).slice(7)] || null;
+  if (String(id).startsWith("legacy:")) {
+    // Your own copy of a classic format (same legacy key) wins, so renames and edits show everywhere
+    const own = ownCopyOf(id, customFormats);
+    return own ? normalizeFormat(own) : LEGACY_BY_KEY[String(id).slice(7)] || null;
+  }
   return FORMAT_TEMPLATES.find((t) => t.id === id) || null;
 };
 
@@ -598,8 +615,8 @@ export const hasOwnVariations = (exercise) => {
 };
 
 /** Format ids this exercise may use in a workout, besides its own. */
-export const getVariationIds = (exercise, workouts = []) => {
-  const own = String(getExerciseFormatId(exercise));
+export const getVariationIds = (exercise, workouts = [], customFormats = []) => {
+  const own = canonicalFormatId(String(getExerciseFormatId(exercise)), customFormats);
   // Its own list, plus any format a workout already runs it in, so an
   // existing setup never loses a variation it is using.
   const ids = hasOwnVariations(exercise) ? getSetOverrides(exercise, VARIATIONS_KEY).map((v) => v?.id).filter(Boolean).map(String) : [];
@@ -608,7 +625,7 @@ export const getVariationIds = (exercise, workouts = []) => {
     const o = getWorkoutOverrideId(exercise, w);
     if (o && o !== ONE_RM_TEST_FORMAT.id) ids.push(String(o));
   }
-  return [...new Set(ids)].filter((id) => id !== own && id !== ONE_RM_TEST_FORMAT.id);
+  return [...new Set(ids.map((id) => canonicalFormatId(id, customFormats)))].filter((id) => id !== own && id !== ONE_RM_TEST_FORMAT.id);
 };
 
 /** set_overrides with this list of variations. */
@@ -620,11 +637,11 @@ export const withVariations = (exercise, ids) => {
 
 /** Formats this exercise can run in: its own, its variations, workout overrides, and 1RM test days. */
 export const formatsUsedBy = (exercise, workouts = [], customFormats = [], testConfig = null) => {
-  const ids = [getExerciseFormatId(exercise), ...getVariationIds(exercise, workouts)];
+  const ids = [canonicalFormatId(getExerciseFormatId(exercise), customFormats), ...getVariationIds(exercise, workouts, customFormats)];
   let test = false;
   for (const w of workouts) {
     if (!(w.exerciseIds || []).includes(exercise.id)) continue;
-    const o = getWorkoutOverrideId(exercise, w);
+    const o = canonicalFormatId(getWorkoutOverrideId(exercise, w), customFormats);
     if (o === ONE_RM_TEST_FORMAT.id) test = true;
     else if (o && !ids.includes(o)) ids.push(o);
     if (w.is_1rm || w.is1rm) test = true;

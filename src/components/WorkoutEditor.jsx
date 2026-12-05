@@ -5,7 +5,7 @@ import Sheet from "./Sheet";
 import SortableList from "./SortableList";
 import AddExerciseSheet from "./AddExerciseSheet";
 import { useWorkout } from "../context/WorkoutContext";
-import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, whyNoOneRMTest, ONE_RM_TEST_FORMAT, getVariationIds } from "../lib/formats";
+import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, whyNoOneRMTest, ONE_RM_TEST_FORMAT, getVariationIds, canonicalFormatId } from "../lib/formats";
 import { getExerciseCategory } from "../lib/exerciseLibrary";
 
 /** Create or edit a workout template. Pass `workout` to edit. */
@@ -122,8 +122,9 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
               const testable = canTestOneRM(override || own, ex);
               const isTest = tests.has(id) && testable;
               // Only the exercise's variations (plus one this workout already uses)
-              const variationIds = getVariationIds(ex, workouts);
-              if (overrides[id] && !variationIds.includes(String(overrides[id]))) variationIds.push(String(overrides[id]));
+              const variationIds = getVariationIds(ex, workouts, customFormats);
+              const chosen = overrides[id] ? canonicalFormatId(overrides[id], customFormats) : "";
+              if (chosen && !variationIds.includes(chosen)) variationIds.push(chosen);
               const variations = variationIds.map((v) => findFormat(v, customFormats)).filter(Boolean);
               return (
                 <li {...itemProps} className="border border-gray rounded-md bg-white">
@@ -160,7 +161,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                     <div className="px-3 pb-2.5 -mt-1 pl-[4.25rem]">
                       <select
                         aria-label={`Variation of ${ex.name} in this workout`}
-                        value={overrides[id] || ""}
+                        value={chosen}
                         onChange={(e) => setOverrides((o) => ({ ...o, [id]: e.target.value || null }))}
                         className={`w-full input-sm text-[13px] py-1.5 ${override ? "border-primary text-primary" : ""}`}
                       >

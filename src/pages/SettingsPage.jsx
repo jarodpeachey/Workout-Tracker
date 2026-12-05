@@ -6,7 +6,7 @@ import { Pencil, Trash2, Plus, Copy, Download, LogOut, ShieldAlert, Sparkles, Se
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { resetSandbox } from "../sandbox/fakeSupabase";
-import { BUILT_IN_FORMATS, summarizeFormat, BASES, getExerciseFormatId } from "../lib/formats";
+import { BUILT_IN_FORMATS, summarizeFormat, BASES, getExerciseFormatId, getVariationIds, canonicalFormatId } from "../lib/formats";
 import { UNIT_PRESETS, unitLabel } from "../lib/settings";
 import { BIG3, findBig3Exercise } from "../lib/stats";
 import { BILLING_ENABLED, PRICE_LABEL } from "../lib/billing";
@@ -105,9 +105,10 @@ export const FormatsSection = () => {
 
   const usageOf = (id) => {
     const sid = String(id);
-    const ex = exercises.filter((e) => String(getExerciseFormatId(e)) === sid).length;
-    const wk = workouts.filter((w) => Object.values(w.format_overrides || {}).map(String).includes(sid)).length;
-    return { ex, wk };
+    const ex = exercises.filter((e) => canonicalFormatId(getExerciseFormatId(e), customFormats) === sid).length;
+    const vr = exercises.filter((e) => getVariationIds(e, workouts, customFormats).includes(sid)).length;
+    const wk = workouts.filter((w) => Object.values(w.format_overrides || {}).map((v) => canonicalFormatId(v, customFormats)).includes(sid)).length;
+    return { ex, vr, wk };
   };
 
   return (
@@ -188,6 +189,7 @@ export const FormatsSection = () => {
                   </p>
                   <p className="text-xs text-gray-dark">
                     {u.ex} exercise{u.ex === 1 ? "" : "s"}
+                    {u.vr ? ` · a variation on ${u.vr}` : ""}
                     {u.wk ? ` · ${u.wk} workout override${u.wk === 1 ? "" : "s"}` : ""}
                   </p>
                 </div>
@@ -512,14 +514,14 @@ const SettingsPage = () => {
             id="timers"
             title="Rest timers"
             keywords="rest timer timers vibrate vibration buzz countdown warm-up light medium heavy break"
-            description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page), and any 1–3 rep set at 85%+ automatically gets heavy rest."
+            description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page)."
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
                 ["restWarmupSeconds", "Warm-up", "After every warm-up set"],
                 ["restLightSeconds", "Light", "Accessories & isolation — curls, raises, cable work"],
                 ["restMediumSeconds", "Medium", "Compound lifts — bench, presses, rows, pull-ups"],
-                ["restHeavySeconds", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts, 1–3 rep sets"],
+                ["restHeavySeconds", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts"],
               ].map(([key, label, help]) => (
                 <div key={key}>
                   <label htmlFor={key} className="block mb-1">

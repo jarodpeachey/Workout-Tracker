@@ -4,6 +4,7 @@ import Sheet from "./Sheet";
 import FormatSelect from "./FormatSelect";
 import WeightInput from "./WeightInput";
 import RestTimerPicker from "./RestTimerPicker";
+import WarmupPicker from "./WarmupPicker";
 import { defaultRestTimerFor } from "../lib/rest";
 import PlanPreview from "./PlanPreview";
 import { useWorkout } from "../context/WorkoutContext";
@@ -29,6 +30,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       format_id: item?.format || "reverse",
       rest_timer: item?.rest || defaultRestTimerFor(customName),
       weight: "",
+      warmup_sets: null, // null = your default (Settings -> Warm-ups) or the format's
       notes: item?.format === "standard" ? "8-12 reps" : item?.format === "bodyweight" ? "3 sets to failure" : "",
     });
     setStep("setup");
@@ -55,7 +57,9 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
   const basis = format ? BASES[format.basis] : null;
 
   const previewExercise = draft && basis?.field ? { name: draft.name, [basis.field]: draft.weight, set_notes: draft.notes } : { set_notes: draft?.notes };
-  const preview = draft ? getPlanFor({ ...previewExercise, format_id: draft.format_id }, { customFormats, rounding: settings.rounding }) : null;
+  const preview = draft
+    ? getPlanFor({ ...previewExercise, format_id: draft.format_id, warmup_sets: draft.warmup_sets }, { customFormats, rounding: settings.rounding, defaultWarmups: settings.defaultWarmups })
+    : null;
 
   const save = async (another) => {
     if (!draft?.name?.trim()) return;
@@ -68,6 +72,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       set_notes: format?.usesNotes ? draft.notes || null : null,
       rest_timer: draft.rest_timer,
     };
+    if (format?.basis !== "none" && draft.warmup_sets !== null) row.warmup_sets = draft.warmup_sets;
     if (basis?.field && draft.weight !== "") row[basis.field] = draft.weight;
     const created = await addExercise(row);
     setSaving(false);
@@ -200,6 +205,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
             {basis?.field && (
               <WeightInput basisKey={basis.key} value={draft.weight} onChange={(v) => setDraft({ ...draft, weight: v })} />
             )}
+            <WarmupPicker format={format} value={draft.warmup_sets} onChange={(n) => setDraft({ ...draft, warmup_sets: n })} />
             <RestTimerPicker exercise={{ name: draft.name }} value={draft.rest_timer} onChange={(t) => setDraft({ ...draft, rest_timer: t })} />
             {format?.usesNotes && (
               <div>

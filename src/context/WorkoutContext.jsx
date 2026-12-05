@@ -10,6 +10,9 @@ import {
   ONE_RM_TEST_FORMAT,
   isBenchExercise,
   toNumber,
+  hasOwnVariations,
+  getVariationIds,
+  withVariations,
 } from "../lib/formats";
 import { withDefaults } from "../lib/settings";
 import { getBig3Summary, scheduleDateOf } from "../lib/stats";
@@ -784,6 +787,11 @@ export const WorkoutProvider = ({ children }) => {
     const sid = String(id);
     for (const ex of exercises.filter((e) => String(e.format_id) === sid)) {
       await updateExerciseFields(ex.id, { format_id: replacementId, ...legacyColumnsFor(replacementId) }, { silent: true });
+    }
+    // ...and it stops being a variation anywhere
+    for (const ex of exercises.filter((e) => hasOwnVariations(e) && getVariationIds(e, [], customFormats).includes(sid))) {
+      const keep = getVariationIds(ex, [], customFormats).filter((v) => v !== sid);
+      await updateExerciseFields(ex.id, { set_overrides: withVariations(ex, keep) }, { silent: true });
     }
     for (const w of workouts.filter((w) => Object.values(w.format_overrides || {}).map(String).includes(sid))) {
       const overrides = Object.fromEntries(Object.entries(w.format_overrides).filter(([, v]) => String(v) !== sid));

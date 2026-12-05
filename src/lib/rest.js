@@ -3,11 +3,11 @@
 //  warmup - after every warm-up set
 //  light  - accessories / isolation work
 //  medium - compound lifts (bench, presses, rows, pull-ups, leg press...)
-//  heavy  - CNS-taxing lifts (heavy squat & deadlift) — and automatically any
-//           working set of 1-3 reps at 85%+ (heavy singles/doubles/triples)
+//  heavy  - CNS-taxing lifts (heavy squat & deadlift)
 //
 // Each exercise picks light/medium/heavy for its working sets
 // (exercises.rest_timer); unset = the exercise library's suggestion.
+// Every working set uses that tier: what the picker shows is what you get.
 import { matchLibraryExercise } from "./exerciseLibrary.js";
 
 export const REST_TIMERS = {
@@ -83,9 +83,8 @@ export const restAfterSet = (exercise, set, settings, { nextSet = null, fullRest
   const secs = restSecondsFromSettings(settings);
   const row = typeof set === "string" ? { kind: set } : set || {};
   let timer;
-  if (row.kind === "warmup" && fullRest && nextSet && nextSet.kind !== "warmup") timer = isHeavySet(nextSet) ? "heavy" : getRestTimer(exercise);
+  if (row.kind === "warmup" && fullRest && nextSet && nextSet.kind !== "warmup") timer = getRestTimer(exercise);
   else if (row.kind === "warmup") timer = "warmup";
-  else if (isHeavySet(row)) timer = "heavy";
   else timer = getRestTimer(exercise);
   return { timer, seconds: secs[timer] };
 };
