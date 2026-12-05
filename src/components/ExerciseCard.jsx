@@ -8,7 +8,7 @@ import PlanPreview from "./PlanPreview";
 import RestTimerPicker from "./RestTimerPicker";
 import SetOverridesEditor from "./SetOverridesEditor";
 import WarmupPicker from "./WarmupPicker";
-import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber, getVariationIds, withVariations, BUILT_IN_FORMATS, FORMAT_TEMPLATES, summarizeFormat, legacyColumnsFor } from "../lib/formats";
+import { WEIGHT_FIELDS, BASES, findFormat, getExerciseFormatId, getWorkoutOverrideId, toNumber, getVariationIds, withVariations, canonicalFormatId, BUILT_IN_FORMATS, FORMAT_TEMPLATES, summarizeFormat, legacyColumnsFor } from "../lib/formats";
 import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
 import { guessBarbell, isBarbellExercise } from "../lib/barbell";
@@ -199,12 +199,13 @@ const VariationsPicker = ({ exercise }) => {
   const { workouts, customFormats, updateExerciseFields, updateWorkout } = useWorkout();
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(null); // format id to remove
-  const own = String(getExerciseFormatId(exercise));
+  const own = canonicalFormatId(String(getExerciseFormatId(exercise)), customFormats);
   const ownName = findFormat(own, customFormats)?.name || "the default";
-  const ids = getVariationIds(exercise, workouts);
-  const usedIn = (id) => workouts.filter((w) => (w.exerciseIds || []).includes(exercise.id) && String(getWorkoutOverrideId(exercise, w)) === String(id));
-  // Standard formats, the classic bench ones (Bench 3x6-8, 3x3-5...), and your own
-  const classic = FORMAT_TEMPLATES.filter((t) => t.legacyKey);
+  const ids = getVariationIds(exercise, workouts, customFormats);
+  const usedIn = (id) =>
+    workouts.filter((w) => (w.exerciseIds || []).includes(exercise.id) && canonicalFormatId(getWorkoutOverrideId(exercise, w), customFormats) === String(id));
+  // Standard formats, the classic bench ones (Bench 3x6-8, 3x3-5...) you have no copy of, and your own
+  const classic = FORMAT_TEMPLATES.filter((t) => t.legacyKey && canonicalFormatId(t.id, customFormats) === t.id);
   const groups = [
     ["Standard formats", BUILT_IN_FORMATS],
     ["Classic bench formats", classic],

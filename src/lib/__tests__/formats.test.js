@@ -163,3 +163,16 @@ describe("variations on existing accounts", () => {
     expect(getVariationIds(withList, workouts)).toEqual(["reverse", "legacy:bench_threes"]);
   });
 });
+
+describe("your own copy of a classic format", () => {
+  const mine = { id: "u-threes", legacy_key: "bench_threes", name: "Friday Heavy Bench", basis: "threeRM", sets: [{ reps: "3-5", pct: 100, kind: "work" }] };
+  it("a classic id shows your copy (so renaming it shows everywhere)", () => {
+    expect(findFormat("legacy:bench_threes", [mine]).name).toBe("Friday Heavy Bench");
+    expect(findFormat("legacy:bench_threes", []).name).toBe("Bench 3x3-5");
+  });
+  it("the classic id and your copy count as one variation", () => {
+    const ex = { id: "b", name: "Bench Press", format_id: "tensets", set_overrides: { _variations: [{ id: "legacy:bench_threes" }] } };
+    const workouts = [{ id: "w", exerciseIds: ["b"], format_overrides: { b: "u-threes" } }];
+    expect(getVariationIds(ex, workouts, [mine])).toEqual(["u-threes"]);
+  });
+});

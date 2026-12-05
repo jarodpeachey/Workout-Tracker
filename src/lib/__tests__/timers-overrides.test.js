@@ -14,11 +14,12 @@ describe("rest timers", () => {
     expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: 8, pct: 75 }, settings)).toEqual({ timer: "medium", seconds: 120 });
     expect(restAfterSet({ name: "Curl", rest_timer: "light" }, "work", settings)).toEqual({ timer: "light", seconds: 75 });
   });
-  it("1-3 rep sets at 85%+ automatically get heavy rest", () => {
-    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "top", reps: 3, pct: 90 }, settings).timer).toBe("heavy");
-    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: "3-5", pct: 100 }, settings).timer).toBe("heavy");
-    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: 5, pct: 90 }, settings).timer).toBe("medium");
-    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: 3, pct: 80 }, settings).timer).toBe("medium");
+  it("working sets always use the exercise's tier, even heavy singles (what the picker shows is what you get)", () => {
+    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "top", reps: 1, pct: 96 }, settings).timer).toBe("medium");
+    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: "3-5", pct: 100 }, settings).timer).toBe("medium");
+    expect(restAfterSet({ name: "Bench Press" }, { kind: "top", reps: 1, pct: 96 }, settings).timer).toBe("medium"); // suggested
+    expect(restAfterSet({ name: "Bench Press", rest_timer: "heavy" }, { kind: "work", reps: 5, pct: 80 }, settings).timer).toBe("heavy");
+    expect(restAfterSet({ name: "Squat" }, { kind: "work", reps: 5, pct: 80 }, settings).timer).toBe("heavy");
   });
   it("suggests light for accessories, medium for compounds, heavy for CNS-taxing lifts", () => {
     expect(getRestTimer({ name: "Deadlift" })).toBe("heavy");

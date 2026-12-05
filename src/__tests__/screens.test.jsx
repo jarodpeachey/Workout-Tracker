@@ -66,6 +66,16 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     fireEvent.change(within(setup).getByLabelText(/6 Rep Max/), { target: { value: "225" } });
     expect(within(setup).getByText(/Your sets/)).toBeTruthy();
     expect(within(setup).getByText(/225 lbs × 6-8/)).toBeTruthy();
+    // Pick how many warm-ups up front; the preview and the saved exercise follow
+    const count = () => Number(within(within(setup).getByRole("group", { name: "Warm-up sets" })).getByText(/^\d+$/).textContent);
+    const before = count();
+    fireEvent.click(within(setup).getByRole("button", { name: "Fewer warm-up sets" }));
+    expect(count()).toBe(before - 1);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Romanian Deadlift" })).getByRole("button", { name: "Save" }));
+    await waitFor(async () => {
+      const { data } = await supabase.from("exercises").select("*").eq("name", "Romanian Deadlift").single();
+      expect(data.warmup_sets).toBe(before - 1);
+    });
   });
 
   it("Advanced tab: add a set; warm-ups left out by the count show grayed out", async () => {

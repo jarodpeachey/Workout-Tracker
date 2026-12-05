@@ -439,7 +439,7 @@ const GettingStartedGuide = ({ open, onClose, startAt = 0 }) => {
                 ["restWarmupSeconds", "warmup", "Warm-up", "After every warm-up set."],
                 ["restLightSeconds", "light", "Light", "Accessories — curls, raises, cable work."],
                 ["restMediumSeconds", "medium", "Medium", "Compound lifts — bench, presses, rows, pull-ups."],
-                ["restHeavySeconds", "heavy", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts, and any 1–3 rep set at 85%+."],
+                ["restHeavySeconds", "heavy", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts."],
               ].map(([key, tier, label, help]) => (
                 <div key={key} className="rounded-lg border border-gray p-3 flex items-center justify-between gap-3">
                   <div>
