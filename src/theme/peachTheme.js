@@ -1,6 +1,8 @@
-// Peach theme: turns src/theme/peach.json into the CSS variables the app reads
-// (src/index.css + tailwind.config.js), for dark and light mode. Component
-// rules live at the end of src/index.css ("PEACH DESIGN RULES").
+// Retro design (the "Peach" style): turns src/theme/peach.json into the CSS
+// variables the app reads (src/index.css + tailwind.config.js), for dark and
+// light mode, only under <html data-design="retro"> (Settings -> Display -> Design).
+// Component rules live at the end of src/index.css ("RETRO DESIGN RULES").
+// The default Glow design is untouched.
 // Edit the values in peach.json by hand, or locally at /dev/theme (npm run dev).
 
 /** "#1d1d1c" -> "29 29 28" (Tailwind opacity modifiers need channels). */
@@ -59,6 +61,7 @@ const modeVars = (c, { outline, shadow }) => ({
 const sharedVars = (t) => ({
   "--font-sans": t.fonts.sans,
   "--font-display": t.fonts.display,
+  "--font-hero": t.fonts.display,
   "--font-mono": t.fonts.mono,
   "--fs-body": px(t.type.body),
   "--fs-label": px(t.type.label),
@@ -91,11 +94,13 @@ const block = (selector, vars) => `${selector} {\n${Object.entries(vars).map(([k
 export const buildThemeCss = (t) => {
   const dark = modeVars(t.colors.dark, { outline: t.borders.cardOutline, shadow: t.shadows.card });
   const light = modeVars(t.colors.light, { outline: t.borders.cardOutlineLight, shadow: t.shadows.cardLight });
+  // Only for the Retro design; these selectors outrank Glow and its color themes
+  const R = ':root[data-design="retro"]';
   return [
-    block(":root, :root[data-theme]", sharedVars(t)),
-    block(':root, :root[data-theme="dark"], :root[data-accent], :root[data-theme="dark"][data-accent]', { "color-scheme": "dark", ...dark }),
-    block(':root[data-theme="light"], :root[data-theme="light"][data-accent]', { "color-scheme": "light", ...light }),
-    `@media (prefers-color-scheme: light) {\n${block(':root[data-theme="system"], :root[data-theme="system"][data-accent]', { "color-scheme": "light", ...light })}\n}`,
+    block(`${R}, ${R}[data-theme]`, sharedVars(t)),
+    block(`${R}, ${R}[data-theme="dark"], ${R}[data-accent], ${R}[data-theme="dark"][data-accent]`, { "color-scheme": "dark", ...dark }),
+    block(`${R}[data-theme="light"], ${R}[data-theme="light"][data-accent]`, { "color-scheme": "light", ...light }),
+    `@media (prefers-color-scheme: light) {\n${block(`${R}[data-theme="system"], ${R}[data-theme="system"][data-accent]`, { "color-scheme": "light", ...light })}\n}`,
   ].join("\n\n");
 };
 

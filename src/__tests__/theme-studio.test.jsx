@@ -82,6 +82,24 @@ describe("Theme studio", () => {
     expect(sandboxTable("app_theme")[0].tokens).toEqual({});
   });
 
+  it("Design: Glow is the default; Retro is picked in Settings and has no color themes", async () => {
+    fixture(false);
+    renderAt("/settings");
+    fireEvent.click(await screen.findByRole("tab", { name: "Display & appearance" }, { timeout: 4000 }));
+    const glow = screen.getByRole("radio", { name: /^Glow Deep navy/ });
+    expect(glow.getAttribute("aria-checked")).toBe("true");
+    expect(document.documentElement.hasAttribute("data-design")).toBe(false);
+    expect(screen.getByRole("radiogroup", { name: "Color theme" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /^Retro/ }));
+    expect(document.documentElement.getAttribute("data-design")).toBe("retro");
+    expect(localStorage.getItem("p1k-design")).toBe("retro");
+    expect(document.getElementById("retro-fonts")).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "Color theme" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /^Glow Deep navy/ }));
+    expect(document.documentElement.hasAttribute("data-design")).toBe(false);
+    expect(localStorage.getItem("p1k-design")).toBe("glow");
+  });
+
   it("only known tokens within range are kept", () => {
     expect(cleanTokens({ "radius-lg": 999, "font-scale": 0.9, nope: 3, "card-pad": "x" })).toEqual({ "radius-lg": 32, "font-scale": 0.9 });
   });

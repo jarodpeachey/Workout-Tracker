@@ -38,6 +38,11 @@
   --input-px: calc(16px * var(--space-scale));
   --shadow-k: 1;
   --glow-k: 1;
+  /* Fonts (the Retro design swaps these) */
+  --font-sans: "Inter";
+  --font-display: "Poppins";
+  --font-hero: "Bebas Neue";
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Dark (default) */
@@ -769,31 +774,33 @@ body {
 }
 
 /* =============================================================================
-   PEACH DESIGN RULES (design-peach branch)
+   RETRO DESIGN RULES (Settings -> Display -> Design -> Retro)
+   Only under <html data-design="retro">; the default Glow design is untouched.
    Values come from src/theme/peach.json (applied by src/theme/peachTheme.js);
-   these rules only say where they go. Inside Tailwind's layers, so utility
-   classes on an element still win, like everywhere else.
+   these rules say where they go. :where() keeps the specificity of the plain
+   selector, and they sit inside Tailwind's layers, so utility classes on an
+   element still win. Components opt in to Retro-only classes with `retro:`.
    ============================================================================= */
 @layer base {
-  body {
+  :where([data-design="retro"]) body {
     font-family: var(--font-sans);
   }
-  h1, h2, h3, h4, h5, h6 {
+  :where([data-design="retro"]) :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--font-display);
     letter-spacing: -0.01em;
     font-weight: 600;
   }
-  h1, h2, h4, h5 {
+  :where([data-design="retro"]) :is(h1, h2, h4, h5) {
     color: rgb(var(--c-title));
   }
   /* Page titles: one size on every screen (nothing on screen is bigger) */
   @media (max-width: 768px) {
-    h1, h2 {
+    :where([data-design="retro"]) :is(h1, h2) {
       font-size: calc(var(--fs-h2) * var(--font-scale));
     }
   }
   /* Labels above inputs: small mono caps */
-  label.block {
+  :where([data-design="retro"]) label.block {
     font-family: var(--font-mono);
     font-size: var(--fs-label);
     text-transform: uppercase;
@@ -805,13 +812,12 @@ body {
 
 @layer components {
   /* Numbers: mono wherever they're marked as figures */
-  .font-mono,
-  .tabular-nums {
+  :where([data-design="retro"]) :is(.font-mono, .tabular-nums) {
     font-family: var(--font-mono);
     letter-spacing: -0.01em;
   }
   /* Big figures: the figure colour, mono, no gradient */
-  .text-gradient {
+  :where([data-design="retro"]) .text-gradient {
     background: none;
     -webkit-background-clip: border-box;
     background-clip: border-box;
@@ -821,14 +827,12 @@ body {
   }
 
   /* Cards: 1px faint outline */
-  .card {
+  :where([data-design="retro"]) .card {
     border-color: var(--card-outline);
   }
 
   /* Buttons and inputs share one height so a row of controls lines up */
-  .btn,
-  .btn.btn-primary,
-  .btn.btn-secondary {
+  :where([data-design="retro"]) :is(.btn, .btn.btn-primary, .btn.btn-secondary) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -841,83 +845,71 @@ body {
     color: rgb(var(--c-on-accent));
     box-shadow: none;
   }
-  .btn:hover,
-  .btn.btn-primary:hover {
+  :where([data-design="retro"]) :is(.btn:hover, .btn.btn-primary:hover) {
     filter: none;
     background: rgb(var(--c-primary-dim));
     box-shadow: none;
   }
-  .btn:focus-visible {
+  :where([data-design="retro"]) .btn:focus-visible {
     outline: 2px solid rgb(var(--c-primary));
     outline-offset: 2px;
     box-shadow: none;
   }
-  .btn.btn-secondary {
+  :where([data-design="retro"]) .btn.btn-secondary {
     color: rgb(var(--c-black));
     background: var(--btn-secondary-bg);
   }
-  .btn.btn-secondary:hover {
+  :where([data-design="retro"]) .btn.btn-secondary:hover {
     background: var(--btn-secondary-bg-hover);
     box-shadow: none;
   }
-  .btn.btn-sm {
+  :where([data-design="retro"]) .btn.btn-sm {
     min-height: 32px;
     padding: 0 calc(var(--btn-px) * 0.85);
   }
-  .btn.btn-text {
+  :where([data-design="retro"]) .btn.btn-text {
     min-height: 0;
     padding: 0;
     background: none;
     color: rgb(var(--c-primary));
   }
 
-  input,
-  select {
+  :where([data-design="retro"]) :is(input, select) {
     min-height: var(--control-h);
     padding: 0 var(--input-px);
     background-color: rgb(var(--c-inset));
     border-color: rgb(var(--c-control));
     font-weight: 400;
   }
-  textarea {
+  :where([data-design="retro"]) textarea {
     background-color: rgb(var(--c-inset));
     border-color: rgb(var(--c-control));
     padding: 8px var(--input-px);
   }
-  input[type="checkbox"],
-  input[type="radio"],
-  input[type="range"],
-  input[type="color"] {
+  :where([data-design="retro"]) :is(input[type="checkbox"], input[type="radio"], input[type="range"], input[type="color"]) {
     min-height: 0;
   }
-  input:focus,
-  select:focus,
-  textarea:focus {
+  :where([data-design="retro"]) :is(input:focus, select:focus, textarea:focus) {
     border-color: rgb(var(--c-primary) / 0.6);
     box-shadow: var(--focus-ring);
   }
-  input::placeholder,
-  textarea::placeholder {
+  :where([data-design="retro"]) :is(input, textarea)::placeholder {
     color: rgb(var(--c-dim));
   }
-  .input-sm {
+  :where([data-design="retro"]) .input-sm {
     min-height: 32px;
   }
   @media (min-width: 640px) {
-    .btn,
-    .btn.btn-primary,
-    .btn.btn-secondary {
+    :where([data-design="retro"]) :is(.btn, .btn.btn-primary, .btn.btn-secondary) {
       min-height: var(--control-h-desktop);
     }
-    input,
-    select {
+    :where([data-design="retro"]) :is(input, select) {
       min-height: var(--control-h-desktop);
     }
   }
 
-  /* Tabs and selected chips: the accent, flat */
-  .tab.active,
-  .tab.active:hover {
+  /* Tabs: the accent, flat */
+  :where([data-design="retro"]) :is(.tab.active, .tab.active:hover) {
     color: rgb(var(--c-on-accent));
     background: rgb(var(--c-primary));
     filter: none;
@@ -925,33 +917,30 @@ body {
 }
 
 /* Selected chips: the accent, flat (outside the layers, like the rule it replaces) */
-.chip-active {
+:where([data-design="retro"]) .chip-active {
   background: rgb(var(--c-primary));
   color: rgb(var(--c-on-accent));
   box-shadow: none;
 }
-
 /* Small labels: every small uppercase+tracked label is mono */
-[class*="uppercase"][class*="tracking-"]:is([class*="text-[10px]"], [class*="text-[11px]"], [class*="text-xs"]):not(.btn) {
+:where([data-design="retro"]) [class*="uppercase"][class*="tracking-"]:is([class*="text-[10px]"], [class*="text-[11px]"], [class*="text-xs"]):not(.btn) {
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
 }
 /* Inputs use 16px text on phones so iOS doesn't zoom in */
 @media (max-width: 639px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-  select,
-  textarea {
+  :where([data-design="retro"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
     font-size: 16px !important;
   }
 }
-.nav-active::before {
+:where([data-design="retro"]) .nav-active::before {
   background: rgb(var(--c-brand));
   box-shadow: none;
   border-radius: 1px;
 }
 @media (min-width: 1024px) {
   /* Sidebar: a 2px brand bar on the left edge of the active item */
-  .nav-active::before {
+  :where([data-design="retro"]) .nav-active::before {
     top: 8px;
     bottom: 8px;
     left: 0;
@@ -960,6 +949,6 @@ body {
     height: auto;
   }
 }
-.logo-tint {
+:where([data-design="retro"]) .logo-tint {
   filter: var(--logo-filter);
 }

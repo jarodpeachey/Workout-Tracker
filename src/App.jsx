@@ -61,7 +61,7 @@ const AppShell = () => {
   const paywalled = !access.hasAccess && !location.pathname.startsWith("/settings");
 
   return (
-    <div className={`min-h-screen ${barShown ? "pb-52" : "pb-24"} lg:pb-10 lg:pl-[var(--sidebar-w,240px)]`}>
+    <div className={`min-h-screen ${barShown ? "pb-52" : "pb-24"} retro:lg:pb-10 retro:lg:pl-[var(--sidebar-w,240px)]`}>
       <Header />
       <DatabaseNotice compact />
       <main>

@@ -1,4 +1,5 @@
 import defaultTheme from "tailwindcss/defaultTheme";
+import plugin from "tailwindcss/plugin";
 
 // Theme studio tokens (src/theme/tokens.js): padding, margins and gaps follow
 // --space-scale; text sizes follow --font-scale. Widths/heights stay fixed.
@@ -81,7 +82,7 @@ export default {
       },
       fontFamily: {
         // Fonts come from the theme (src/theme/peach.json -> --font-*)
-        display: ["var(--font-display, Poppins)", "sans-serif"],
+        display: ["var(--font-hero, 'Bebas Neue')", "sans-serif"], // PROJECT 1,000 and big titles
         heading: ["var(--font-display, Poppins)", "sans-serif"],
         body: ["var(--font-sans, Inter)", "sans-serif"],
         sans: ["var(--font-sans, Inter)", "sans-serif"],
@@ -106,5 +107,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // retro:  styles that only apply with the Retro design (data-design="retro" on <html>)
+    plugin(({ addVariant }) => addVariant("retro", ':root[data-design="retro"] &')),
+  ],
 };

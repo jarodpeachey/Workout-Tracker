@@ -21,6 +21,10 @@
         var accent = localStorage.getItem("p1k-accent");
         if (accent && accent !== "glow" && /^(ember|violet|ocean|steel)$/.test(accent)) document.documentElement.setAttribute("data-accent", accent);
       } catch (e) {}
+      try {
+        // Design: Glow (default) or Retro (src/lib/theme.js loads Retro's fonts)
+        if (localStorage.getItem("p1k-design") === "retro") document.documentElement.setAttribute("data-design", "retro");
+      } catch (e) {}
     </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -66,7 +70,7 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="root"></div>

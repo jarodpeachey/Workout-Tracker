@@ -58,3 +58,41 @@ export const applyAccent = (accent) => {
   else document.documentElement.setAttribute("data-accent", value);
   write(ACCENT_KEY, value);
 };
+
+// Design: "glow" (default: deep navy, blue -> cyan -> emerald glow) or "retro"
+// (near-black, off-white, mono figures, square corners; values in src/theme/peach.json).
+// Set as data-design="retro" on <html>; Retro styles use the `retro:` Tailwind variant
+// and the "RETRO DESIGN RULES" at the end of src/index.css.
+export const DESIGN_KEY = "p1k-design";
+export const DEFAULT_DESIGN = "glow";
+export const DESIGNS = [
+  ["glow", "Glow", "Deep navy with a blue glow. The default."],
+  ["retro", "Retro", "Near-black and off-white, mono numbers, square corners."],
+];
+const DESIGN_IDS = DESIGNS.map(([id]) => id);
+const RETRO_FONTS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap";
+
+/** Retro's fonts load only when Retro is picked. */
+const loadRetroFonts = () => {
+  if (typeof document === "undefined" || document.getElementById("retro-fonts")) return;
+  const link = document.createElement("link");
+  link.id = "retro-fonts";
+  link.rel = "stylesheet";
+  link.href = RETRO_FONTS;
+  document.head.appendChild(link);
+};
+
+export const getDesignPref = () => {
+  const v = read(DESIGN_KEY);
+  return DESIGN_IDS.includes(v) ? v : DEFAULT_DESIGN;
+};
+
+export const applyDesign = (design, { save = true } = {}) => {
+  const value = DESIGN_IDS.includes(design) ? design : DEFAULT_DESIGN;
+  if (value === DEFAULT_DESIGN) document.documentElement.removeAttribute("data-design");
+  else {
+    document.documentElement.setAttribute("data-design", value);
+    loadRetroFonts();
+  }
+  if (save) write(DESIGN_KEY, value);
+};

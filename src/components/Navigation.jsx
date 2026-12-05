@@ -15,41 +15,47 @@ const ITEMS = [
 
 const itemClass = ({ isActive }) =>
   [
-    // Phones: bottom tab, icon above label, 56px tall
-    "flex-1 flex flex-col items-center justify-center gap-0.5 h-14 text-[11px] transition-colors",
-    // Desktop: 40px sidebar row, 16px icon + label
-    "lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:h-10 lg:px-3 lg:text-sm lg:rounded-md",
-    isActive ? "text-title font-semibold nav-active lg:bg-gray-light" : "text-gray-dark hover:text-black lg:hover:bg-gray-light",
+    // Glow: bottom tabs, side by side from sm up
+    "flex-1 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-2.5 sm:py-4 text-[11px] sm:text-sm transition-colors",
+    // Retro, phones: icon above label, 56px tall
+    "retro:sm:flex-col retro:sm:gap-0.5 retro:py-0 retro:sm:py-0 retro:h-14 retro:sm:text-[11px]",
+    // Retro, desktop: 40px sidebar rows, 16px icon + label
+    "retro:lg:flex-none retro:lg:flex-row retro:lg:justify-start retro:lg:gap-3 retro:lg:h-10 retro:lg:px-3 retro:lg:text-sm retro:lg:rounded-md",
+    isActive ? "text-primary font-semibold nav-active retro:text-title retro:lg:bg-gray-light" : "text-gray-dark hover:text-black retro:lg:hover:bg-gray-light",
   ].join(" ");
 
 /**
- * Main navigation: a bottom tab bar on phones, a fixed sidebar from 1024px up
- * (logo, pages, Settings pinned to the bottom). A workout in progress docks
- * its bar on top of the tabs, or in the sidebar.
+ * Main navigation: bottom tabs (a workout in progress docks its bar on top).
+ * Retro design: a fixed sidebar from 1024px up, with the logo, the pages,
+ * the Big 3 total and Settings pinned to the bottom.
  */
 const Navigation = ({ active = null }) => {
   const { big3 } = useWorkout();
   return (
     <nav
       aria-label="Main"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray lg:top-0 lg:right-auto lg:w-[var(--sidebar-w,240px)] lg:border-t-0 lg:border-r lg:flex lg:flex-col"
+      className={[
+        "fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-gray/70 z-50 shadow-[0_-4px_12px_0_rgba(0,0,0,0.06)]",
+        "retro:bg-white retro:backdrop-blur-none retro:border-gray retro:shadow-none",
+        "retro:lg:top-0 retro:lg:right-auto retro:lg:w-[var(--sidebar-w,240px)] retro:lg:border-t-0 retro:lg:border-r retro:lg:flex retro:lg:flex-col",
+      ].join(" ")}
       style={{ paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}
     >
-      <Link to="/" className="hidden lg:flex items-center gap-2 h-16 px-5 border-b border-gray" aria-label="Project 1,000 home">
+      <Link to="/" className="hidden retro:lg:flex items-center gap-2 h-16 px-5 border-b border-gray" aria-label="Project 1,000 home">
         <img src={logo} alt="" className="h-7 logo-tint" />
         <span className="w-1.5 h-1.5 rounded-full bg-brand" aria-hidden />
       </Link>
       <ActiveWorkoutBar active={active} />
-      <div className="max-w-5xl mx-auto flex lg:mx-0 lg:max-w-none lg:flex-col lg:gap-0.5 lg:p-3">
+      <div className="max-w-5xl mx-auto flex retro:lg:mx-0 retro:lg:max-w-none retro:lg:flex-col retro:lg:gap-0.5 retro:lg:p-3">
         {ITEMS.map(({ path, label, icon: Icon, end }) => (
           <NavLink key={path} to={path} end={end} className={itemClass}>
-            <Icon className="w-5 h-5 lg:w-4 lg:h-4" />
+            <Icon className="w-5 h-5 retro:lg:w-4 retro:lg:h-4" />
             <span>{label}</span>
           </NavLink>
         ))}
       </div>
-      {/* Desktop only: Big 3 total and Settings at the bottom of the sidebar */}
-      <div className="hidden lg:flex lg:flex-col lg:mt-auto lg:p-3 lg:gap-0.5 border-t border-gray">
+      {/* Retro desktop only: Big 3 total and Settings at the bottom of the sidebar */}
+      <div className="hidden retro:lg:flex retro:lg:flex-col retro:lg:mt-auto retro:lg:p-3 retro:lg:gap-0.5 border-t border-gray">
         {big3.total > 0 && (
           <p className="px-3 py-2 text-xs text-gray-dark">
             Big 3{" "}

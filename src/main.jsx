@@ -4,11 +4,14 @@ import App from './App.jsx';
 import './index.css';
 import peach from './theme/peach.json';
 import { applyTheme as applyPeachTheme } from './theme/peachTheme';
+import { applyDesign, getDesignPref } from './lib/theme';
 import { WorkoutProvider } from './context/WorkoutContext';
 import { applyTokens, getCachedTokens, loadAppTheme } from './theme/appTheme';
 
-// Peach design: colours, fonts, radius, spacing from src/theme/peach.json
+// Retro design values (src/theme/peach.json); they only apply when Retro is picked.
+// Glow is the default; index.html already set data-design, this loads Retro's fonts.
 applyPeachTheme(peach);
+applyDesign(getDesignPref(), { save: false });
 
 // App-wide theme overrides (Theme studio): cached ones now, fresh ones once loaded
 applyTokens(getCachedTokens());

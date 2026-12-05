@@ -14,7 +14,7 @@ import { startCheckout, openBillingPortal, deleteAccount } from "../lib/billingA
 import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
 import OneRMTestSettings from "../components/OneRMTestSettings";
-import { THEMES, getThemePref, applyTheme, ACCENTS, getAccentPref, applyAccent } from "../lib/theme";
+import { THEMES, getThemePref, applyTheme, ACCENTS, getAccentPref, applyAccent, DESIGNS, getDesignPref, applyDesign } from "../lib/theme";
 import { restSecondsFromSettings, FULL_REST_POLICIES, DEFAULT_FULL_REST_POLICY } from "../lib/rest";
 import { MAX_WARMUPS } from "../lib/formats";
 import Sheet from "../components/Sheet";
@@ -41,7 +41,7 @@ const ThemeStudioLink = () => {
 export const SETTINGS_TABS = [
   ["training", "Training", Dumbbell, ["training", "big3", "onerm", "history"]],
   ["workouts", "Workouts & timers", Timer, ["timers", "warmups", "formats"]],
-  ["display", "Display & appearance", Palette, ["appearance", "color-theme", "theme-studio"]],
+  ["display", "Display & appearance", Palette, ["appearance", "design", "color-theme", "theme-studio"]],
   ["account", "Account & billing", UserRound, ["account", "billing", "sandbox", "danger"]],
 ];
 const TAB_IDS = SETTINGS_TABS.map(([id]) => id);
@@ -53,6 +53,59 @@ const SettingsTab = ({ id, active, searching, children }) => (
     {children}
   </div>
 );
+
+// Small picture of each design for its picker card
+const DESIGN_SWATCH = {
+  glow: { background: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 55%, #10b981 100%)" },
+  retro: { background: "linear-gradient(90deg, #121211 0 62%, #1d1d1c 62% 100%)", border: "1px solid rgb(255 255 255 / 0.07)" },
+};
+
+/** Glow (default) or Retro. Glow also has color themes; Retro has its own palette. */
+const DesignSection = () => {
+  const [design, setDesign] = useState(getDesignPref());
+  return (
+    <>
+      <Section id="design" title="Design" keywords="design style theme retro glow look font square mono" description="The whole look of the app: colors, fonts, corners and layout. Saved on this device.">
+        <div className="grid grid-cols-2 gap-2 max-w-md" role="radiogroup" aria-label="Design">
+          {DESIGNS.map(([id, label, help]) => {
+            const on = design === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                data-design-option={id}
+                onClick={() => {
+                  setDesign(id);
+                  applyDesign(id);
+                }}
+                className={`relative rounded-lg border p-2 text-left transition ${on ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
+              >
+                <span className="relative block h-12 rounded-md overflow-hidden" style={DESIGN_SWATCH[id]} aria-hidden>
+                  {id === "retro" && (
+                    <>
+                      <span className="absolute left-2 top-2 w-1.5 h-1.5 rounded-full" style={{ background: "#f2a07b" }} />
+                      <span className="absolute left-2 bottom-2 font-mono text-[11px]" style={{ color: "#f1ebdd" }}>
+                        1,000
+                      </span>
+                    </>
+                  )}
+                </span>
+                <span className="flex items-center justify-between mt-2 text-sm">
+                  <span className={on ? "font-semibold" : ""}>{label}</span>
+                  {on && <Check className="w-4 h-4 text-primary" aria-hidden />}
+                </span>
+                <span className="block text-xs text-gray-dark mt-0.5">{help}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+      {design === "glow" && <ColorThemeSection />}
+    </>
+  );
+};
 
 const ColorThemeSection = () => {
   const [accent, setAccent] = useState(getAccentPref());
@@ -360,7 +413,7 @@ const SettingsPage = () => {
   return (
     <div className="max-w-5xl mx-auto p-4 pt-6 space-y-4">
       <h2>Settings</h2>
-      <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] lg:top-2 z-30">
+      <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] retro:lg:top-2 z-30">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
         <input
           type="search"
@@ -390,7 +443,7 @@ const SettingsPage = () => {
           aria-orientation="vertical"
           ref={navRef}
           onKeyDown={onTabKey}
-          className="sticky top-[calc(6.9rem+env(safe-area-inset-top))] md:top-[calc(7.5rem+env(safe-area-inset-top))] lg:top-[4.5rem] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
+          className="sticky top-[calc(6.9rem+env(safe-area-inset-top))] md:top-[calc(7.5rem+env(safe-area-inset-top))] retro:lg:top-[4.5rem] z-20 -mx-4 px-4 md:mx-0 md:px-0 py-2 md:py-0 mb-3 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar"
           style={{ background: "var(--page-bg)" }}
         >
           {SETTINGS_TABS.map(([id, label, Icon]) => {
@@ -629,7 +682,7 @@ const SettingsPage = () => {
             </div>
             <p className="text-xs text-gray-dark mt-2">Dark is the default. Saved on this device.</p>
           </Section>
-          {/* Peach design: one palette (src/theme/peach.json), so no color themes */}
+          <DesignSection />
           <ThemeStudioLink />
         </SettingsTab>
         <SettingsTab id="account" active={tab === "account"} searching={!!search.query}>
