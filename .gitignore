@@ -20,3 +20,7 @@ src/sandbox/*.local.json
 
 # Demo seed is generated (npm run dev:demo); fictional data, dates relative to today
 src/sandbox/demoSeed.json
+
+# Local-only theme dashboard (npm run dev -> /dev/theme). Never committed.
+/dev/
+/src/dev/

@@ -162,13 +162,8 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Match my device" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("system");
     expect(localStorage.getItem("p1k-theme")).toBe("system");
-    // Color theme: Glow is the default (no attribute); others set data-accent
-    expect(screen.getByRole("radio", { name: "Glow" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "Ember" }));
-    expect(document.documentElement.getAttribute("data-accent")).toBe("ember");
-    expect(localStorage.getItem("p1k-accent")).toBe("ember");
-    fireEvent.click(screen.getByRole("radio", { name: "Glow" }));
-    expect(document.documentElement.hasAttribute("data-accent")).toBe(false);
+    // Peach design has one palette: no color themes to pick
+    expect(screen.queryByRole("radio", { name: "Glow" })).toBeNull();
     // Search looks across every tab
     fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "deload" } });
     expect(await screen.findByRole("region", { name: "Training preferences" })).toBeTruthy();

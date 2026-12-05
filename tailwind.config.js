@@ -31,7 +31,15 @@ export default {
         "gray-dark": "rgb(var(--c-gray-dark) / <alpha-value>)",
         "gray-light": "rgb(var(--c-gray-light) / <alpha-value>)",
         // Constant white for text on brand-colored fills, in both themes
-        "on-accent": "#ffffff",
+        "on-accent": "rgb(var(--c-on-accent, 255 255 255) / <alpha-value>)",
+        // Peach theme roles (src/theme/peach.json)
+        inset: "rgb(var(--c-inset, 20 25 36) / <alpha-value>)",
+        control: "rgb(var(--c-control, 38 46 62) / <alpha-value>)",
+        title: "rgb(var(--c-title, 243 246 251) / <alpha-value>)",
+        dim: "rgb(var(--c-dim, 112 112 112) / <alpha-value>)",
+        figure: "rgb(var(--c-figure, 243 246 251) / <alpha-value>)",
+        brand: "rgb(var(--c-brand, 242 160 123) / <alpha-value>)",
+        warn: "rgb(var(--c-warn, 252 211 77) / <alpha-value>)",
         // Brand colors — also tokens (src/index.css), so the scheme can change in one place
         primary: {
           DEFAULT: "rgb(var(--c-primary) / <alpha-value>)",
@@ -72,10 +80,13 @@ export default {
         DEFAULT: "var(--radius-sm, 4px)",
       },
       fontFamily: {
-        display: ["Bebas Neue", "sans-serif"], // For PROJECT 1,000 and main titles
-        heading: ["Poppins", "sans-serif"], // For headings
-        body: ["Inter", "sans-serif"], // For body text
-        gym: ["Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"], // Legacy
+        // Fonts come from the theme (src/theme/peach.json -> --font-*)
+        display: ["var(--font-display, Poppins)", "sans-serif"],
+        heading: ["var(--font-display, Poppins)", "sans-serif"],
+        body: ["var(--font-sans, Inter)", "sans-serif"],
+        sans: ["var(--font-sans, Inter)", "sans-serif"],
+        mono: ["var(--font-mono, ui-monospace)", "monospace"],
+        gym: ["var(--font-sans, Inter)", "-apple-system", "BlinkMacSystemFont", "sans-serif"], // Legacy
       },
       fontSize: {
         ...fontSize,

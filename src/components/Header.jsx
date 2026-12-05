@@ -10,7 +10,7 @@ const Header = () => {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/70 backdrop-blur-md border-b border-gray/70 px-4 py-2 safe-pad-top">
+    <header className="lg:hidden sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray px-4 py-2 safe-pad-top">
       <Modal
         isOpen={confirmSignOut}
         onClose={() => setConfirmSignOut(false)}

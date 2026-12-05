@@ -1,0 +1,89 @@
+{
+  "fonts": {
+    "sans": "\"IBM Plex Sans\", system-ui, \"Segoe UI\", sans-serif",
+    "display": "\"Space Grotesk\", \"IBM Plex Sans\", system-ui, sans-serif",
+    "mono": "\"JetBrains Mono\", Consolas, monospace"
+  },
+  "type": {
+    "pageTitle": 28,
+    "sectionTitle": 18,
+    "cardTitle": 15,
+    "body": 14,
+    "label": 11,
+    "button": 14,
+    "bigStat": 24
+  },
+  "radius": {
+    "sm": 1,
+    "md": 2,
+    "lg": 3,
+    "xl": 3,
+    "2xl": 4,
+    "card": 4,
+    "button": 2,
+    "input": 2
+  },
+  "spacing": {
+    "cardPad": 20,
+    "controlHeight": 40,
+    "controlHeightDesktop": 36,
+    "buttonPadX": 14,
+    "inputPadX": 10,
+    "sidebarWidth": 240
+  },
+  "borders": {
+    "width": 1,
+    "cardOutline": "rgb(255 255 255 / 0.07)",
+    "cardOutlineLight": "rgb(18 18 17 / 0.09)"
+  },
+  "shadows": {
+    "card": "0 1px 0 rgb(255 255 255 / .03) inset, 0 8px 24px -12px rgb(0 0 0 / .6)",
+    "cardLight": "0 1px 2px rgb(18 18 17 / .06), 0 8px 24px -14px rgb(18 18 17 / .18)"
+  },
+  "colors": {
+    "dark": {
+      "page": "#121211",
+      "surface": "#1d1d1c",
+      "inset": "#161615",
+      "hover": "#262624",
+      "divider": "#2f2e2c",
+      "control": "#3e3d3a",
+      "text": "#f3f1ec",
+      "title": "#ffffff",
+      "muted": "#a3a099",
+      "dim": "#6e6b65",
+      "accent": "#e9e6df",
+      "accentHover": "#f5f3ee",
+      "onAccent": "#1d1d1c",
+      "figure": "#f1ebdd",
+      "brand": "#f2a07b",
+      "good": "#6ee7b7",
+      "warn": "#fcd34d",
+      "bad": "#fca5a5",
+      "danger": "#b42318",
+      "logoFilter": "grayscale(1) brightness(2.6)"
+    },
+    "light": {
+      "page": "#f4f2ed",
+      "surface": "#ffffff",
+      "inset": "#f8f7f3",
+      "hover": "#efede7",
+      "divider": "#e3e0d9",
+      "control": "#cfcbc2",
+      "text": "#1d1d1c",
+      "title": "#121211",
+      "muted": "#5f5c56",
+      "dim": "#8f8b83",
+      "accent": "#1d1d1c",
+      "accentHover": "#33322f",
+      "onAccent": "#f3f1ec",
+      "figure": "#2b2925",
+      "brand": "#e0784a",
+      "good": "#047857",
+      "warn": "#a16207",
+      "bad": "#b91c1c",
+      "danger": "#b42318",
+      "logoFilter": "grayscale(1) brightness(0.25)"
+    }
+  }
+}
