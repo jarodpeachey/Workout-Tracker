@@ -39,7 +39,7 @@ const Navigation = ({ active = null }) => {
         "retro:bg-white retro:backdrop-blur-none retro:border-gray retro:shadow-none",
         "retro:lg:top-0 retro:lg:right-auto retro:lg:w-[var(--sidebar-w,240px)] retro:lg:border-t-0 retro:lg:border-r retro:lg:flex retro:lg:flex-col",
       ].join(" ")}
-      style={{ paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}
+      style={{ paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))", paddingLeft: "var(--safe-x)", paddingRight: "var(--safe-x)" }}
     >
       <Link to="/" className="hidden retro:lg:flex items-center gap-2 h-16 px-5 border-b border-gray" aria-label="Project 1,000 home">
         <img src={logo} alt="" className="h-7 logo-tint" />

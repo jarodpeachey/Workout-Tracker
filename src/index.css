@@ -35,6 +35,9 @@
   --btn-py: calc(12px * var(--space-scale));
   --btn-px: calc(32px * var(--space-scale));
   --input-py: calc(12px * var(--space-scale));
+  /* Every input, dropdown and button is this tall, so controls on one line match */
+  --control-h: 44px;
+  --control-h-desktop: 44px;
   --input-px: calc(16px * var(--space-scale));
   --shadow-k: 1;
   --glow-k: 1;
@@ -555,6 +558,9 @@
   textarea {
     @apply bg-white border border-gray text-black placeholder-gray focus:outline-none font-medium;
     border-radius: var(--radius-input);
+    padding: 0 var(--input-px);
+  }
+  textarea {
     padding: var(--input-py) var(--input-px);
   }
 
@@ -566,9 +572,28 @@
   }
 
   .input-sm {
-    @apply px-4 py-2 rounded-sm;
-    /* font-size: 14px; */
+    @apply px-4 rounded-sm py-0;
     line-height: 21px;
+  }
+
+  /* One height for every input, dropdown and button (small ones too), so a row of
+     controls lines up. A utility class (h-8, min-h-0 ...) on an element still wins. */
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select) {
+    height: var(--control-h);
+  }
+  :where(.btn:not(.btn-text)) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--control-h);
+  }
+  @media (min-width: 640px) {
+    :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select) {
+      height: var(--control-h-desktop);
+    }
+    :where(.btn:not(.btn-text)) {
+      min-height: var(--control-h-desktop);
+    }
   }
 
   /* ======================================== */
@@ -767,10 +792,15 @@ input[type="checkbox"].set-check {
   height: calc(4rem + env(safe-area-inset-top));
 }
 
-/* Phone on its side: keep content clear of the notch / rounded corners on the left and right */
+/* Phone on its side: keep content clear of the notch / rounded corners. Both sides get
+   the larger inset so the page stays centred (the browser may put its own bar on the
+   other side, which reports 0). */
+:root {
+  --safe-x: max(env(safe-area-inset-left), env(safe-area-inset-right));
+}
 body {
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
+  padding-left: var(--safe-x);
+  padding-right: var(--safe-x);
 }
 
 /* =============================================================================
@@ -864,7 +894,6 @@ body {
     box-shadow: none;
   }
   :where([data-design="retro"]) .btn.btn-sm {
-    min-height: 32px;
     padding: 0 calc(var(--btn-px) * 0.85);
   }
   :where([data-design="retro"]) .btn.btn-text {
@@ -895,9 +924,6 @@ body {
   }
   :where([data-design="retro"]) :is(input, textarea)::placeholder {
     color: rgb(var(--c-dim));
-  }
-  :where([data-design="retro"]) .input-sm {
-    min-height: 32px;
   }
   @media (min-width: 640px) {
     :where([data-design="retro"]) :is(.btn, .btn.btn-primary, .btn.btn-secondary) {
@@ -949,6 +975,11 @@ body {
     height: auto;
   }
 }
-:where([data-design="retro"]) .logo-tint {
-  filter: var(--logo-filter);
+/* Logo: painted in the accent color, using the logo PNG as a mask */
+:where([data-design="retro"]) img.logo-tint {
+  filter: none;
+  background-color: rgb(var(--c-primary));
+  -webkit-mask: url("./logo-2.png") center / contain no-repeat;
+  mask: url("./logo-2.png") center / contain no-repeat;
+  object-position: -99999px 0;
 }

@@ -64,10 +64,10 @@ export const applyAccent = (accent) => {
 // Set as data-design="retro" on <html>; Retro styles use the `retro:` Tailwind variant
 // and the "RETRO DESIGN RULES" at the end of src/index.css.
 export const DESIGN_KEY = "p1k-design";
-export const DEFAULT_DESIGN = "glow";
+export const DEFAULT_DESIGN = "retro";
 export const DESIGNS = [
-  ["glow", "Glow", "Deep navy with a blue glow. The default."],
-  ["retro", "Retro", "Near-black and off-white, mono numbers, square corners."],
+  ["glow", "Modern", "Deep navy with a glow in your color."],
+  ["retro", "Retro", "Flat near-black or off-white, mono numbers, square corners. The default."],
 ];
 const DESIGN_IDS = DESIGNS.map(([id]) => id);
 const RETRO_FONTS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap";
@@ -89,10 +89,181 @@ export const getDesignPref = () => {
 
 export const applyDesign = (design, { save = true } = {}) => {
   const value = DESIGN_IDS.includes(design) ? design : DEFAULT_DESIGN;
-  if (value === DEFAULT_DESIGN) document.documentElement.removeAttribute("data-design");
+  if (value === "glow") document.documentElement.removeAttribute("data-design");
   else {
     document.documentElement.setAttribute("data-design", value);
     loadRetroFonts();
   }
   if (save) write(DESIGN_KEY, value);
 };
+
+// ---- Accent color: one color per design, for the logo, buttons, tabs and indicators ----
+// null = the design's own default (Modern: blue -> cyan -> emerald; Retro: off-white /
+// near-black). Modern builds its gradient and glow from the color.
+export const ACCENT_KEYS = { glow: "p1k-modern-accent", retro: "p1k-retro-accent" };
+export const ACCENT_PRESETS = [
+  ["#004d65", "Deep teal"],
+  ["#f2a07b", "Peach"],
+  ["#ef4444", "Red"],
+  ["#f97316", "Orange"],
+  ["#f59e0b", "Amber"],
+  ["#22c55e", "Green"],
+  ["#14b8a6", "Teal"],
+  ["#3b82f6", "Blue"],
+  ["#8b5cf6", "Violet"],
+  ["#ec4899", "Pink"],
+  ["#64748b", "Steel"],
+];
+export const RETRO_ACCENTS = ACCENT_PRESETS;
+// The old Modern color themes, as colors (so a saved choice carries over)
+const LEGACY_ACCENTS = { ember: "#f97316", violet: "#8b5cf6", ocean: "#6366f1", steel: "#64748b" };
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const chan = (rgb) => rgb.map((v) => Math.round(clamp(v, 0, 255))).join(" ");
+const toHex = (rgb) => "#" + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("");
+const luminance = (rgb) => {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const toHsl = ([r, g, b]) => {
+  [r, g, b] = [r / 255, g / 255, b / 255];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l * 100];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s * 100, l * 100];
+};
+const fromHsl = (h, s, l) => {
+  h = ((h % 360) + 360) % 360;
+  s = clamp(s, 0, 100) / 100;
+  l = clamp(l, 0, 100) / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+};
+
+// Retro's default accent is deep teal; "mono" (stored) is its plain off-white / near-black look
+export const RETRO_DEFAULT_ACCENT = "#004d65";
+export const getAccentColor = (design) => {
+  const v = read(ACCENT_KEYS[design] || "");
+  if (HEX.test(v || "")) return v.toLowerCase();
+  if (design === "glow") return LEGACY_ACCENTS[read(ACCENT_KEY)] || null;
+  return v === "mono" ? null : RETRO_DEFAULT_ACCENT;
+};
+export const getRetroAccent = () => getAccentColor("retro");
+
+const block = (sel, vars) => `${sel} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}`;
+// Outranks each design's defaults and the old color themes, in any light/dark mode
+const scope = (design, mode = "") => `:root:root${design === "retro" ? '[data-design="retro"]' : ':not([data-design="retro"])'}${mode}:is(*, [data-theme], [data-accent], [data-theme][data-accent])`;
+
+// Retro's pages: the accent is lightened (dark mode) or darkened (light mode) just
+// enough to read as text on them (3:1), keeping its hue
+const RETRO_PAGE_LUM = { dark: luminance(rgbOf("#121211")), light: luminance(rgbOf("#f4f2ed")) };
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+export const readableOn = (hex, mode) => {
+  let [h, s, l] = toHsl(rgbOf(hex));
+  let rgb = rgbOf(hex);
+  for (let i = 0; i < 60 && contrast(luminance(rgb), RETRO_PAGE_LUM[mode]) < 3; i++) {
+    l += mode === "dark" ? 1.5 : -1.5;
+    rgb = fromHsl(h, s, l);
+  }
+  return toHex(rgb);
+};
+const retroVars = (hex) => {
+  const rgb = rgbOf(hex);
+  const light = luminance(rgb) > 0.35;
+  const c = chan(rgb);
+  return {
+    "--c-primary": c,
+    "--c-primary-dim": chan(rgb.map((v) => (light ? v * 0.88 : v + (255 - v) * 0.15))),
+    "--c-on-accent": light ? "18 18 17" : "255 255 255",
+    "--c-brand": c,
+    "--c-glow": c,
+    "--accent-1": hex,
+    "--accent-2": hex,
+    "--accent-3": hex,
+    "--brand-gradient": `linear-gradient(${hex}, ${hex})`,
+    "--focus-ring": `0 0 0 2px rgb(${c} / 0.45)`,
+  };
+};
+/** Retro: one flat color (per mode, see readableOn); text on it is black or white, whichever reads better. */
+export const retroAccentCss = (hex) => {
+  if (!HEX.test(hex || "")) return "";
+  const light = retroVars(readableOn(hex, "light"));
+  return [
+    block(scope("retro"), retroVars(readableOn(hex, "dark"))),
+    block(scope("retro", '[data-theme="light"]'), light),
+    `@media (prefers-color-scheme: light) {\n${block(scope("retro", '[data-theme="system"]'), light)}\n}`,
+  ].join("\n");
+};
+
+/** Modern: a three-stop gradient walking the hue from the color (like blue -> cyan -> emerald), its glow, and the logo. */
+export const modernStops = (hex, mode = "dark") => {
+  const [h, s, l] = toHsl(rgbOf(hex));
+  const grey = s < 18;
+  const dl = mode === "light" ? -8 : 0; // a touch deeper on white so text stays readable
+  const L = clamp(l, 38, 68) + dl;
+  if (grey) return [fromHsl(h, s, L - 6), fromHsl(h, s, L + 4), fromHsl(h, s, L + 14)];
+  return [fromHsl(h, s, L), fromHsl(h - 28, clamp(s + 5, 0, 95), L - 2), fromHsl(h - 57, clamp(s, 0, 85), L - 6)];
+};
+const modernVars = (hex, mode) => {
+  const [a1, a2, a3] = modernStops(hex, mode);
+  const [h, s] = toHsl(rgbOf(hex));
+  const darker = (rgb) => rgb.map((v) => v * 0.82);
+  return {
+    "--c-primary": chan(a1),
+    "--c-primary-dim": chan(darker(a1)),
+    "--c-secondary": chan(a3),
+    "--c-secondary-dim": chan(darker(a3)),
+    "--c-glow": chan(a2),
+    "--accent-1": toHex(a1),
+    "--accent-2": toHex(a2),
+    "--accent-3": toHex(a3),
+    // The logo PNG is orange (about 30deg): turn it to the color
+    "--logo-filter": s < 18 ? "grayscale(1) brightness(1.7)" : `hue-rotate(${Math.round(h - 30)}deg) saturate(1.1)`,
+  };
+};
+export const modernAccentCss = (hex) => {
+  if (!HEX.test(hex || "")) return "";
+  return [
+    block(scope("glow"), modernVars(hex, "dark")),
+    block(`${scope("glow", '[data-theme="light"]')}`, modernVars(hex, "light")),
+    `@media (prefers-color-scheme: light) {\n${block(scope("glow", '[data-theme="system"]'), modernVars(hex, "light"))}\n}`,
+  ].join("\n");
+};
+
+/** Put both designs' accent colors on the page (each only applies under its design). */
+export const applyAccentColor = (design, hex, { save = true } = {}) => {
+  const value = HEX.test(hex || "") ? hex.toLowerCase() : null;
+  if (typeof document !== "undefined") {
+    const id = `accent-css-${design}`;
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement("style");
+      el.id = id;
+      document.head.appendChild(el);
+    }
+    el.textContent = design === "retro" ? retroAccentCss(value) : modernAccentCss(value);
+  }
+  if (save) {
+    try {
+      if (value) localStorage.setItem(ACCENT_KEYS[design], value);
+      else if (design === "retro") localStorage.setItem(ACCENT_KEYS[design], "mono");
+      else localStorage.removeItem(ACCENT_KEYS[design]);
+      if (design === "glow") localStorage.removeItem(ACCENT_KEY); // the old color theme is replaced
+    } catch {
+      /* storage blocked */
+    }
+    if (design === "glow" && typeof document !== "undefined") document.documentElement.removeAttribute("data-accent");
+  }
+};
+export const applyRetroAccent = (hex, opts) => applyAccentColor("retro", hex, opts);

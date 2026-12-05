@@ -23,7 +23,8 @@
       } catch (e) {}
       try {
         // Design: Glow (default) or Retro (src/lib/theme.js loads Retro's fonts)
-        if (localStorage.getItem("p1k-design") === "retro") document.documentElement.setAttribute("data-design", "retro");
+        // Retro is the default design; Modern ("glow") only when picked
+        if (localStorage.getItem("p1k-design") !== "glow") document.documentElement.setAttribute("data-design", "retro");
       } catch (e) {}
     </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />

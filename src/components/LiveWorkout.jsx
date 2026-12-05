@@ -168,8 +168,8 @@ const LiveWorkout = ({
       style={{
         backgroundColor: "var(--page-bg)",
         backgroundImage: "var(--page-glow)",
-        paddingLeft: "env(safe-area-inset-left)",
-        paddingRight: "env(safe-area-inset-right)",
+        paddingLeft: "var(--safe-x)",
+        paddingRight: "var(--safe-x)",
       }}
       role="dialog"
       aria-modal="true"

@@ -162,13 +162,16 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Match my device" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("system");
     expect(localStorage.getItem("p1k-theme")).toBe("system");
-    // Color theme: Glow is the default (no attribute); others set data-accent
-    expect(screen.getByRole("radio", { name: "Glow" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "Ember" }));
-    expect(document.documentElement.getAttribute("data-accent")).toBe("ember");
-    expect(localStorage.getItem("p1k-accent")).toBe("ember");
-    fireEvent.click(screen.getByRole("radio", { name: "Glow" }));
-    expect(document.documentElement.hasAttribute("data-accent")).toBe(false);
+    // Accent color: Modern builds its gradient from the color
+    fireEvent.click(screen.getByRole("radio", { name: /^Modern/ }));
+    expect(screen.getByRole("radio", { name: "Default" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Orange" }));
+    expect(localStorage.getItem("p1k-modern-accent")).toBe("#f97316");
+    const css = document.getElementById("accent-css-glow").textContent;
+    expect(css).toMatch(/--accent-1: #[0-9a-f]{6}/);
+    expect(css).toMatch(/--logo-filter: hue-rotate/);
+    fireEvent.click(screen.getByRole("radio", { name: "Default" }));
+    expect(document.getElementById("accent-css-glow").textContent).toBe("");
     // Search looks across every tab
     fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "deload" } });
     expect(await screen.findByRole("region", { name: "Training preferences" })).toBeTruthy();
@@ -197,7 +200,7 @@ describe("sign out from the top nav", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     const modal = (await screen.findByText("Sign out?")).closest(".card");
     fireEvent.click(within(modal).getByRole("button", { name: "Sign out" }));
-    expect(await screen.findByText("Simple pricing", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("One plan. Everything in it.", {}, { timeout: 4000 })).toBeTruthy();
   });
 });
 
@@ -207,18 +210,20 @@ describe("signed-out screens", () => {
   });
   it("landing page shows pricing", async () => {
     renderAt("/");
-    expect(await screen.findByText("Simple pricing")).toBeTruthy();
+    expect(await screen.findByText("One plan. Everything in it.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start free trial" })).toBeTruthy();
   });
   it("landing page: hero, the 1,000 lb meter and the feature showcase with app screenshots", async () => {
     renderAt("/");
-    expect(await screen.findByRole("heading", { level: 1, name: /Project.*1,000/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Less app.*More lifting/i })).toBeTruthy();
     expect(screen.getByRole("img", { name: /985 of 1,000 pounds/ })).toBeTruthy();
-    for (const h of ["One set at a time. Eyes up, not on your phone.", "See the work add up.", "A week you can actually stick to."])
+    for (const h of ["Just the next set.", "See the number move.", "A week you can stick to.", "Set it up your way. Then forget about it."])
       expect(screen.getByRole("heading", { name: h })).toBeTruthy();
     // Every screenshot is described
     const shots = screen.getAllByRole("img").filter((i) => i.tagName === "IMG");
-    expect(shots.length).toBeGreaterThanOrEqual(8);
+    expect(shots.length).toBeGreaterThanOrEqual(14);
+    // Theming is shown: the same home screen in both designs
+    expect(screen.getAllByRole("img", { name: /Home screen: Modern/ }).length).toBe(2);
     expect(shots.every((i) => i.getAttribute("alt"))).toBe(true);
   });
   it("demo: a real, working Push day with no account", async () => {

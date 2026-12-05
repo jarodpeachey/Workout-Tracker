@@ -82,22 +82,29 @@ describe("Theme studio", () => {
     expect(sandboxTable("app_theme")[0].tokens).toEqual({});
   });
 
-  it("Design: Glow is the default; Retro is picked in Settings and has no color themes", async () => {
+  it("Design: Retro (red accent) is the default; Modern is picked in Settings; each has its own accent color", async () => {
     fixture(false);
     renderAt("/settings");
     fireEvent.click(await screen.findByRole("tab", { name: "Display & appearance" }, { timeout: 4000 }));
-    const glow = screen.getByRole("radio", { name: /^Glow Deep navy/ });
-    expect(glow.getAttribute("aria-checked")).toBe("true");
-    expect(document.documentElement.hasAttribute("data-design")).toBe(false);
-    expect(screen.getByRole("radiogroup", { name: "Color theme" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: /^Retro/ }));
-    expect(document.documentElement.getAttribute("data-design")).toBe("retro");
-    expect(localStorage.getItem("p1k-design")).toBe("retro");
-    expect(document.getElementById("retro-fonts")).toBeTruthy();
-    expect(screen.queryByRole("radiogroup", { name: "Color theme" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: /^Glow Deep navy/ }));
+    expect(screen.getByRole("radio", { name: /^Retro/ }).getAttribute("aria-checked")).toBe("true");
+    // Deep teal is Retro's default accent
+    expect(screen.getByRole("radio", { name: "Deep teal" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Blue" }));
+    expect(localStorage.getItem("p1k-retro-accent")).toBe("#3b82f6");
+    expect(document.getElementById("accent-css-retro").textContent).toContain("--c-primary: ");
+    fireEvent.change(document.querySelector('input[aria-label="Custom accent color"]'), { target: { value: "#123456" } });
+    expect(localStorage.getItem("p1k-retro-accent")).toBe("#123456");
+    // Mono: the plain off-white / near-black look
+    fireEvent.click(screen.getByRole("radio", { name: "Mono" }));
+    expect(localStorage.getItem("p1k-retro-accent")).toBe("mono");
+    expect(document.getElementById("accent-css-retro").textContent).toBe("");
+    fireEvent.click(screen.getByRole("radio", { name: /^Modern/ }));
     expect(document.documentElement.hasAttribute("data-design")).toBe(false);
     expect(localStorage.getItem("p1k-design")).toBe("glow");
+    expect(screen.getByRole("radio", { name: "Default" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: /^Retro/ }));
+    expect(document.documentElement.getAttribute("data-design")).toBe("retro");
+    expect(document.getElementById("retro-fonts")).toBeTruthy();
   });
 
   it("only known tokens within range are kept", () => {
