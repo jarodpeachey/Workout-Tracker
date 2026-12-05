@@ -4,7 +4,7 @@
 //   VITE_SUPABASE_URL            (already set for the frontend)
 //   SUPABASE_SERVICE_ROLE_KEY    service role key — server only, never VITE_*
 //   STRIPE_SECRET_KEY            sk_live_... / sk_test_...
-//   STRIPE_PRICE_ID              price_... for the $3.99 plan
+//   STRIPE_PRICE_ID              price_... for the monthly plan ($2.99)
 //   STRIPE_WEBHOOK_SECRET        whsec_... from the webhook endpoint
 // Optional:
 //   STRIPE_MODE                  "subscription" (default) or "payment" (one-time purchase)

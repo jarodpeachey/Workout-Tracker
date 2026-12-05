@@ -31,8 +31,8 @@ const PUBLIC_ROUTES = ['/', '/demo', '/exercises', '/privacy', '/terms']
 const seo = (mode) => {
   const env = loadEnv(mode, process.cwd(), '')
   const site = String(env.VITE_SITE_URL || process.env.URL || '').replace(/\/+$/, '')
-  const price = (String(env.VITE_PRICE_LABEL || '$3.99/month').match(/[\d.]+/) || ['3.99'])[0]
-  const trial = String(env.VITE_TRIAL_DAYS || 14)
+  const price = (String(env.VITE_PRICE_LABEL || '$2.99/month').match(/[\d.]+/) || ['2.99'])[0]
+  const trial = String(env.VITE_TRIAL_DAYS || 7)
   return {
     name: 'p1k-seo',
     // 'pre' so the placeholders are gone before Vite parses the HTML

@@ -3,8 +3,16 @@
 // Billing is OFF unless VITE_BILLING_ENABLED=true, so deploying this code
 // never locks anyone out before Stripe is configured.
 
-export const PRICE_LABEL = import.meta.env?.VITE_PRICE_LABEL || "$3.99/month";
-export const TRIAL_DAYS = Number(import.meta.env?.VITE_TRIAL_DAYS || 14);
+// Plans (each price can be overridden per environment). Monthly is the base price;
+// annual and lifetime are shown on the landing page.
+const env = import.meta.env || {};
+export const PRICE_LABEL = env.VITE_PRICE_LABEL || "$2.99/month";
+export const PLANS = [
+  { id: "monthly", name: "Monthly", price: env.VITE_PRICE_MONTHLY || "$2.99", per: "/month", note: "Cancel anytime" },
+  { id: "annual", name: "Annual", price: env.VITE_PRICE_ANNUAL || "$23.99", per: "/year", note: env.VITE_PRICE_ANNUAL_NOTE || "$2.00/month · save 33%", best: true },
+  { id: "lifetime", name: "Lifetime", price: env.VITE_PRICE_LIFETIME || "$74.99", per: "once", note: "Pay once, yours for good" },
+];
+export const TRIAL_DAYS = Number(env.VITE_TRIAL_DAYS || 7);
 export const BILLING_ENABLED = String(import.meta.env?.VITE_BILLING_ENABLED || "") === "true";
 
 const DAY = 24 * 60 * 60 * 1000;
