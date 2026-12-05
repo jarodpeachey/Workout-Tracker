@@ -200,7 +200,7 @@ describe("sign out from the top nav", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     const modal = (await screen.findByText("Sign out?")).closest(".card");
     fireEvent.click(within(modal).getByRole("button", { name: "Sign out" }));
-    expect(await screen.findByText("One plan. Everything in it.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("Every plan gets everything.", {}, { timeout: 4000 })).toBeTruthy();
   });
 });
 
@@ -210,8 +210,9 @@ describe("signed-out screens", () => {
   });
   it("landing page shows pricing", async () => {
     renderAt("/");
-    expect(await screen.findByText("One plan. Everything in it.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Start free trial" })).toBeTruthy();
+    expect(await screen.findByText("Every plan gets everything.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Start free trial" }).length).toBe(3);
+    for (const plan of [/Monthly: \$2\.99/, /Annual: \$23\.99/, /Lifetime: \$74\.99/]) expect(screen.getByRole("listitem", { name: plan })).toBeTruthy();
   });
   it("landing page: hero, the 1,000 lb meter and the feature showcase with app screenshots", async () => {
     renderAt("/");

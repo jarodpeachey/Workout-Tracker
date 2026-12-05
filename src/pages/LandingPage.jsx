@@ -18,7 +18,7 @@ import themePeach from "../assets/landing/theme-peach.webp";
 import themeViolet from "../assets/landing/theme-violet-light.webp";
 import themeModern from "../assets/landing/theme-modern.webp";
 import themeModernOrange from "../assets/landing/theme-modern-orange.webp";
-import { PRICE_LABEL, TRIAL_DAYS } from "../lib/billing";
+import { PLANS, TRIAL_DAYS } from "../lib/billing";
 import { usePageMeta } from "../lib/seo";
 
 /*
@@ -487,43 +487,58 @@ const LandingPage = () => {
 
       {/* Pricing */}
       <Section id="pricing" className="py-16 md:py-24">
-        <div className="max-w-md mx-auto">
-          <div className="text-center reveal" data-reveal>
-            <Label className="text-primary">Pricing</Label>
-            <h2 className="mt-3 text-3xl md:text-[40px] leading-tight">One plan. Everything in it.</h2>
-            <p className="mt-3 text-gray-dark">No ads, no upsells, nothing locked.</p>
-          </div>
-          <div className="reveal card mt-8 !p-0 overflow-hidden" data-reveal>
-            <div className="p-7 border-b border-gray">
-              <Label>Project 1,000 Pro</Label>
-              <p className="mt-3">
-                <span className="font-mono text-5xl font-semibold text-figure">{PRICE_LABEL.split("/")[0]}</span>
-                {PRICE_LABEL.includes("/") && <span className="font-mono text-gray-dark"> /{PRICE_LABEL.split("/")[1]}</span>}
-              </p>
-              <p className="text-gray-dark text-sm mt-1">{TRIAL_DAYS}-day free trial · cancel anytime</p>
-            </div>
-            <ul className="px-7 py-2 text-[15px]">
-              {[
-                "Every set calculated from your maxes",
-                "Live workout mode with smart rest timers",
-                "Reverse Pyramid, UFpwrLifter, straight sets + your own formats",
-                "80+ exercise library and ready-made programs",
-                "Weekly schedule, deloads and 1RM test days",
-                "1RM history, sets by muscle group, Big 3 tracking",
-                "Two designs, any accent color, light and dark",
-              ].map((f) => (
-                <li key={f} className="flex gap-3 py-2.5 border-b border-gray last:border-0">
-                  <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden /> {f}
-                </li>
-              ))}
-            </ul>
-            <div className="p-7 pt-3">
-              <button onClick={signup} className="btn w-full">
-                Start free trial
-              </button>
-            </div>
-          </div>
+        <div className="text-center max-w-xl mx-auto reveal" data-reveal>
+          <Label className="text-primary">Pricing</Label>
+          <h2 className="mt-3 text-3xl md:text-[40px] leading-tight">Every plan gets everything.</h2>
+          <p className="mt-3 text-gray-dark">
+            Start with a {TRIAL_DAYS}-day free trial, no card needed. Then pick how you'd like to pay. No ads, no upsells, nothing locked.
+          </p>
         </div>
+        <div className="mt-10 grid md:grid-cols-3 gap-4 max-w-4xl mx-auto items-stretch" role="list" aria-label="Plans">
+          {PLANS.map((plan, i) => (
+            <div
+              key={plan.id}
+              role="listitem"
+              aria-label={`${plan.name}: ${plan.price} ${plan.per.replace("/", "per ")}`}
+              className={`reveal card !p-0 flex flex-col overflow-hidden ${plan.best ? "!border-primary border-2" : ""}`}
+              data-reveal
+              style={{ "--delay": `${i * 80}ms` }}
+            >
+              <div className="p-6 border-b border-gray">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>{plan.name}</Label>
+                  {plan.best && <span className="font-mono text-[10px] uppercase tracking-[0.12em] px-2 py-0.5 rounded-sm bg-primary text-on-accent">Best value</span>}
+                </div>
+                <p className="mt-3">
+                  <span className="font-mono text-4xl font-semibold text-figure">{plan.price}</span>
+                  <span className="font-mono text-gray-dark"> {plan.per}</span>
+                </p>
+                <p className="text-sm text-gray-dark mt-1">{plan.note}</p>
+              </div>
+              <div className="p-6 mt-auto">
+                <button onClick={signup} className={`btn w-full ${plan.best ? "" : "btn-secondary"}`}>
+                  Start free trial
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <ul className="reveal mt-8 max-w-4xl mx-auto grid sm:grid-cols-2 gap-x-8 text-[15px]" data-reveal aria-label="Included in every plan">
+          {[
+            "Every set calculated from your maxes",
+            "Live workout mode with smart rest timers",
+            "Reverse Pyramid, UFpwrLifter, straight sets + your own formats",
+            "80+ exercise library and ready-made programs",
+            "Weekly schedule, deloads and 1RM test days",
+            "1RM history, sets by muscle group, Big 3 tracking",
+            "Two designs, any accent color, light and dark",
+            "Phone, tablet and laptop, synced",
+          ].map((f) => (
+            <li key={f} className="flex gap-3 py-2.5 border-b border-gray">
+              <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden /> {f}
+            </li>
+          ))}
+        </ul>
       </Section>
 
       {/* Final CTA */}

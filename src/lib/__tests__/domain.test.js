@@ -75,8 +75,8 @@ describe("exercise library", () => {
 });
 
 describe("billing", () => {
-  const created = "2026-11-01T00:00:00Z";
-  const now = new Date("2026-11-10T00:00:00Z").getTime();
+  const created = "2026-11-01T00:00:00Z";  // 7-day trial: 2 days in, 5 left
+  const now = new Date("2026-11-03T00:00:00Z").getTime();
   it("everyone has access while billing is off", () => {
     expect(getAccess(null, "2020-01-01", { enabled: false }).hasAccess).toBe(true);
   });

@@ -24,3 +24,6 @@ src/sandbox/demoSeed.json
 # Local-only theme dashboard (npm run dev -> /dev/theme). Never committed.
 /dev/
 /src/dev/
+
+# Local Netlify folder
+.netlify
