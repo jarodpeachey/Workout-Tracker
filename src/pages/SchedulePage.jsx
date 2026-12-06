@@ -119,7 +119,7 @@ const SchedulePage = () => {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card" data-tour={view === "daily" ? "day-view" : undefined}>
         {view === "weekly" ? (
           <>
             <div className="flex justify-between items-center mb-4">

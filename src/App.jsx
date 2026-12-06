@@ -11,6 +11,7 @@ import DatabaseNotice from "./components/DatabaseNotice";
 import Navigation from "./components/Navigation";
 import { useActiveWorkout, useWorkoutBarShown } from "./components/ActiveWorkoutBar";
 import ScrollToTop from "./components/ScrollToTop";
+import { TourProvider } from "./components/tour/TourProvider";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SandboxBanner from "./components/SandboxBanner";
 import WorkoutsPage from "./pages/WorkoutsPage";
@@ -61,6 +62,7 @@ const AppShell = () => {
   const paywalled = !access.hasAccess && !location.pathname.startsWith("/settings");
 
   return (
+    <TourProvider>
     <div className={`min-h-screen ${barShown ? "pb-52" : "pb-24"} retro:lg:pb-10 retro:lg:pl-[var(--sidebar-w,240px)]`}>
       <Header />
       <DatabaseNotice compact />
@@ -88,6 +90,7 @@ const AppShell = () => {
       </main>
       <Navigation active={active} />
     </div>
+    </TourProvider>
   );
 };
 

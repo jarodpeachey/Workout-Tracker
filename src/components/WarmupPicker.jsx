@@ -1,5 +1,6 @@
 import React from "react";
-import { Minus, Plus, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
+import Stepper from "./Stepper";
 import { countWarmups, MAX_WARMUPS } from "../lib/formats";
 import { useWorkout } from "../context/WorkoutContext";
 
@@ -22,17 +23,16 @@ const WarmupPicker = ({ format, value, onChange }) => {
         <Flame className="w-4 h-4 text-gray-dark" /> Warm-up sets
       </p>
       <div className="flex items-center gap-3">
-        <div className="inline-flex items-center rounded-md border border-gray" role="group" aria-label="Warm-up sets">
-          <button type="button" aria-label="Fewer warm-up sets" disabled={current <= 0} onClick={() => set(current - 1)} className="p-2 disabled:opacity-30 hover:bg-gray-light rounded-l-md">
-            <Minus className="w-4 h-4" />
-          </button>
-          <output aria-live="polite" className="w-10 text-center font-semibold tabular-nums">
-            {current}
-          </output>
-          <button type="button" aria-label="More warm-up sets" disabled={current >= MAX_WARMUPS} onClick={() => set(current + 1)} className="p-2 disabled:opacity-30 hover:bg-gray-light rounded-r-md">
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
+        <Stepper
+          label="Warm-up sets"
+          value={current}
+          onLess={() => set(current - 1)}
+          onMore={() => set(current + 1)}
+          lessDisabled={current <= 0}
+          moreDisabled={current >= MAX_WARMUPS}
+          lessLabel="Fewer warm-up sets"
+          moreLabel="More warm-up sets"
+        />
         <span className="text-xs text-gray-dark">
           {value === null || value === undefined ? (
             hasGlobal ? "Your default (Settings → Warm-ups)" : `${format.name} default`
@@ -46,7 +46,7 @@ const WarmupPicker = ({ format, value, onChange }) => {
           )}
         </span>
       </div>
-      <p className="text-xs text-gray-dark mt-1">Fewer drops the lightest; more adds lighter ramp-up sets.</p>
+      <p className="text-xs text-gray-dark mt-1">1–3 warm-ups follow your warm-up scheme (Settings → Warm-ups): 10, 5 and 3 reps building up to your first working set.</p>
     </div>
   );
 };

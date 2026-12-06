@@ -259,7 +259,7 @@ const LiveWorkout = ({
         }}
       >
         <div className="h-[30vh]" aria-hidden />
-        <ol aria-label="Sets">
+        <ol aria-label="Sets" data-tour="live-sets">
           {items.map((it) => {
             const exLines = lines.filter((l) => l.it === it);
             const doneSets = exLines.filter((l) => completedSets[l.key]).length;
@@ -327,7 +327,7 @@ const LiveWorkout = ({
                     // Only the next set to do (the one you're resting before, while a rest runs)
                     const showPlates = !!onShowPlates && !locked && active?.key === l.key && isBarbell(it.exercise) && weightFor(l) > 0;
                     return (
-                      <li key={l.key} ref={(el) => (lineRefs.current[l.key] = el)} aria-current={isActive ? "step" : undefined} className="relative">
+                      <li key={l.key} ref={(el) => (lineRefs.current[l.key] = el)} aria-current={isActive ? "step" : undefined} data-tour={isActive ? "live-active" : undefined} className="relative">
                         <button
                           type="button"
                           disabled={locked || l.skip}
@@ -433,14 +433,15 @@ const LiveWorkout = ({
               onClick={() => lastDone && onToggle(lastDone.it.exercise.id, lastDone.i)}
               disabled={locked || !lastDone}
               aria-label="Undo last set"
-              className="rounded-xl border border-gray px-4 disabled:opacity-30 hover:bg-gray-light"
+              className="control-lg rounded-xl border border-gray px-4 disabled:opacity-30 hover:bg-gray-light"
             >
               <Undo2 className="w-5 h-5" />
             </button>
             <button
               onClick={() => (active ? onToggle(active.it.exercise.id, active.i) : onFinish?.())}
               disabled={locked || (!active && !onFinish)}
-              className="btn flex-1 flex items-center justify-center gap-2 text-base py-4"
+              data-tour="live-complete"
+              className="btn control-lg flex-1 flex items-center justify-center gap-2 text-base"
             >
               <Check className="w-5 h-5" /> {active ? "Set complete" : "Finish workout"}
             </button>

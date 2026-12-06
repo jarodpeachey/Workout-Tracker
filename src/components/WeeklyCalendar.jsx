@@ -54,7 +54,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
         currentId={pickerDay ? schedule[getDateKey(pickerDay, profileData?.timezone)]?.workout_id : null}
         onPick={pick}
       />
-      <div className="grid grid-cols-1 md:grid-cols-7 gap-2">
+      <div className="grid grid-cols-1 md:grid-cols-7 gap-2" data-tour="week-grid">
         {weekDays.map((date, idx) => {
           const key = getDateKey(date, profileData?.timezone);
           const entry = schedule[key];

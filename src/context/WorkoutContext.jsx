@@ -810,8 +810,8 @@ export const WorkoutProvider = ({ children }) => {
   // ---------------------------------------------------------------------------
   const getPlan = useCallback(
     (exercise, { workout = null, deload = false } = {}) =>
-      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups }),
-    [customFormats, settings.rounding, settings.oneRMTest, settings.deloadPct, settings.defaultWarmups]
+      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups, warmupScheme: settings.warmupScheme }),
+    [customFormats, settings.rounding, settings.oneRMTest, settings.deloadPct, settings.defaultWarmups, settings.warmupScheme]
   );
 
   // Everything the UI lists is alphabetical. (A workout's own exercise order and

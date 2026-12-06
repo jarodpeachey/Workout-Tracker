@@ -85,7 +85,8 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     // One fewer warm-up (Sets tab, same place as the table)
     fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
     fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
-    await waitFor(() => expect(card.querySelectorAll('[data-set-row="dropped"]')).toHaveLength(1));
+    // 2 warm-ups come from the warm-up scheme, so the format's 3 are grayed out
+    await waitFor(() => expect(card.querySelectorAll('[data-set-row="dropped"]')).toHaveLength(3));
     expect(within(card).getByLabelText("Unused warm-up 1 percent").disabled).toBe(true);
     fireEvent.click(within(card).getByRole("button", { name: "Add set" }));
     expect(card.querySelectorAll('[data-set-row="added"]')).toHaveLength(1);
@@ -155,10 +156,10 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     expect(within(timers).getByLabelText("Light rest")).toBeTruthy();
     expect(within(timers).getByLabelText("Heavy rest")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Display & appearance" }));
-    // Dark is the default; Light and "Match my device" are explicit choices
-    expect(screen.getByRole("radio", { name: "Dark" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "Light" }));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    // Light is the default; Dark and "Match my device" are explicit choices
+    expect(screen.getByRole("radio", { name: "Light" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     fireEvent.click(screen.getByRole("radio", { name: "Match my device" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("system");
     expect(localStorage.getItem("p1k-theme")).toBe("system");

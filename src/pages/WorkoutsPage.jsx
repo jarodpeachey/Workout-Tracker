@@ -25,7 +25,7 @@ const WorkoutsPage = () => {
     <div className="max-w-4xl mx-auto p-4 pt-6">
       <div className="flex justify-between items-center mb-1">
         <h2>Workouts</h2>
-        <button onClick={() => setCreating(true)} className="btn btn-sm flex items-center gap-2">
+        <button onClick={() => setCreating(true)} data-tour="new-workout" className="btn btn-sm flex items-center gap-2">
           <Plus className="w-4 h-4" /> New
         </button>
       </div>

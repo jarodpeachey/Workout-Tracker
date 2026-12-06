@@ -106,7 +106,7 @@ export const BUILT_IN_FORMATS = byName([
     id: "standard",
     builtIn: true,
     name: "Standard 3 Sets",
-    description: "3 sets at the same weight. Add a rep target like “8-12 reps”.",
+    description: "Straight sets: 3 sets at the same weight. Set a rep target like 8-12.",
     basis: "weight",
     usesNotes: true,
     sets: [s(null, 100), s(null, 100), s(null, 100)],
@@ -145,6 +145,29 @@ export const BUILT_IN_FORMATS = byName([
       s(5, 79, "backoff"),
     ],
     progression: { tip: "Retest your 1RM every 4–8 weeks with a 1RM test day.", increment: 5 },
+  },
+  {
+    // The classic strength scheme (StrongLifts / Starting Strength / Madcow):
+    // 5 straight sets of 5, a working weight around 80% of your 1RM. Warm-ups
+    // follow the warm-up scheme: 10 / 5 / 3 reps at 40 / 60 / 80% of it.
+    id: "fivebyfive",
+    builtIn: true,
+    name: "5x5 Strength",
+    description: "3 warm-ups, then 5 sets of 5 at your working weight (about 80% of your 1RM).",
+    basis: "weight",
+    sets: [s(10, 40, "warmup"), s(5, 60, "warmup"), s(3, 80, "warmup"), s(5, 100), s(5, 100), s(5, 100), s(5, 100), s(5, 100)],
+    progression: { tip: "Got all 25 reps? Add 5 lbs next time. Missed reps 3 sessions in a row? Drop 10% and build back up.", increment: 5 },
+  },
+  {
+    // Ascending pyramid: weight goes up as reps come down, 12/10/8/6 at
+    // 65/70/75/80% of your 1RM (the loads used in pyramid vs constant-load studies).
+    id: "pyramid",
+    builtIn: true,
+    name: "Pyramid",
+    description: "2 warm-ups, then 12, 10, 8 and 6 reps, heavier each set (65% up to 80% of your 1RM).",
+    basis: "oneRM",
+    sets: [s(10, 33, "warmup"), s(5, 49, "warmup"), s(12, 65), s(10, 70), s(8, 75), s(6, 80, "top")],
+    progression: { tip: "Got all 6 reps on the last set? Add 5 lbs to your 1RM.", increment: 5 },
   },
 ]);
 
@@ -208,14 +231,6 @@ export const FORMAT_TEMPLATES = byName([
       s(5, 33, "backoff"),
     ],
     progression: { tip: "Use this on lighter weeks; progress on your main format.", increment: 0 },
-  },
-  {
-    id: "template:5x5",
-    name: "5x5 Strength",
-    description: "2 warm-ups then 5 sets of 5 at your working weight.",
-    basis: "weight",
-    sets: [s(5, 50, "warmup"), s(5, 75, "warmup"), s(5, 100), s(5, 100), s(5, 100), s(5, 100), s(5, 100)],
-    progression: { tip: "Hit all 25 reps? Add 5 lbs next session.", increment: 5 },
   },
   {
     id: "template:topsingle",
@@ -440,6 +455,33 @@ export const isOneRMTestWorkout = (workout) =>
   !!(workout?.is_1rm || workout?.is1rm || Object.values(workout?.format_overrides || {}).includes(ONE_RM_TEST_FORMAT.id));
 
 /**
+ * Rep target ("Rep target" on the Plan tab): a number or a range, e.g. 8 or 8-12.
+ * Returns the clean text ("8-12") or null. Older free-text notes ("8-12 reps") still read.
+ */
+export const parseRepTarget = (text) => {
+  const m = String(text ?? "").trim().match(/^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?(?:\s*reps?)?$/i);
+  if (!m || Number(m[1]) <= 0) return null;
+  return m[2] ? `${m[1]}-${m[2]}` : m[1];
+};
+
+/** Typing filter for the rep target input: digits and one dash only. */
+export const cleanRepTargetInput = (text) => {
+  const t = String(text ?? "").replace(/–/g, "-").replace(/[^\d-]/g, "");
+  const [a = "", ...rest] = t.split("-");
+  return rest.length ? `${a.slice(0, 3)}-${rest.join("").slice(0, 3)}` : a.slice(0, 3);
+};
+
+/** Sets without their own reps, outside warm-ups: these take the rep target. */
+export const usesRepTarget = (format) => !!format?.usesNotes || (format?.sets || []).some((x) => x.kind !== "warmup" && (x.reps === null || x.reps === undefined || x.reps === ""));
+
+/** The format with the rep target filled into its sets that have no reps. */
+export const withRepTarget = (format, text) => {
+  const target = parseRepTarget(text);
+  if (!target || !format?.sets) return format;
+  return { ...format, sets: format.sets.map((x) => (x.kind !== "warmup" && (x.reps === null || x.reps === undefined || x.reps === "") ? { ...x, reps: target, fromTarget: true } : x)) };
+};
+
+/**
  * Build the list of sets with weights for an exercise in a format.
  * Every set: { reps, weight, pct, kind, notes }
  */
@@ -454,7 +496,10 @@ export const deloadPercent = (pct) => {
 export const buildPlan = (format, exercise, { rounding = 5, deload = false, deloadPct = DEFAULT_DELOAD_PCT } = {}) => {
   if (!format) return [];
   const basisValue = getBasisValue(exercise, format.basis);
-  const notes = format.usesNotes ? exercise?.set_notes || exercise?.target_reps || "" : "";
+  const noteText = exercise?.set_notes || exercise?.target_reps || "";
+  // A rep target that is a number or range ("8-12") fills sets without their own reps
+  const target = parseRepTarget(noteText);
+  const notes = format.usesNotes && !target ? noteText : "";
   return (format.sets || []).map((set) => {
     let weight = null;
     if (format.basis !== "none" && set.weight !== undefined && set.weight !== null && set.weight !== "" && Number(set.weight) > 0) {
@@ -467,7 +512,7 @@ export const buildPlan = (format, exercise, { rounding = 5, deload = false, delo
       if (deload) weight = roundTo(weight * (1 - deloadPercent(deloadPct) / 100), rounding);
     }
     return {
-      reps: set.reps === "" || set.reps === undefined ? null : set.reps,
+      reps: set.reps === "" || set.reps === undefined || set.reps === null ? (target && set.kind !== "warmup" ? target : null) : set.reps,
       weight,
       pct: Number(set.pct),
       kind: set.kind || "work",
@@ -583,13 +628,97 @@ export const applyExtraSets = (format, exercise, formatId = format?.id) => {
   };
 };
 
-/** Format tweaks -> warm-up count -> warm-up tweaks -> added sets: the sets this exercise actually does. */
-export const prepareFormat = (format, exercise, { defaultWarmups = null } = {}) =>
+/** Format tweaks -> warm-up count -> warm-up tweaks -> working-set count -> added sets: the sets this exercise actually does. */
+export const prepareFormat = (format, exercise, { defaultWarmups = null, warmupScheme = null } = {}) =>
   applyExtraSets(
-    applyWarmupOverrides(applyWarmupCount(applySetOverrides(format, exercise), withDefaultWarmups(exercise, defaultWarmups)), exercise, format?.id),
+    applyWorkingSetCount(
+      applyWarmupOverrides(applyWarmupCount(applySetOverrides(format, exercise), withDefaultWarmups(exercise, defaultWarmups), warmupScheme), exercise, format?.id),
+      getFormatDetails(exercise, format?.id).sets
+    ),
     exercise,
     format?.id
   );
+
+// ---------------------------------------------------------------------------
+// Per-format details: each variation keeps its own working weight, rep target,
+// rest timer and number of working sets.
+// exercises.set_overrides._vdata = { "<format id>": { weight?, reps?, rest?, sets? } }
+// The default format uses the exercise's own columns for weight / reps / rest
+// (its max history lives there); `sets` works for every format. A variation
+// without its own weight shares the exercise's max, like before.
+// ---------------------------------------------------------------------------
+export const DETAILS_KEY = "_vdata";
+
+const readOverrides = (exercise) => {
+  let all = exercise?.set_overrides;
+  if (typeof all === "string") {
+    try {
+      all = JSON.parse(all);
+    } catch {
+      all = null;
+    }
+  }
+  return all && typeof all === "object" ? all : {};
+};
+
+export const getFormatDetails = (exercise, formatId) => {
+  const d = readOverrides(exercise)[DETAILS_KEY]?.[String(formatId)];
+  return d && typeof d === "object" ? d : {};
+};
+
+/** set_overrides with this format's details patched (empty values removed). Pass `all` to build on unsaved overrides. */
+export const withFormatDetails = (exercise, formatId, patch, all = null) => {
+  const out = { ...(all || readOverrides(exercise)) };
+  const map = { ...(out[DETAILS_KEY] || {}) };
+  const next = { ...(map[String(formatId)] || {}), ...patch };
+  for (const k of Object.keys(next)) if (!has(next[k])) delete next[k];
+  if (Object.keys(next).length) map[String(formatId)] = next;
+  else delete map[String(formatId)];
+  if (Object.keys(map).length) out[DETAILS_KEY] = map;
+  else delete out[DETAILS_KEY];
+  return out;
+};
+
+/**
+ * The exercise as a variation sees it: its own weight (in the variation's
+ * basis), rep target and rest timer laid over the exercise's.
+ */
+export const exerciseForFormat = (exercise, format) => {
+  if (!exercise || !format) return exercise;
+  const d = getFormatDetails(exercise, format.id);
+  const field = BASES[format.basis]?.field;
+  const own = {};
+  if (field && has(d.weight) && Number(d.weight) > 0) own[field] = Number(d.weight);
+  if (has(d.reps)) own.set_notes = d.reps;
+  if (has(d.rest)) own.rest_timer = d.rest;
+  return Object.keys(own).length ? { ...exercise, ...own } : exercise;
+};
+
+/** Does this variation keep its own weight (not the exercise's shared max)? */
+export const hasOwnWeight = (exercise, formatId) => {
+  const w = getFormatDetails(exercise, formatId).weight;
+  return has(w) && Number(w) > 0;
+};
+
+/** Working (non-warm-up) sets in a format. */
+export const countWorkingSets = (format) => (format?.sets || []).filter((x) => x.kind !== "warmup").length;
+
+/** Fewer working sets than the format has: drops the last ones. (More = sets added on the Sets tab.) */
+export const applyWorkingSetCount = (format, count) => {
+  if (!has(count) || !format?.sets) return format;
+  const want = Math.max(1, Math.round(Number(count)));
+  const work = countWorkingSets(format);
+  if (!Number.isFinite(want) || want >= work) return format;
+  const sets = [...format.sets];
+  let drop = work - want;
+  for (let i = sets.length - 1; i >= 0 && drop > 0; i--) {
+    if (sets[i].kind !== "warmup") {
+      sets.splice(i, 1);
+      drop--;
+    }
+  }
+  return { ...format, sets, customized: true };
+};
 
 // ---------------------------------------------------------------------------
 // Variations: the other formats an exercise is allowed to run in a workout
@@ -656,6 +785,28 @@ export const formatsUsedBy = (exercise, workouts = [], customFormats = [], testC
 // ---------------------------------------------------------------------------
 export const MAX_WARMUPS = 6;
 
+/**
+ * Warm-up scheme for 1, 2 or 3 warm-ups, as a % of your first working set's
+ * weight, 10 / 5 / 3 reps. Ramping up to ~80% of the working load with few reps
+ * primes the lift without tiring you (Ribeiro et al. 2020/2021: a progressive
+ * 40% -> 80% specific warm-up gave the best bar speed in squat and bench).
+ * Settings -> Warm-ups can change these (settings.warmupScheme).
+ */
+export const DEFAULT_WARMUP_SCHEME = {
+  1: [{ pct: 60, reps: 10 }],
+  2: [{ pct: 50, reps: 10 }, { pct: 75, reps: 5 }],
+  3: [{ pct: 40, reps: 10 }, { pct: 60, reps: 5 }, { pct: 80, reps: 3 }],
+};
+export const SCHEME_SIZES = [1, 2, 3];
+
+/** The scheme for n warm-ups (saved one if valid, else the default), or null for 0 / 4+. */
+export const warmupSchemeFor = (scheme, n) => {
+  if (!SCHEME_SIZES.includes(n)) return null;
+  const own = scheme?.[n] ?? scheme?.[String(n)];
+  const ok = Array.isArray(own) && own.length === n && own.every((w) => Number(w?.pct) > 0 && Number(w?.pct) <= 100 && has(w?.reps));
+  return (ok ? own : DEFAULT_WARMUP_SCHEME[n]).map((w) => ({ pct: Number(w.pct), reps: w.reps }));
+};
+
 export const countWarmups = (format) => {
   let n = 0;
   for (const s of format?.sets || []) {
@@ -671,12 +822,23 @@ export const countWarmups = (format) => {
  *  - More: adds lighter ramp-up sets below the first existing warm-up (or below
  *    the first working set when the format has none).
  */
-export const applyWarmupCount = (format, exercise) => {
+export const applyWarmupCount = (format, exercise, warmupScheme = null) => {
   const wanted = exercise?.warmup_sets;
   if (wanted === null || wanted === undefined || wanted === "" || !format?.sets?.length || format.basis === "none") return format;
   const n = Math.max(0, Math.min(MAX_WARMUPS, Math.round(Number(wanted))));
   if (!Number.isFinite(n)) return format;
   const have = countWarmups(format);
+  // 1-3 warm-ups: the warm-up scheme, as a % of the first working set
+  const scheme = warmupSchemeFor(warmupScheme, n);
+  const working = format.sets.slice(have);
+  if (scheme && working.length) {
+    const ceiling = Number(working[0].pct) || 100;
+    const warm = scheme.map((w) => ({ reps: w.reps, pct: Math.round(ceiling * w.pct * 10 / 100) / 10, kind: "warmup", scheme: true }));
+    const sets = [...warm, ...working];
+    const out = { ...format, sets, customWarmups: true, schemeWarmups: true };
+    if (format.attemptIndex !== undefined) out.attemptIndex = sets.findIndex((s) => s.kind === "top");
+    return out;
+  }
   if (n === have) return format;
   const warmups = format.sets.slice(0, have);
   const rest = format.sets.slice(have);
@@ -702,20 +864,28 @@ export const applyWarmupCount = (format, exercise) => {
 };
 
 /** Plan for an exercise inside a workout (resolves overrides, 1RM test days, deload). */
-export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false, deloadPct = DEFAULT_DELOAD_PCT, testConfig = null, defaultWarmups = null } = {}) => {
+export const getPlanFor = (exercise, { workout = null, customFormats = [], rounding = 5, deload = false, deloadPct = DEFAULT_DELOAD_PCT, testConfig = null, defaultWarmups = null, warmupScheme = null } = {}) => {
   const resolved = resolveFormat(exercise, { workout, customFormats, testConfig });
   const isTest = resolved.format.id === ONE_RM_TEST_FORMAT.id;
+  // A variation brings its own weight, rep target and rest timer
+  const own = canonicalFormatId(String(getExerciseFormatId(exercise)), customFormats);
+  const isVariation = !isTest && resolved.source === "override" && canonicalFormatId(String(resolved.format.id), customFormats) !== own;
+  const effective = isVariation ? exerciseForFormat(exercise, resolved.format) : exercise;
   // Per-set % tweaks are index-aligned to the format, so they go first. A 1RM
   // test's warm-up count comes from the 1RM test settings, not the exercise.
-  const format = isTest ? applySetOverrides(resolved.format, exercise) : prepareFormat(resolved.format, exercise, { defaultWarmups });
-  const baseFormat = prepareFormat(resolved.baseFormat, exercise, { defaultWarmups });
+  const format = isTest ? applySetOverrides(resolved.format, exercise) : prepareFormat(resolved.format, effective, { defaultWarmups, warmupScheme });
+  const baseFormat = prepareFormat(resolved.baseFormat, exercise, { defaultWarmups, warmupScheme });
   return {
     format,
     baseFormat,
     source: resolved.source,
+    // The exercise with the variation's own values (rest timer...), and the
+    // variation that owns the weight (the Update button saves there)
+    effective,
+    weightOwner: isVariation && hasOwnWeight(exercise, resolved.format.id) ? String(resolved.format.id) : null,
     basis: BASES[format.basis] || BASES.none,
-    basisValue: getBasisValue(exercise, format.basis),
-    plan: buildPlan(format, exercise, { rounding, deload: deload && format.basis !== "none", deloadPct }),
+    basisValue: getBasisValue(effective, format.basis),
+    plan: buildPlan(format, effective, { rounding, deload: deload && format.basis !== "none", deloadPct }),
     topSetIndex: isTest ? (format.attemptIndex ?? ONE_RM_TEST_FORMAT.attemptIndex) : getTopSetIndex(format),
   };
 };

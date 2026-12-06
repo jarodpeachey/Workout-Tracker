@@ -136,9 +136,9 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(within(group).getByText("3")).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
     await waitFor(() => expect(sandboxTable("exercises").find((e) => e.name === "Leg Extension").warmup_sets).toBe(2));
-    // Plan starts at the 40% warm-up now (85 lbs of 210)
+    // 2 warm-ups follow the warm-up scheme: 10 reps at 50% of the first working set (105 lbs of 210)
     fireEvent.click(within(card).getByRole("tab", { name: "Plan" }));
-    await waitFor(() => expect(within(card).getAllByRole("listitem")[0].textContent).toMatch(/85 lbs × 5/));
+    await waitFor(() => expect(within(card).getAllByRole("listitem")[0].textContent).toMatch(/105 lbs × 10/));
   });
 
   it("rest timer picker has light / medium / heavy with a suggestion", async () => {

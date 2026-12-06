@@ -15,9 +15,11 @@ export const DEFAULT_SETTINGS = {
   barWeight: 45, // for the plate calculator
   deloadPct: 25, // deload days lighten every weight by this %
   defaultWarmups: null, // warm-up sets for exercises that haven't picked their own (null = the format's)
+  warmupScheme: null, // { 1: [{ pct, reps }], 2: [...], 3: [...] } % of the first working set; null = DEFAULT_WARMUP_SCHEME
   fullRestAfterWarmupPolicy: "big3", // "big3" | "all" | "none": working rest before the first working set
   fullRestAfterWarmup: {}, // exercise id -> true/false (Advanced tab override)
   onboardedAt: null,
+  tours: {}, // guided tours you finished or skipped: { setup, firstWorkout } -> ISO date
 };
 
 export const UNIT_PRESETS = {
@@ -35,6 +37,7 @@ export const withDefaults = (settings) => {
     big3: { ...(s.big3 || {}) },
     barbell: { ...(s.barbell || {}) },
     fullRestAfterWarmup: { ...(s.fullRestAfterWarmup || {}) },
+    tours: { ...(s.tours || {}) },
   };
 };
 
