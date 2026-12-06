@@ -38,6 +38,8 @@
   /* Every input, dropdown and button is this tall, so controls on one line match */
   --control-h: 44px;
   --control-h-desktop: 44px;
+  /* Big workout buttons (Set complete, Undo, rest +15s / -15s, Skip rest): one height */
+  --control-h-lg: 56px;
   --input-px: calc(16px * var(--space-scale));
   --shadow-k: 1;
   --glow-k: 1;
@@ -586,6 +588,16 @@
     align-items: center;
     justify-content: center;
     min-height: var(--control-h);
+  }
+  /* Same height on every screen and in every design (beats the retro button padding/min-height) */
+  .control-lg.control-lg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--control-h-lg);
+    min-height: var(--control-h-lg);
+    padding-top: 0;
+    padding-bottom: 0;
   }
   @media (min-width: 640px) {
     :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select) {

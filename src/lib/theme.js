@@ -1,13 +1,13 @@
-// Appearance: "dark" (default), "light", or "system" (follow the OS).
+// Appearance: "light" (default), "dark", or "system" (follow the OS).
 // Color theme (accent): "glow" (default) or one of ACCENTS, set as data-accent.
 // Both are stored per device; index.html applies them before first paint to avoid a flash.
 export const THEME_KEY = "p1k-theme";
 export const ACCENT_KEY = "p1k-accent";
-export const DEFAULT_THEME = "dark";
+export const DEFAULT_THEME = "light";
 export const DEFAULT_ACCENT = "glow";
 export const THEMES = [
-  ["dark", "Dark"],
   ["light", "Light"],
+  ["dark", "Dark"],
   ["system", "Match my device"],
 ];
 
@@ -42,7 +42,7 @@ export const getThemePref = () => {
 };
 
 export const applyTheme = (pref) => {
-  const value = pref === "light" || pref === "system" ? pref : "dark";
+  const value = pref === "dark" || pref === "light" || pref === "system" ? pref : DEFAULT_THEME;
   document.documentElement.setAttribute("data-theme", value);
   write(THEME_KEY, value);
 };

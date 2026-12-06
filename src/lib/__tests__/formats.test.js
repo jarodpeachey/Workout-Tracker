@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { getPlanFor, buildPlan, findFormat, validateFormat, summarizeFormat, roundTo, BUILT_IN_FORMATS, getVariationIds } from "../formats.js";
+import { getPlanFor, buildPlan, findFormat, validateFormat, summarizeFormat, roundTo, BUILT_IN_FORMATS, getVariationIds, parseRepTarget } from "../formats.js";
 import { migrateAccount } from "../accountMigration.js";
 import { legacyPlan } from "./legacyPlans.js";
 
@@ -15,6 +15,10 @@ const comparable = (plan) =>
     reps: s.reps ?? null,
     weight: s.weight === null || s.weight === undefined || Number.isNaN(s.weight) ? null : Number(s.weight),
   }));
+
+// Intended change: a rep target that is a number or range ("4-6 reps") now fills
+// working sets that had no reps (production showed it as a note instead)
+const withTarget = (ex, rows) => rows.map((r) => (r.reps === null && parseRepTarget(ex?.set_notes) ? { ...r, reps: parseRepTarget(ex.set_notes) } : r));
 
 const unmigrate = (seed) => ({
   user_id: seed.user.id,
@@ -97,7 +101,7 @@ describe.skipIf(!seed)("real account: every exercise in every workout is unchang
           // 1RM saved is now tested too (production skipped it). See canTestOneRM.
           if ((workout.is_1rm || workout.is1rm) && before.same_weight && Number(before.oneRM) > 0) continue;
           const after = migrated.exercises.find((e) => e.id === id);
-          const expected = comparable(legacyPlan(before, workout, { deload }));
+          const expected = withTarget(before, comparable(legacyPlan(before, workout, { deload })));
           const unmigratedPlan = getPlanFor(before, { workout, deload }).plan;
           const migratedPlan = getPlanFor(after, { workout: migratedWorkout, customFormats: migrated.formats, deload }).plan;
           expect(comparable(unmigratedPlan), `${workout.name} / ${before.name} (unmigrated)`).toEqual(expected);
@@ -113,7 +117,7 @@ describe.skipIf(!seed)("real account: every exercise in every workout is unchang
     for (const before of raw.exercises) {
       const after = migrated.exercises.find((e) => e.id === before.id);
       expect(comparable(getPlanFor(after, { customFormats: migrated.formats }).plan), before.name).toEqual(
-        comparable(legacyPlan(before, null))
+        withTarget(before, comparable(legacyPlan(before, null)))
       );
     }
   });

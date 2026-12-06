@@ -61,18 +61,39 @@ const openSetup = async (name) => {
 };
 
 describe("Sets tab: one variation at a time", () => {
-  it("a Variation dropdown at the top switches the table, without crashing", async () => {
+  it("the variation picked above the tabs switches the table, without crashing", async () => {
     renderAt("/exercises");
     const card = await openCard("Bench Press");
-    const picker = within(card).getByRole("combobox", { name: "Variation" });
-    const options = [...picker.options].map((o) => o.value);
-    expect(options.length).toBeGreaterThanOrEqual(3); // default, Bench 3x3-5, 1RM test days
-    expect(picker.options[0].textContent).toContain("UFpwrLifter Program (default)");
-    for (const value of [...options, options[0]]) {
-      fireEvent.change(within(card).getByRole("combobox", { name: "Variation" }), { target: { value } });
-      expect(within(card).getByRole("combobox", { name: "Variation" }).value).toBe(value);
+    const picker = within(card).getByRole("radiogroup", { name: "Editing" });
+    const names = within(picker).getAllByRole("radio").map((r) => r.textContent);
+    expect(names.length).toBeGreaterThanOrEqual(3); // default, Bench 3x3-5, 1RM test days
+    expect(names[0]).toContain("UFpwrLifter Program");
+    expect(within(card).queryByRole("combobox", { name: "Variation" })).toBeNull();
+    for (const name of [...names, names[0]]) {
+      fireEvent.click(within(card).getByRole("radio", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }));
+      expect(within(card).getByRole("radio", { checked: true }).textContent).toBe(name);
       expect(within(card).getAllByRole("table")).toHaveLength(1);
     }
+  });
+
+  it("each variation has its own working weight, rep target and rest", async () => {
+    renderAt("/exercises");
+    const card = await openCard("Bench Press");
+    // The card header lists every format
+    expect(within(card).getByTestId("exercise-formats").textContent).toMatch(/UFpwrLifter Program, .*Bench 3x3-5/);
+    fireEvent.click(within(card).getByRole("tab", { name: "Plan" }));
+    fireEvent.click(within(card).getByRole("radio", { name: /Bench 3x3-5/ }));
+    const input = await within(card).findByLabelText(/Rep Max|Working Weight/);
+    fireEvent.change(input, { target: { value: "205" } });
+    fireEvent.blur(input);
+    await waitFor(
+      () => {
+        const b = sandboxTable("exercises").find((e) => e.id === "b");
+        const id = Object.keys(b.set_overrides._vdata || {})[0];
+        expect(b.set_overrides._vdata?.[id]?.weight).toBe(205);
+      },
+      { timeout: 4000 }
+    );
   });
 
   it("one format: no dropdown, just its name and its sets", async () => {
@@ -112,9 +133,19 @@ describe("formats and variations (Setup tab)", () => {
     renderAt("/exercises");
     const card = await openSetup("Squat");
     fireEvent.click(within(card).getByRole("button", { name: "Add variation" }));
-    const sheet = await screen.findByRole("dialog", { name: "Squat variations" });
-    fireEvent.click(within(sheet).getByRole("checkbox", { name: /^Reverse Pyramid/ }));
-    await waitFor(() => expect(sandboxTable("exercises").find((e) => e.id === "s").set_overrides._variations).toEqual([{ id: "reverse" }]));
+    const sheet = await screen.findByRole("dialog", { name: "Add a variation" });
+    fireEvent.change(within(sheet).getByLabelText("Format"), { target: { value: "reverse" } });
+    // Its own numbers: weight, working sets, rest
+    fireEvent.change(within(sheet).getByLabelText(/6 Rep Max/), { target: { value: "185" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "More working sets" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: /Heavy/ }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add variation" }));
+    await waitFor(() => {
+      const o = sandboxTable("exercises").find((e) => e.id === "s").set_overrides;
+      expect(o._variations).toEqual([{ id: "reverse" }]);
+      expect(o._vdata.reverse).toMatchObject({ weight: 185 });
+      expect(o["extra:reverse"]).toHaveLength(1);
+    });
     cleanup();
     renderAt("/workouts");
     const dialog = await editWorkout("Monday");

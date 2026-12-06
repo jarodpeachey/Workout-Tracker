@@ -9,7 +9,7 @@ import { defaultRestTimerFor } from "../lib/rest";
 import PlanPreview from "./PlanPreview";
 import { useWorkout } from "../context/WorkoutContext";
 import { CATEGORIES, searchLibrary, isAlreadyAdded, matchLibraryExercise } from "../lib/exerciseLibrary";
-import { findFormat, BASES, getPlanFor } from "../lib/formats";
+import { findFormat, BASES, getPlanFor, parseRepTarget, cleanRepTargetInput } from "../lib/formats";
 
 /**
  * Two steps: 1) pick from the library (or type a custom name), 2) choose a
@@ -31,7 +31,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       rest_timer: item?.rest || defaultRestTimerFor(customName),
       weight: "",
       warmup_sets: null, // null = your default (Settings -> Warm-ups) or the format's
-      notes: item?.format === "standard" ? "8-12 reps" : item?.format === "bodyweight" ? "3 sets to failure" : "",
+      notes: item?.format === "standard" ? "8-12" : "",
     });
     setStep("setup");
   };
@@ -58,7 +58,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
 
   const previewExercise = draft && basis?.field ? { name: draft.name, [basis.field]: draft.weight, set_notes: draft.notes } : { set_notes: draft?.notes };
   const preview = draft
-    ? getPlanFor({ ...previewExercise, format_id: draft.format_id, warmup_sets: draft.warmup_sets }, { customFormats, rounding: settings.rounding, defaultWarmups: settings.defaultWarmups })
+    ? getPlanFor({ ...previewExercise, format_id: draft.format_id, warmup_sets: draft.warmup_sets }, { customFormats, rounding: settings.rounding, defaultWarmups: settings.defaultWarmups, warmupScheme: settings.warmupScheme })
     : null;
 
   const save = async (another) => {
@@ -98,7 +98,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
             <button className="btn btn-secondary flex-1" onClick={() => save(true)} disabled={saving}>
               Save & add another
             </button>
-            <button className="btn flex-1" onClick={() => save(false)} disabled={saving || !draft?.name?.trim()}>
+            <button className="btn flex-1" data-tour="ex-save" onClick={() => save(false)} disabled={saving || !draft?.name?.trim() || (draft?.notes !== "" && !parseRepTarget(draft?.notes))}>
               {saving ? "Saving…" : "Save"}
             </button>
           </div>
@@ -150,7 +150,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
               const added = isAlreadyAdded(item, exercises);
               return (
                 <li key={item.key}>
-                  <button onClick={() => startDraft(item)} className="w-full flex items-center justify-between gap-3 px-1 py-3 text-left hover:bg-gray-light rounded-md">
+                  <button onClick={() => startDraft(item)} data-tour={`lib-${item.name}`} className="w-full flex items-center justify-between gap-3 px-1 py-3 text-left hover:bg-gray-light rounded-md">
                     <span>
                       <span className="font-medium">{item.name}</span>
                       <span className="block text-xs text-gray-dark">
@@ -195,7 +195,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
                   ))}
                 </select>
               </div>
-              <div>
+              <div data-tour="ex-format">
                 <label htmlFor="ex-format" className="block mb-1">
                   Format
                 </label>
@@ -203,10 +203,14 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
               </div>
             </div>
             {basis?.field && (
-              <WeightInput basisKey={basis.key} value={draft.weight} onChange={(v) => setDraft({ ...draft, weight: v })} />
+              <div data-tour="ex-weight">
+                <WeightInput basisKey={basis.key} value={draft.weight} onChange={(v) => setDraft({ ...draft, weight: v })} />
+              </div>
             )}
             <WarmupPicker format={format} value={draft.warmup_sets} onChange={(n) => setDraft({ ...draft, warmup_sets: n })} />
-            <RestTimerPicker exercise={{ name: draft.name }} value={draft.rest_timer} onChange={(t) => setDraft({ ...draft, rest_timer: t })} />
+            <div data-tour="ex-rest">
+              <RestTimerPicker exercise={{ name: draft.name }} value={draft.rest_timer} onChange={(t) => setDraft({ ...draft, rest_timer: t })} />
+            </div>
             {format?.usesNotes && (
               <div>
                 <label htmlFor="ex-notes" className="block mb-1">
@@ -214,11 +218,13 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
                 </label>
                 <input
                   id="ex-notes"
+                  inputMode="numeric"
                   value={draft.notes}
-                  placeholder="e.g. 8-12 reps or 3 sets to failure"
-                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                  className="w-full"
+                  placeholder="e.g. 8 or 8-12"
+                  onChange={(e) => setDraft({ ...draft, notes: cleanRepTargetInput(e.target.value) })}
+                  className={`w-full ${draft.notes !== "" && !parseRepTarget(draft.notes) ? "border-danger" : ""}`}
                 />
+                {draft.notes !== "" && !parseRepTarget(draft.notes) && <p className="text-xs text-danger mt-1">Use a number (8) or a range (8-12).</p>}
               </div>
             )}
             {preview && (basis?.key === "none" || draft.weight !== "") && (

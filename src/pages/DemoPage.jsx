@@ -68,7 +68,7 @@ const DemoPage = () => {
       profileData: null,
       customFormats: [],
       getPlan: (exercise, { workout = null, deload = false } = {}) =>
-        getPlanFor(exercise, { workout, customFormats: [], rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups }),
+        getPlanFor(exercise, { workout, customFormats: [], rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups, warmupScheme: settings.warmupScheme }),
       saveSchedule,
       saveSession: async () => {},
       setDeload: async (key, deload) => setSchedule((s) => ({ ...s, [key]: { ...s[key], deload } })),

@@ -201,7 +201,10 @@ export const estimateWorkoutMinutes = (workout, exercises, ctx = {}) => {
   const items = [];
   for (const id of workout.exerciseIds || []) {
     const ex = exercises.find((e) => e.id === id);
-    if (ex) items.push({ exercise: ex, plan: getPlanFor(ex, { workout, testConfig: ctx.settings?.oneRMTest, defaultWarmups: ctx.settings?.defaultWarmups, ...ctx }).plan });
+    if (!ex) continue;
+    const p = getPlanFor(ex, { workout, testConfig: ctx.settings?.oneRMTest, defaultWarmups: ctx.settings?.defaultWarmups, warmupScheme: ctx.settings?.warmupScheme, ...ctx });
+    // A variation's own rest timer
+    items.push({ exercise: p.effective || ex, plan: p.plan });
   }
   const seconds = estimateSecondsForItems(items, ctx.settings || {});
   return seconds ? Math.max(5, Math.round(seconds / 60 / 5) * 5) : 0;

@@ -227,10 +227,10 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
               </div>
             </div>
             <div className="flex-1 grid gap-2 short:grid-cols-2 short:w-full">
-              <button onClick={() => adjust(15)} className="rounded-xl border border-gray py-2.5 text-sm hover:bg-gray-light" aria-label="15 seconds more">
+              <button onClick={() => adjust(15)} className="control-lg rounded-xl border border-gray text-sm hover:bg-gray-light" aria-label="15 seconds more">
                 +15s
               </button>
-              <button onClick={() => adjust(-15)} className="rounded-xl border border-gray py-2.5 text-sm hover:bg-gray-light" aria-label="15 seconds less">
+              <button onClick={() => adjust(-15)} className="control-lg rounded-xl border border-gray text-sm hover:bg-gray-light" aria-label="15 seconds less">
                 −15s
               </button>
             </div>
@@ -268,7 +268,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
           ) : (
             <p className="flex-1 text-sm text-gray-dark">Catch your breath.</p>
           )}
-          <button onClick={skip} className="btn w-full rounded-xl py-3.5 mt-4 flex items-center justify-center gap-1.5">
+          <button onClick={skip} className="btn control-lg w-full rounded-xl mt-4 flex items-center justify-center gap-1.5">
             <SkipForward className="w-4 h-4" /> {done ? "Close" : "Skip rest"}
           </button>
         </div>

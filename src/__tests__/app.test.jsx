@@ -132,15 +132,15 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Bench Press", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
-    // 1RM (own format), 6RM (Monday override), 3RM (Friday override) are all "used"
-    expect(within(card).getByText(/Used by Monday \(Bench 3x6-8\)/)).toBeTruthy();
-    expect(within(card).getByText(/Used by Friday \(Bench 3x3-5\)/)).toBeTruthy();
+    // 1RM (own format), 6RM (Bench 3x6-8), 3RM (Bench 3x3-5): variations without a weight of their own share these
+    expect(within(card).getByText(/Also used by Bench 3x6-8/)).toBeTruthy();
+    expect(within(card).getByText(/Also used by Bench 3x3-5/)).toBeTruthy();
     expect(within(card).getByText(/Other maxes/)).toBeTruthy();
   });
 });
 
 describe("new user", () => {
-  it("signs up and is walked through exercise → workout → schedule → formats → timers", async () => {
+  it("signs up and is guided tab by tab: exercises → workouts → schedule, then the first workout", async () => {
     sessionStorage.clear();
     await supabase.auth.signOut();
     renderAt("/login?mode=signup");
@@ -148,65 +148,131 @@ describe("new user", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "supersecret" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    // The walkthrough opens on its own
-    const guide = await screen.findByRole("dialog", { name: "Getting started" }, { timeout: 4000 });
-    expect(within(guide).getByRole("heading", { name: "Welcome to Project 1,000" })).toBeTruthy();
-    fireEvent.click(await within(guide).findByRole("button", { name: /Next/ }, { timeout: 4000 }));
+    const guide = () => screen.getByRole("dialog", { name: "Setup guide" });
+    const step = async (title) => {
+      await waitFor(() => expect(within(guide()).getByRole("heading", { name: title })).toBeTruthy(), { timeout: 4000 });
+      return guide();
+    };
+    const tap = async (sel) => {
+      const el = await waitFor(() => {
+        const found = document.querySelector(sel);
+        if (!found) throw new Error(`missing ${sel}`);
+        return found;
+      }, { timeout: 4000 });
+      fireEvent.click(el);
+    };
+    const next = async (title) => fireEvent.click(within(await step(title)).getByRole("button", { name: "Next" }));
 
-    // 1. Big 3 are templated
-    expect(await within(guide).findByRole("heading", { name: "1. Add your exercises" })).toBeTruthy();
-    fireEvent.change(within(guide).getByLabelText(/1 Rep Max/, { selector: "#guide-bench" }), { target: { value: "185" } });
-    fireEvent.change(within(guide).getByLabelText(/1 Rep Max/, { selector: "#guide-squat" }), { target: { value: "225" } });
-    fireEvent.change(within(guide).getByLabelText(/1 Rep Max/, { selector: "#guide-deadlift" }), { target: { value: "275" } });
-    fireEvent.click(within(guide).getByRole("button", { name: "Add Big 3" }));
+    // The guide starts on its own
+    fireEvent.click(within(await step("Welcome to Project 1,000")).getByRole("button", { name: "Let's go" }));
 
-    // Every action step auto-advances on completion, sliding in from the right
-    const slideBody = (name) => within(guide).getByRole("heading", { name }).closest("[class*='slide-in']");
+    // ---- Exercises: create Bench Press
+    await step("Start with Bench Press");
+    await tap('[data-tour="add-exercise"]');
+    await step("Pick Bench Press");
+    await tap('[data-tour="lib-Bench Press"]');
+    await next("Choose a format");
+    fireEvent.change(within(document.querySelector('[data-tour="ex-weight"]')).getByRole("spinbutton"), { target: { value: "185" } });
+    await next("Enter your weight");
+    await next("Set the rest timer");
+    await step("Save it");
+    await tap('[data-tour="ex-save"]');
+    // Open it, customize sets, add a variation
+    await step("Open Bench Press");
+    await tap('[data-tour="card-Bench Press"]');
+    await next("Plan, Sets and Setup");
+    await step("Customize your sets");
+    await tap('[data-tour-card="Bench Press"] [data-tour="tab-sets"]');
+    await next("Make the sets yours");
+    await step("Variations live in Setup");
+    await tap('[data-tour-card="Bench Press"] [data-tour="tab-setup"]');
+    await step("Add a variation");
+    await tap('[data-tour-card="Bench Press"] [data-tour="add-variation"]');
+    await step("Pick its format and numbers");
+    const add = screen.getByRole("dialog", { name: "Add a variation" });
+    fireEvent.change(within(add).getByLabelText("Format"), { target: { value: "pyramid" } });
+    fireEvent.click(within(add).getByRole("button", { name: "Add variation" }));
 
-    // 2. Workout (no Next needed)
-    expect(await within(guide).findByRole("heading", { name: "2. Build a workout" }, { timeout: 4000 })).toBeTruthy();
-    expect(slideBody("2. Build a workout").className).toMatch(/slide-in-right/);
-    fireEvent.click(within(guide).getByRole("button", { name: "Create workout" }));
+    // ---- Squat and Deadlift (or skip)
+    fireEvent.click(within(await step("Now Squat and Deadlift?")).getByRole("button", { name: "Add them" }));
+    await step("Set up Squat");
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Squat" })).getByRole("button", { name: "Save" }));
+    await step("Set up Deadlift");
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Deadlift" })).getByRole("button", { name: "Save" }));
 
-    // 3. Schedule
-    expect(await within(guide).findByRole("heading", { name: "3. Schedule it" }, { timeout: 4000 })).toBeTruthy();
-    expect(within(guide).getByLabelText("Workout").value).toBeTruthy();
-    fireEvent.click(within(guide).getByRole("button", { name: "Schedule next 4 weeks" }));
+    // ---- Workouts
+    await step("Build a workout");
+    await tap('[data-tour="new-workout"]');
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Day 1" } });
+    await next("Name it");
+    const pick = await step("Add exercises");
+    expect(within(pick).getByRole("button", { name: "Next" }).disabled).toBe(true); // add one first
+    fireEvent.click(within(document.querySelector('[data-tour="wk-picker"]')).getByRole("button", { name: /Bench Press/ }));
+    await waitFor(() => expect(within(guide()).getByRole("button", { name: "Next" }).disabled).toBe(false), { timeout: 4000 });
+    fireEvent.click(within(guide()).getByRole("button", { name: "Next" }));
+    await next("Your workout, in order");
+    await step("Create it");
+    await tap('[data-tour="wk-save"]');
 
-    // 4. Workout types — reached automatically once all 12 days are saved
-    expect(await within(guide).findByRole("heading", { name: "How workout types work" }, { timeout: 10000 })).toBeTruthy();
-    expect(slideBody("How workout types work").className).toMatch(/slide-in-right/);
-    // Back slides in from the left, and shows the completed schedule step
-    fireEvent.click(within(guide).getByRole("button", { name: /Back/ }));
-    expect(slideBody("3. Schedule it").className).toMatch(/slide-in-left/);
-    expect(within(guide).getByText("Scheduled Day 1 on 12 days.")).toBeTruthy();
-    fireEvent.click(within(guide).getByRole("button", { name: /Next/ }));
-    expect(await within(guide).findByRole("heading", { name: "How workout types work" })).toBeTruthy();
-    expect(within(guide).getByText(/UFpwrLifter Program/)).toBeTruthy();
-    // Each type lists its sets vertically with reps and %
-    const reverseSets = within(within(guide).getByRole("list", { name: "Reverse Pyramid sets" })).getAllByRole("listitem").map((li) => li.textContent);
-    expect(reverseSets).toHaveLength(6);
-    expect(reverseSets[0]).toMatch(/Set 1Warm-up5 reps · 30% of 6RM/);
-    expect(reverseSets[3]).toMatch(/Set 4Top set6-8 reps · 100% of 6RM/);
-    expect(within(within(guide).getByRole("list", { name: "UFpwrLifter Program sets" })).getAllByRole("listitem")).toHaveLength(10);
-    expect(within(within(guide).getByRole("list", { name: "Standard 3 Sets sets" })).getAllByRole("listitem")[0].textContent).toMatch(/Your rep target · Working weight/);
-    expect(within(within(guide).getByRole("list", { name: "Bodyweight sets" })).getAllByRole("listitem")[0].textContent).toMatch(/Bodyweight$/);
-    fireEvent.click(await within(guide).findByRole("button", { name: /Next/ }, { timeout: 4000 }));
-    expect(await within(guide).findByRole("heading", { name: "Light & heavy rest timers" })).toBeTruthy();
-    fireEvent.change(within(guide).getByLabelText("Light rest length"), { target: { value: "90" } });
-    fireEvent.click(await within(guide).findByRole("button", { name: /Next/ }, { timeout: 4000 }));
-    fireEvent.click(await within(guide).findByRole("button", { name: "Start training" }));
-
-    // Lands on today's workout (Mon Nov 30), Big 3 is on the books
-    const squat = await openExercise("Squat");
-    expect(within(squat).getByText(/Heavy rest 5:00/)).toBeTruthy();
+    // ---- Schedule: a workout on today, Week/Day views, Start (not pressed)
+    await step("Plan your week");
+    fireEvent.click(await screen.findByRole("button", { name: /^Monday, Nov 30: rest day/ }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /Workout for/ })).getByRole("button", { name: /Day 1/ }));
+    await waitFor(() => expect(within(guide()).getByRole("button", { name: "Next" }).disabled).toBe(false), { timeout: 4000 });
+    fireEvent.click(within(guide()).getByRole("button", { name: "Next" }));
+    await step("Week and Day views");
+    fireEvent.click(screen.getByRole("tab", { name: "Day" }));
+    await next("Your day, set by set");
+    await next("Start a workout");
+    fireEvent.click(within(await step("You're all set")).getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Setup guide" })).toBeNull());
 
     const uid = (await supabase.auth.getUser()).data.user.id;
+    await waitFor(async () => {
+      const { data: prof } = await supabase.from("profiles").select("*").eq("id", uid).single();
+      expect(prof.settings.onboardedAt).toBeTruthy();
+      expect(prof.settings.tours.setup).toBeTruthy();
+    });
+    const { data: ex } = await supabase.from("exercises").select("*").eq("user_id", uid);
+    expect(ex.map((e) => e.name).sort()).toEqual(["Bench Press", "Deadlift", "Squat"]);
+    const bench = ex.find((e) => e.name === "Bench Press");
+    expect(String(bench.oneRM)).toBe("185");
+    expect(bench.set_overrides._variations).toEqual([{ id: "pyramid" }]);
     const { data: sched } = await supabase.from("schedules").select("*").eq("user_id", uid);
-    expect(sched.length).toBe(12); // 3 days/week x 4 weeks
-    const { data: prof } = await supabase.from("profiles").select("*").eq("id", uid).single();
-    expect(prof.settings.restLightSeconds).toBe(90);
-    expect(prof.settings.onboardedAt).toBeTruthy();
-    expect(Object.keys(prof.settings.big3)).toEqual(["bench", "squat", "deadlift"]);
-  }, 40000);
+    expect(sched.some((r) => r.workout_id)).toBe(true);
+
+    // ---- First workout: its own short guide (reorder, then the live view)
+    cleanup();
+    renderAt("/schedule?view=daily");
+    fireEvent.click(within(await step("Your first workout")).getByRole("button", { name: "Show me" }));
+    expect(document.querySelector('[data-tour="day-grip"]')).toBeTruthy();
+    await next("Change the order");
+    await step("Go live");
+    await tap('[data-tour="start-live"]');
+    await next("Your next set");
+    await next("Finish a set");
+    await next("Move around your sets");
+    fireEvent.click(within(await step("Undo")).getByRole("button", { name: "Let's lift" }));
+    await waitFor(async () => {
+      const { data: prof } = await supabase.from("profiles").select("*").eq("id", uid).single();
+      expect(prof.settings.tours.firstWorkout).toBeTruthy();
+    });
+  }, 60000);
+
+  it("the guide can be skipped, and doesn't come back", async () => {
+    sessionStorage.clear();
+    await supabase.auth.signOut();
+    renderAt("/login?mode=signup");
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "skipper@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "supersecret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    const guide = await screen.findByRole("dialog", { name: "Setup guide" }, { timeout: 4000 });
+    fireEvent.click(within(guide).getByRole("button", { name: "Skip setup" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Setup guide" })).toBeNull());
+    const uid = (await supabase.auth.getUser()).data.user.id;
+    await waitFor(async () => {
+      const { data: prof } = await supabase.from("profiles").select("*").eq("id", uid).single();
+      expect(prof.settings.tours.setup).toBeTruthy();
+    });
+  }, 20000);
 });

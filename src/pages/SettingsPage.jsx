@@ -19,6 +19,7 @@ import { THEMES, getThemePref, applyTheme, DESIGNS, getDesignPref, applyDesign, 
 import { restSecondsFromSettings, FULL_REST_POLICIES, DEFAULT_FULL_REST_POLICY } from "../lib/rest";
 import { MAX_WARMUPS } from "../lib/formats";
 import Sheet from "../components/Sheet";
+import WarmupSchemeEditor from "../components/WarmupSchemeEditor";
 import Section, { SettingsSearchContext } from "../components/SettingsSection";
 import { useIsAppAdmin } from "../theme/appTheme";
 
@@ -634,7 +635,7 @@ const SettingsPage = () => {
           <Section
             id="warmups"
             title="Warm-ups"
-            keywords="warm up warmup warm-ups ramp sets default rest full rest last warm-up big 3"
+            keywords="warm up warmup warm-ups ramp sets default rest full rest last warm-up big 3 scheme percent reps"
             description="Defaults for every exercise. Each exercise can still change these in its Basics and Advanced tabs."
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -655,7 +656,7 @@ const SettingsPage = () => {
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-gray-dark mt-1">For exercises that haven't picked their own. Fewer drops the lightest; more adds lighter ramp-up sets.</p>
+                <p className="text-xs text-gray-dark mt-1">For exercises that haven't picked their own. 1-3 follow the warm-up scheme below; more adds lighter ramp-up sets.</p>
               </div>
               <div>
                 <label htmlFor="full-rest-policy" className="block mb-1">
@@ -675,6 +676,9 @@ const SettingsPage = () => {
                 </select>
                 <p className="text-xs text-gray-dark mt-1">Rest the full working rest before your first working set, instead of the short warm-up rest.</p>
               </div>
+            </div>
+            <div className="mt-5">
+              <WarmupSchemeEditor />
             </div>
           </Section>
 

@@ -91,7 +91,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           <button className="btn btn-secondary flex-1" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn flex-1" onClick={save} disabled={saving}>
+          <button className="btn flex-1" data-tour="wk-save" onClick={save} disabled={saving}>
             {saving ? "Saving…" : workout ? "Save changes" : "Create workout"}
           </button>
         </div>
@@ -111,7 +111,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
             Exercises <span className="text-gray-dark font-normal">({selected.length})</span>
           </p>
           {selected.length === 0 && <p className="text-sm text-gray-dark mb-2">Pick exercises below. They'll run in this order — drag the grip to rearrange.</p>}
-          <ol className="space-y-2">
+          <ol className="space-y-2" data-tour="wk-selected">
             <SortableList ids={selected} onReorder={setSelected} getLabel={(id) => exercises.find((e) => e.id === id)?.name || "exercise"}>
             {(id, { itemProps, handle }) => {
               const i = selected.indexOf(id);
@@ -181,7 +181,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           </ol>
         </div>
 
-        <div>
+        <div data-tour="wk-picker">
           <div className="relative mb-2">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark" />
             <input type="search" placeholder="Find an exercise to add" aria-label="Find an exercise to add" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full pl-9" />
