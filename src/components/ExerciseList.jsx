@@ -15,9 +15,9 @@ const ExerciseList = ({ onAdd }) => {
     const filtered = exercises
       .filter((ex) => !q || ex.name.toLowerCase().includes(q))
       .filter((ex) => !category || getExerciseCategory(ex) === category);
-    const byCat = {};
-    for (const ex of filtered) (byCat[getExerciseCategory(ex)] ||= []).push(ex);
-    return [...CATEGORIES, "Other"].filter((c) => byCat[c]).map((c) => [c, byCat[c]]);
+    // "All": one alphabetical list, no headings. A group: just that group.
+    const sorted = [...filtered].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    return sorted.length ? [[category, sorted]] : [];
   }, [exercises, query, category]);
 
   const presentCategories = useMemo(() => new Set(exercises.map(getExerciseCategory)), [exercises]);
@@ -69,10 +69,12 @@ const ExerciseList = ({ onAdd }) => {
       )}
 
       {groups.map(([cat, list]) => (
-        <section key={cat} aria-labelledby={`cat-${cat}`}>
-          <h5 id={`cat-${cat}`} className="text-xs uppercase tracking-wider text-gray-dark mb-2 mt-2">
-            {cat} <span className="font-normal">· {list.length}</span>
-          </h5>
+        <section key={cat || "all"} aria-labelledby={cat ? `cat-${cat}` : undefined} aria-label={cat ? undefined : "All exercises"}>
+          {cat && (
+            <h5 id={`cat-${cat}`} className="text-xs uppercase tracking-wider text-gray-dark mb-2 mt-2">
+              {cat} <span className="font-normal">· {list.length}</span>
+            </h5>
+          )}
           <div className="space-y-2">
             {list.map((exercise) => (
               <ExerciseCard key={exercise.id} exercise={exercise} />

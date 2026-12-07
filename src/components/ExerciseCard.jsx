@@ -10,7 +10,6 @@ import SetOverridesEditor from "./SetOverridesEditor";
 import WarmupPicker from "./WarmupPicker";
 import Stepper from "./Stepper";
 import {
-  WEIGHT_FIELDS,
   BASES,
   findFormat,
   getExerciseFormatId,
@@ -27,11 +26,15 @@ import {
   getFormatDetails,
   withFormatDetails,
   hasOwnWeight,
+  planWeightLabel,
+  weightWord,
   parseRepTarget,
   cleanRepTargetInput,
   usesRepTarget,
   countWorkingSets,
   extraSetsKey,
+  roundTo,
+  repMaxFromOneRM,
   ONE_RM_TEST_FORMAT,
 } from "../lib/formats";
 import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles } from "../lib/exerciseLibrary";
@@ -119,27 +122,49 @@ const RepTargetField = ({ id, value, onSave }) => {
   );
 };
 
-/** A variation's own working weight; empty = shares the exercise's. */
-const VariationWeightField = ({ exercise, format, sharedName }) => {
+/**
+ * A plan's weight, named after it ("Bench 3x6-8 Weight") and filled with the
+ * number it uses. Each plan keeps its own; plans built on the 1RM all use the
+ * exercise's 1RM. The default plan's weight also lives in the exercise's own
+ * columns (lift history, totals), so it saves there.
+ */
+const FormatWeightField = ({ exercise, format, isDefault, sharedWith = [] }) => {
   const { updateExerciseFields, settings } = useWorkout();
   const basis = BASES[format.basis];
-  const own = getFormatDetails(exercise, format.id).weight;
-  const shared = exercise[basis.field];
-  const [local, setLocal] = useAutosave(own ?? "", (v) => {
+  const onOneRM = basis.key === "oneRM";
+  const toColumn = isDefault || onOneRM;
+  const ownWeight = !toColumn && hasOwnWeight(exercise, format.id, format) ? toNumber(getFormatDetails(exercise, format.id).weight) : null;
+  const column = exercise[basis.field];
+  const current = ownWeight ?? column;
+  const [local, setLocal] = useAutosave(current ?? "", (v) => {
     const n = v === "" ? null : toNumber(v);
-    if (n === (toNumber(own) ?? null)) return;
+    if (toColumn) {
+      if (n === null || n === toNumber(column)) return;
+      updateExerciseFields(exercise.id, { [basis.field]: v });
+      return;
+    }
+    if (n === (ownWeight ?? toNumber(column) ?? null)) return;
+    if (n === null && ownWeight === null) return;
     updateExerciseFields(exercise.id, { set_overrides: withFormatDetails(exercise, format.id, { weight: n }) }, { silent: true });
   });
+  // Nothing saved yet: suggest one from the 1RM
+  const oneRM = toNumber(exercise.oneRM);
+  const estimate = !toNumber(current) && oneRM && basis.repsForEstimate && !onOneRM ? roundTo(repMaxFromOneRM(oneRM, basis.repsForEstimate), settings.rounding) : null;
+  const note = onOneRM
+    ? `Your 1 rep max: every set of ${format.name} is worked out from it.${sharedWith.length ? ` ${sharedWith.join(", ")} use${sharedWith.length === 1 ? "s" : ""} it too.` : ""}`
+    : `Every set of ${format.name} is worked out from it. Only for ${format.name}.${estimate ? ` About ${formatWeight(estimate, settings)} from your 1RM.` : ""}`;
   return (
     <div>
-      <WeightInput basisKey={basis.key} value={local} onChange={setLocal} showHelp={false} id={`${exercise.id}-${format.id}-weight`} />
-      <p className="text-xs text-gray-dark mt-1">
-        {hasOwnWeight(exercise, format.id)
-          ? `Only for ${format.name}.`
-          : shared
-          ? `Empty: uses ${sharedName}'s ${basis.short} (${formatWeight(shared, settings)}). Type one to give ${format.name} its own.`
-          : `Only for ${format.name}.`}
-      </p>
+      <WeightInput
+        basisKey={basis.key}
+        label={planWeightLabel(format)}
+        value={local}
+        onChange={setLocal}
+        showHelp={false}
+        placeholder={estimate ? `~${estimate}` : undefined}
+        id={`${exercise.id}-${format.id}-weight`}
+      />
+      <p className="text-xs text-gray-dark mt-1">{note}</p>
     </div>
   );
 };
@@ -308,8 +333,10 @@ const AddVariationCard = ({ exercise, open, onClose, onAdded }) => {
   // A new pick starts from the exercise's own numbers
   useEffect(() => {
     if (!format) return;
-    const shared = basis.field ? exercise[basis.field] : null;
-    setWeight(shared === null || shared === undefined ? "" : String(shared));
+    // Starts from the exercise's last weight of this kind, else an estimate from the 1RM
+    const shared = basis.field && basis.key !== "oneRM" ? toNumber(exercise[basis.field]) : null;
+    const est = !shared && toNumber(exercise.oneRM) && basis.repsForEstimate ? roundTo(repMaxFromOneRM(toNumber(exercise.oneRM), basis.repsForEstimate), settings.rounding) : null;
+    setWeight(shared || est ? String(shared || est) : "");
     setReps(parseRepTarget(exercise.set_notes) || "");
     setSets(countWorkingSets(format));
     setRest(getRestTimer(exercise));
@@ -328,7 +355,7 @@ const AddVariationCard = ({ exercise, open, onClose, onAdded }) => {
       exercise,
       id,
       {
-        weight: basis.field && toNumber(weight) > 0 ? toNumber(weight) : null,
+        weight: basis.field && basis.key !== "oneRM" && toNumber(weight) > 0 ? toNumber(weight) : null,
         reps: usesRepTarget(format) ? parseRepTarget(reps) : null,
         rest: rest && rest !== getRestTimer(exercise) ? rest : null,
         sets: sets < formatWork ? sets : null,
@@ -386,11 +413,16 @@ const AddVariationCard = ({ exercise, open, onClose, onAdded }) => {
         </div>
         {format && (
           <>
-            {basis.field && (
+            {basis.field && basis.key !== "oneRM" && (
               <div>
-                <WeightInput basisKey={basis.key} value={weight} onChange={setWeight} showHelp={false} id={`${exercise.id}-new-variation-weight`} />
-                <p className="text-xs text-gray-dark mt-1">Its own {basis.key === "weight" ? "working weight" : basis.short}: changing it never changes {ownFormat?.name || "the default"}'s.</p>
+                <WeightInput basisKey={basis.key} label={planWeightLabel(format)} value={weight} onChange={setWeight} showHelp={false} id={`${exercise.id}-new-variation-weight`} />
+                <p className="text-xs text-gray-dark mt-1">Only for {format.name}: changing it never changes {ownFormat?.name || "the default"}'s.</p>
               </div>
+            )}
+            {basis.key === "oneRM" && (
+              <p className="text-xs text-gray-dark">
+                {format.name} works from your 1RM{toNumber(exercise.oneRM) ? ` (${formatWeight(exercise.oneRM, settings)})` : ""}, like every plan built on it.
+              </p>
             )}
             {usesRepTarget(format) && (
               <div>
@@ -466,10 +498,10 @@ const VariationsPicker = ({ exercise, onAdd, onMadeDefault }) => {
     const newField = BASES[findFormat(id, customFormats)?.basis]?.field;
     const d = getFormatDetails(exercise, id);
     let all = withVariations(exercise, next);
-    all = withFormatDetails(exercise, own, { weight: oldField ? toNumber(exercise[oldField]) : null, reps: exercise.set_notes || null, rest: exercise.rest_timer || null }, all);
+    all = withFormatDetails(exercise, own, { weight: oldField && oldField !== "oneRM" ? toNumber(exercise[oldField]) : null, reps: exercise.set_notes || null, rest: exercise.rest_timer || null }, all);
     all = withFormatDetails(exercise, id, { weight: null, reps: null, rest: null }, all);
     const patch = { format_id: String(id), ...legacyColumnsFor(String(id)), set_overrides: all };
-    if (newField && toNumber(d.weight) > 0) patch[newField] = d.weight;
+    if (newField && newField !== "oneRM" && toNumber(d.weight) > 0) patch[newField] = d.weight;
     if (d.reps) patch.set_notes = d.reps;
     if (d.rest) patch.rest_timer = d.rest;
     updateExerciseFields(exercise.id, patch, { silent: true });
@@ -578,19 +610,13 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
 
   const [name, setName] = useAutosave(exercise.name, (v) => v.trim() && v.trim() !== exercise.name && updateExerciseFields(exercise.id, { name: v.trim() }));
 
-  // Which weight fields the default uses, and which variations share them (no weight of their own)
-  const usage = useMemo(() => {
-    const map = {};
-    if (basis.field) map[basis.key] = ["this exercise's format"];
-    for (const f of formats) {
-      if (canonicalFormatId(String(f.id), customFormats) === own || f.id === ONE_RM_TEST_FORMAT.id) continue;
-      if (BASES[f.basis]?.field && !hasOwnWeight(exercise, f.id)) (map[f.basis] ||= []).push(f.name);
-    }
-    return map;
-  }, [formats, exercise, customFormats, basis, own]);
-
-  const usedFields = WEIGHT_FIELDS.filter((b) => usage[b.key]);
-  const unusedFields = WEIGHT_FIELDS.filter((b) => !usage[b.key]);
+  // Plans built on the 1RM share it; every other plan has its own weight
+  const oneRMPlans = formats.filter((f) => f.id !== ONE_RM_TEST_FORMAT.id && f.basis === "oneRM").map((f) => ({ id: String(f.id), name: f.name }));
+  const othersOnOneRM = (exceptId) => oneRMPlans.filter((p) => p.id !== String(exceptId)).map((p) => p.name);
+  const editingWeighted = !editingIsTest && !!editingBasis.field;
+  const showOneRM = editingWeighted && editingBasis.key !== "oneRM";
+  const oneRMUsers = othersOnOneRM(null);
+  const oneRMNote = `Your best single.${oneRMUsers.length ? ` ${oneRMUsers.join(", ")} work${oneRMUsers.length === 1 ? "s" : ""} from it.` : ""} Keep it current for 1RM tests.`;
   const saveWeight = (field, value) => updateExerciseFields(exercise.id, { [field]: value });
   const saveDetails = (patch) => updateExerciseFields(exercise.id, { set_overrides: withFormatDetails(exercise, editing.id, patch) }, { silent: true });
   const tabId = (key) => `${exercise.id}-tab-${key}`;
@@ -629,7 +655,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
           {basis.field && (
             <div className="text-right shrink-0">
               <p className="font-mono text-sm">{formatWeight(exercise[basis.field], settings)}</p>
-              <p className="text-[10px] uppercase tracking-wider text-gray-dark">{basis.short}</p>
+              <p className="text-[10px] uppercase tracking-wider text-gray-dark">{weightWord(basis)}</p>
             </div>
           )}
         </button>
@@ -688,22 +714,10 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
             <div className="px-4 pt-4 pb-5 space-y-4" role="tabpanel" aria-labelledby={tabId(tab)}>
               {tab === "plan" && (
                 <>
-                  {editingIsDefault && usedFields.length > 0 && (
-                    <Block title={usedFields.length > 1 ? "Your maxes" : "Your max"}>
-                      {usedFields.map((b) => (
-                        <WeightField
-                          key={b.key}
-                          exercise={exercise}
-                          basis={b}
-                          onSave={saveWeight}
-                          note={usage[b.key].length > 1 || usage[b.key][0] !== "this exercise's format" ? `Also used by ${usage[b.key].filter((x) => x !== "this exercise's format").join(", ")}` : null}
-                        />
-                      ))}
-                    </Block>
-                  )}
-                  {!editingIsDefault && !editingIsTest && editingBasis.field && (
-                    <Block>
-                      <VariationWeightField key={editing.id} exercise={exercise} format={editing} sharedName={format?.name || "the default"} />
+                  {editingWeighted && (
+                    <Block title={showOneRM ? "Weights" : "Weight"}>
+                      <FormatWeightField key={editing.id} exercise={exercise} format={editing} isDefault={editingIsDefault} sharedWith={othersOnOneRM(editing.id)} />
+                      {showOneRM && <WeightField exercise={exercise} basis={BASES.oneRM} onSave={saveWeight} note={oneRMNote} />}
                     </Block>
                   )}
                   {editingIsTest && (
@@ -728,19 +742,6 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
                     {editing?.progression?.tip && <p className="text-xs text-gray-dark">💡 {editing.progression.tip}</p>}
                   </Block>
 
-                  {editingIsDefault && unusedFields.length > 0 && (
-                    <details className="pt-4 border-t border-gray-light">
-                      <summary className="cursor-pointer select-none text-sm font-medium">
-                        Other maxes <span className="text-gray-dark font-normal">({unusedFields.length})</span>
-                      </summary>
-                      <p className="text-xs text-gray-dark mt-1 mb-3">Not used by this format. Keep them up to date for variations and 1RM tests.</p>
-                      <div className="space-y-3">
-                        {unusedFields.map((b) => (
-                          <WeightField key={b.key} exercise={exercise} basis={b} onSave={saveWeight} />
-                        ))}
-                      </div>
-                    </details>
-                  )}
                 </>
               )}
 
@@ -750,7 +751,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
                     <SetOverridesEditor
                       exercise={exercise}
                       formatId={formats.length > 1 ? String(editing.id) : null}
-                      beforeTable={<WarmupPicker format={format} value={exercise.warmup_sets} onChange={(n) => updateExerciseFields(exercise.id, { warmup_sets: n })} />}
+                      beforeTable={<WarmupPicker format={editingIsTest ? format : editing || format} value={exercise.warmup_sets} onChange={(n) => updateExerciseFields(exercise.id, { warmup_sets: n })} />}
                     />
                   </Block>
                 </>

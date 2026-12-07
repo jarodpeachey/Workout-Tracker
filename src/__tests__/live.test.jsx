@@ -113,7 +113,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
 
     fireEvent.click(within(live).getByRole("button", { name: /Update weight/ }));
-    const input = await screen.findByLabelText(/1 Rep Max/);
+    const input = await screen.findByLabelText(/^1RM/);
     fireEvent.change(input, { target: { value: "255" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 1RM" }));
     await waitFor(() => expect(within(live).getByText(/1RM 255 lbs/)).toBeTruthy());

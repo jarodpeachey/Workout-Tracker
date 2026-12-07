@@ -246,7 +246,7 @@ const LiveWorkout = ({
           </div>
           <p className="text-sm text-gray-dark truncate">
             {current.source === "test" ? "1RM test" : current.format.name}
-            {current.basisValue !== null && current.basis?.field ? ` · ${current.basis.short} ${formatWeight(current.basisValue, settings)}` : ""}
+            {current.basisValue !== null && current.basis?.field ? ` · ${current.basis.key === "oneRM" ? "1RM " : ""}${formatWeight(current.basisValue, settings)}` : ""}
           </p>
         </div>
       )}

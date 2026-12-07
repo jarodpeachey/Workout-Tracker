@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2, Play, Scale, Clock, ChevronDown, XCircle } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
-import { SET_KINDS, roundTo, oneRMTestConfig, deloadPercent, withFormatDetails } from "../lib/formats";
+import { SET_KINDS, roundTo, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel, weightWord } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import Modal from "./Modal";
 import Sheet from "./Sheet";
@@ -46,20 +46,23 @@ const startOfDay = (d) => {
   return x;
 };
 
+/** What the update-weight sheet calls the number: "1RM", or the plan's weight ("Bench 3x6-8 Weight"). */
+const rmLabel = (m) => (m.test || m.basis?.key === "oneRM" || !m.format ? (m.basis?.key === "oneRM" || m.test ? "1RM" : "weight") : planWeightLabel(m.format));
+
 /** Inline prompt when the weight a format needs hasn't been entered yet. */
-const MissingWeight = ({ exercise, basis, disabled }) => {
+const MissingWeight = ({ exercise, basis, format, owner, disabled }) => {
   const { updateExerciseFields } = useWorkout();
   const [value, setValue] = useState("");
   return (
     <div className="rounded-md border border-secondary bg-secondary/10 p-3 mb-2">
       <p className="text-sm mb-2">
-        Enter your <strong>{basis.label}</strong> to see today's weights.
+        Enter your <strong>{basis.key === "oneRM" ? "1 rep max" : planWeightLabel(format)}</strong> to see today's weights.
       </p>
       <div className="flex items-end gap-2">
         <div className="flex-1">
-          <WeightInput basisKey={basis.key} value={value} onChange={setValue} showHelp={false} id={`missing-${exercise.id}`} label={basis.short} />
+          <WeightInput basisKey={basis.key} value={value} onChange={setValue} showHelp={false} id={`missing-${exercise.id}`} label={basis.key === "oneRM" ? "1RM" : planWeightLabel(format)} />
         </div>
-        <button className="btn btn-sm mb-[22px]" disabled={disabled || !value} onClick={() => updateExerciseFields(exercise.id, { [basis.field]: value })}>
+        <button className="btn btn-sm mb-[22px]" disabled={disabled || !value} onClick={() => updateExerciseFields(exercise.id, owner ? { set_overrides: withFormatDetails(exercise, owner, { weight: Number(value) }) } : { [basis.field]: value })}>
           Save
         </button>
       </div>
@@ -351,14 +354,15 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
   const saveRm = async () => {
     const { exercise, basis, value, test, owner } = rmModal;
-    if (!value || Number(value) <= 0) return toast.error(`Enter a valid ${basis.short}`);
+    const label = rmLabel(rmModal);
+    if (!value || Number(value) <= 0) return toast.error(`Enter a valid ${label}`);
     setBusy(true);
     // A variation with its own weight keeps it apart from the exercise's max
     const patch = owner ? { set_overrides: withFormatDetails(exercise, owner, { weight: Number(value) }) } : { [basis.field]: value };
     const ok = await updateExerciseFields(exercise.id, patch, { silent: true });
     setBusy(false);
     if (!ok) return;
-    toast.success(`${exercise.name} ${basis.short} → ${formatWeight(value, settings)}`);
+    toast.success(`${exercise.name}: ${label} → ${formatWeight(value, settings)}`);
     setRmModal(null);
     if (test) {
       const next = { ...tested, [exercise.id]: value };
@@ -371,9 +375,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     }
   };
 
-  const progress = (exercise, basis, increment, current, owner = null) => {
+  const progress = (exercise, basis, increment, current, owner = null, format = null) => {
     const value = roundTo(Number(current) + increment, settings.rounding);
-    setRmModal({ exercise, basis, value: String(value), test: false, owner });
+    setRmModal({ exercise, basis, value: String(value), test: false, owner, format });
   };
 
   // Today's workout in progress is on screen: the bottom workout bar steps aside
@@ -408,7 +412,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workout?.id]);
 
-  const openUpdateWeight = (it) => setRmModal({ exercise: it.exercise, basis: it.basis, value: String(it.basisValue ?? ""), test: false, owner: it.weightOwner });
+  const openUpdateWeight = (it) => setRmModal({ exercise: it.exercise, basis: it.basis, value: String(it.basisValue ?? ""), test: false, owner: it.weightOwner, format: it.format });
 
   return (
     <>
@@ -464,15 +468,15 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         cancelText="Not yet"
         confirmDisabled={busy}
       />
-      <Sheet open={!!rmModal} onClose={() => setRmModal(null)} title={rmModal ? `Update ${rmModal.basis.short}` : ""}>
+      <Sheet open={!!rmModal} onClose={() => setRmModal(null)} title={rmModal ? `Update ${rmLabel(rmModal)}` : ""}>
         {rmModal && (
           <div className="space-y-4">
             <p className="text-gray-dark">
-              New {rmModal.basis.label.toLowerCase()} for <strong className="text-black">{rmModal.exercise.name}</strong>. Every set's weight updates from this.
+              New {rmLabel(rmModal)} for <strong className="text-black">{rmModal.exercise.name}</strong>. Every set's weight updates from this.
             </p>
-            <WeightInput basisKey={rmModal.basis.key} value={rmModal.value} onChange={(v) => setRmModal({ ...rmModal, value: v })} autoFocus showHelp={false} />
+            <WeightInput basisKey={rmModal.basis.key} label={rmLabel(rmModal)} value={rmModal.value} onChange={(v) => setRmModal({ ...rmModal, value: v })} autoFocus showHelp={false} />
             <button className="btn w-full" onClick={saveRm} disabled={busy}>
-              {busy ? "Saving…" : `Save ${rmModal.basis.short}`}
+              {busy ? "Saving…" : `Save ${rmLabel(rmModal)}`}
             </button>
           </div>
         )}
@@ -691,7 +695,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     <h5 className="text-lg leading-tight line-clamp-2 break-words">{exercise.name}</h5>
                     <span className={`block text-xs truncate ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
                       {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : format.name}
-                      {!isTest && basis.field && basisValue !== null ? ` · ${basis.short} ${formatWeight(basisValue, settings)}` : ""}
+                      {!isTest && basis.field && basisValue !== null ? ` · ${basis.key === "oneRM" ? "1RM " : ""}${formatWeight(basisValue, settings)}` : ""}
                     </span>
                   </div>
                   <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0 ${STATUS.pill}`}>{STATUS.label}</span>
@@ -730,14 +734,14 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     );
                   })()}
                   {canEdit && basis.field && !isTest && !missing && (
-                    <button onClick={() => setRmModal({ exercise, basis, value: String(basisValue ?? ""), test: false, owner: weightOwner })} className="btn btn-sm btn-secondary shrink-0 inline-flex items-center gap-1" aria-label={`Update weight for ${exercise.name}`}>
+                    <button onClick={() => setRmModal({ exercise, basis, value: String(basisValue ?? ""), test: false, owner: weightOwner, format })} className="btn btn-sm btn-secondary shrink-0 inline-flex items-center gap-1" aria-label={`Update weight for ${exercise.name}`}>
                       <Scale className="w-3.5 h-3.5" />
                       Update weight
                     </button>
                   )}
                 </div>
 
-                {missing && <MissingWeight exercise={exercise} basis={basis} disabled={isPast} />}
+                {missing && <MissingWeight exercise={exercise} basis={basis} format={format} owner={weightOwner} disabled={isPast} />}
 
                 <ol className="space-y-1 text-sm">
                   {plan.map((set, i) => {
@@ -853,8 +857,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   <div className="mt-2 flex items-center justify-between gap-3 flex-wrap">
                     {format.progression?.tip && <p className="text-xs text-gray-dark flex-1">💡 {format.progression.tip}</p>}
                     {inc > 0 && (
-                      <button onClick={() => progress(exercise, basis, inc, basisValue, weightOwner)} className="text-xs text-success font-semibold inline-flex items-center gap-1 hover:underline">
-                        <TrendingUp className="w-3.5 h-3.5" /> Hit it? +{inc} to {basis.short}
+                      <button onClick={() => progress(exercise, basis, inc, basisValue, weightOwner, format)} className="text-xs text-success font-semibold inline-flex items-center gap-1 hover:underline">
+                        <TrendingUp className="w-3.5 h-3.5" /> Hit it? +{inc} to {weightWord(basis)}
                       </button>
                     )}
                   </div>

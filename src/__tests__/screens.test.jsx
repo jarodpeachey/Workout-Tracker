@@ -63,7 +63,7 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     fireEvent.change(within(dialog).getByLabelText("Search exercises"), { target: { value: "rdl" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Romanian Deadlift/ }));
     const setup = await screen.findByRole("dialog", { name: "Romanian Deadlift" });
-    fireEvent.change(within(setup).getByLabelText(/6 Rep Max/), { target: { value: "225" } });
+    fireEvent.change(within(setup).getByLabelText(/Reverse Pyramid Weight/), { target: { value: "225" } });
     expect(within(setup).getByText(/Your sets/)).toBeTruthy();
     expect(within(setup).getByText(/225 lbs × 6-8/)).toBeTruthy();
     // Pick how many warm-ups up front; the preview and the saved exercise follow
@@ -94,6 +94,27 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
       async () => {
         const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
         expect(data.set_overrides?.["extra:reverse"]).toHaveLength(1);
+      },
+      { timeout: 4000 }
+    );
+  });
+
+  it("Sets tab: remove a working set with its X (warm-ups have none)", async () => {
+    renderAt("/exercises");
+    const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
+    fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
+    expect(within(card).queryByRole("group", { name: "Working sets" })).toBeNull();
+    const before = within(card).getAllByRole("button", { name: /^Remove set/ });
+    expect(before).toHaveLength(3); // top set + 2 back-offs
+    const rowsBefore = within(card).getAllByLabelText(/^Set \d+ reps$/).length;
+    fireEvent.click(before[0]);
+    await waitFor(() => expect(within(card).getAllByRole("button", { name: /^Remove set/ })).toHaveLength(2));
+    expect(within(card).getAllByLabelText(/^Set \d+ reps$/)).toHaveLength(rowsBefore - 1);
+    await waitFor(
+      async () => {
+        const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
+        expect(data.set_overrides?.reverse?.filter((o) => o?.skip)).toHaveLength(1);
       },
       { timeout: 4000 }
     );

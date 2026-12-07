@@ -98,7 +98,7 @@ export const BUILT_IN_FORMATS = byName([
       s("10-12", 80, "backoff"),
     ],
     progression: {
-      tip: "If you reach 8 reps on your top set, add 5 lbs to your 6RM for every extra rep.",
+      tip: "If you reach 8 reps on your top set, add 5 lbs to its weight for every extra rep.",
       increment: 5,
     },
   },
@@ -201,7 +201,7 @@ export const FORMAT_TEMPLATES = byName([
     description: "3 warm-ups, then 3 straight sets of 6-8 at your 6RM.",
     basis: "sixRM",
     sets: [s(5, 30, "warmup"), s(5, 50, "warmup"), s(3, 70, "warmup"), s("6-8", 100), s("6-8", 100), s("6-8", 100)],
-    progression: { tip: "If you reach 8 reps on all 3 working sets, add 5 lbs to your 6RM.", increment: 5 },
+    progression: { tip: "If you reach 8 reps on all 3 working sets, add 5 lbs to its weight.", increment: 5 },
   },
   {
     id: "legacy:bench_threes",
@@ -210,7 +210,7 @@ export const FORMAT_TEMPLATES = byName([
     description: "3 warm-ups, then 3 straight sets of 3-5 at your 3RM.",
     basis: "threeRM",
     sets: [s(5, 40, "warmup"), s(3, 60, "warmup"), s(1, 80, "warmup"), s("3-5", 100), s("3-5", 100), s("3-5", 100)],
-    progression: { tip: "If you reach 5 reps on all 3 working sets, add 5 lbs to your 3RM.", increment: 5 },
+    progression: { tip: "If you reach 5 reps on all 3 working sets, add 5 lbs to its weight.", increment: 5 },
   },
   {
     id: "legacy:tensetslight",
@@ -567,9 +567,24 @@ export const applySetOverrides = (format, exercise) => {
         ...set,
         ...(o.pct !== undefined && o.pct !== null && o.pct !== "" ? { pct: Number(o.pct) } : {}),
         ...(o.reps !== undefined && o.reps !== null && o.reps !== "" ? { reps: o.reps } : {}),
+        // Removed on the Sets tab (working sets only): stays in place until the end so indexes line up
+        ...(o.skip && set.kind !== "warmup" ? { skip: true } : {}),
       };
     }),
   };
+};
+
+/** Drops the working sets removed on the Sets tab (always keeps at least one). */
+export const dropSkippedSets = (format) => {
+  if (!format?.sets?.some((x) => x.skip)) return format;
+  let sets = format.sets.filter((x) => !x.skip);
+  if (!sets.some((x) => x.kind !== "warmup")) {
+    const keep = format.sets.find((x) => x.kind !== "warmup");
+    sets = keep ? [...sets, { ...keep, skip: undefined }] : sets;
+  }
+  const out = { ...format, sets, customized: true };
+  if (format.attemptIndex !== undefined) out.attemptIndex = sets.findIndex((x) => x.kind === "top");
+  return out;
 };
 
 // ---------------------------------------------------------------------------
@@ -628,12 +643,14 @@ export const applyExtraSets = (format, exercise, formatId = format?.id) => {
   };
 };
 
-/** Format tweaks -> warm-up count -> warm-up tweaks -> working-set count -> added sets: the sets this exercise actually does. */
+/** Format tweaks -> warm-up count -> warm-up tweaks -> working-set count -> removed sets -> added sets: the sets this exercise actually does. */
 export const prepareFormat = (format, exercise, { defaultWarmups = null, warmupScheme = null } = {}) =>
   applyExtraSets(
-    applyWorkingSetCount(
-      applyWarmupOverrides(applyWarmupCount(applySetOverrides(format, exercise), withDefaultWarmups(exercise, defaultWarmups), warmupScheme), exercise, format?.id),
-      getFormatDetails(exercise, format?.id).sets
+    dropSkippedSets(
+      applyWorkingSetCount(
+        applyWarmupOverrides(applyWarmupCount(applySetOverrides(format, exercise), withDefaultWarmups(exercise, defaultWarmups), warmupScheme), exercise, format?.id),
+        getFormatDetails(exercise, format?.id).sets
+      )
     ),
     exercise,
     format?.id
@@ -688,17 +705,24 @@ export const exerciseForFormat = (exercise, format) => {
   const d = getFormatDetails(exercise, format.id);
   const field = BASES[format.basis]?.field;
   const own = {};
-  if (field && has(d.weight) && Number(d.weight) > 0) own[field] = Number(d.weight);
+  // Every plan keeps its own weight, except the 1RM: one per exercise, shared by every plan built on it
+  if (field && field !== "oneRM" && has(d.weight) && Number(d.weight) > 0) own[field] = Number(d.weight);
   if (has(d.reps)) own.set_notes = d.reps;
   if (has(d.rest)) own.rest_timer = d.rest;
   return Object.keys(own).length ? { ...exercise, ...own } : exercise;
 };
 
-/** Does this variation keep its own weight (not the exercise's shared max)? */
-export const hasOwnWeight = (exercise, formatId) => {
+/** Does this variation keep its own weight? (Plans built on the 1RM always use the exercise's 1RM.) */
+export const hasOwnWeight = (exercise, formatId, format = null) => {
+  if (format && BASES[format.basis]?.field === "oneRM") return false;
   const w = getFormatDetails(exercise, formatId).weight;
   return has(w) && Number(w) > 0;
 };
+
+/** What a plan's weight is called: "Bench 3x6-8 Weight". */
+export const planWeightLabel = (format) => `${format?.name || "Plan"} Weight`;
+/** Short name for the number a plan works from, for tight spots: "1RM" or "weight". */
+export const weightWord = (basis) => (basis?.key === "oneRM" ? "1RM" : "weight");
 
 /** Working (non-warm-up) sets in a format. */
 export const countWorkingSets = (format) => (format?.sets || []).filter((x) => x.kind !== "warmup").length;
@@ -882,7 +906,8 @@ export const getPlanFor = (exercise, { workout = null, customFormats = [], round
     // The exercise with the variation's own values (rest timer...), and the
     // variation that owns the weight (the Update button saves there)
     effective,
-    weightOwner: isVariation && hasOwnWeight(exercise, resolved.format.id) ? String(resolved.format.id) : null,
+    // (every variation saves its own weight; only plans built on the 1RM share it)
+    weightOwner: isVariation && BASES[resolved.format.basis]?.field && BASES[resolved.format.basis].field !== "oneRM" ? String(resolved.format.id) : null,
     basis: BASES[format.basis] || BASES.none,
     basisValue: getBasisValue(effective, format.basis),
     plan: buildPlan(format, effective, { rounding, deload: deload && format.basis !== "none", deloadPct }),

@@ -75,7 +75,7 @@ describe.skipIf(!hasSeed)("per-exercise 1RM tests (real account)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit Pull" }, { timeout: 4000 }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Pull" });
     fireEvent.click(within(dialog).getByRole("button", { name: "1RM test for Deadlift" }));
-    expect(within(dialog).getByText("1RM test in this workout")).toBeTruthy();
+    expect(within(dialog).getByText("1RM test")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
     await waitFor(() => {
       const pull = sandboxTable("workouts").find((w) => w.name === "Pull");
@@ -157,7 +157,7 @@ describe("1RM test attempts in the live view", () => {
     // Made 215: stop, and the new 1RM starts at the heaviest attempt
     expect(live.querySelector("[data-next-attempt]").textContent).toMatch(/215 lbs done. Go again?/);
     fireEvent.click(within(live).getByRole("button", { name: "No, save my new 1RM" }));
-    const input = await screen.findByLabelText(/1 Rep Max/);
+    const input = await screen.findByLabelText(/^1RM/);
     expect(input.value).toBe("215");
     fireEvent.click(screen.getByRole("button", { name: "Save 1RM" }));
     await waitFor(() => expect(sandboxTable("exercises").find((e) => e.id === "b").oneRM).toBe(215));
