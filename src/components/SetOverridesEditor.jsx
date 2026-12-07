@@ -25,8 +25,9 @@ import {
   countWorkingSets,
   canonicalFormatId,
   getExerciseFormatId,
+  planWeightLabel,
+  weightWord,
 } from "../lib/formats";
-import Stepper from "./Stepper";
 
 const has = (v) => v !== undefined && v !== null && v !== "";
 const num = (v) => (isNaN(Number(v)) ? v : Number(v));
@@ -71,7 +72,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
   // Sets without reps show the rep target ("8-12")
   const format = useMemo(() => (isTest ? rawFormat : withRepTarget(rawFormat, view.set_notes)), [rawFormat, isTest, view.set_notes]);
 
-  // Working sets: fewer than the format has drops the last ones; more are added sets
+  // Older saves: a working-set count that drops the last ones (sets are now removed one by one)
   const [setCount, setSetCount] = useState(() => getFormatDetails(exercise, rawFormat?.id).sets ?? null);
 
   // The sets as the exercise does them, before any of its own tweaks
@@ -103,6 +104,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
         pct: fromWeight ?? w.pct ?? base.pct ?? s.pct,
         reps: w.reps ?? base.reps ?? s.reps ?? "",
         weight: has(w.weight) ? String(w.weight) : "",
+        skip: s.kind !== "warmup" && !!base.skip,
       };
     });
   const [rows, setRows] = useState(toRows);
@@ -137,6 +139,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
         const o = {};
         if (pctChanged) o.pct = Number(r.pct);
         if (repsChanged) o.reps = num(r.reps);
+        if (r.skip && ref.kind !== "warmup") o.skip = true;
         base[fi] = Object.keys(o).length ? o : null;
       } else {
         if (pctChanged) w.pct = Number(r.pct);
@@ -201,22 +204,13 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
     dirty.current = true;
     setExtras((list) => list.filter((_, j) => j !== k));
   };
-  // Working sets: the format's (fewer drops the last) + the ones you added
-  const formatWork = countWorkingSets(untrimmed);
-  const shownWork = countWorkingSets(counted);
-  const moreSets = () => {
-    if (shownWork < formatWork) {
-      dirty.current = true;
-      setSetCount(shownWork + 1 >= formatWork ? null : shownWork + 1);
-    } else addSet();
-  };
-  const fewerSets = () => {
-    if (extras.length) removeExtra(extras.length - 1);
-    else if (shownWork > 1) {
-      dirty.current = true;
-      setSetCount(shownWork - 1);
-    }
-  };
+  // Remove a set with its X; at least one working set stays
+  const removeSet = (i) => edit(i, { skip: true });
+  const workingLeft = counted.sets.filter((x, i) => x.kind !== "warmup" && !rows[i]?.skip).length + extras.length;
+  // Removed sets aren't shown; the rest are numbered (and previewed) in order
+  const shownIndex = [];
+  counted.sets.forEach((_, i) => shownIndex.push(rows[i]?.skip ? null : shownIndex.filter((x) => x !== null).length));
+  const shownCount = shownIndex.filter((x) => x !== null).length;
   // Warm-ups the format has but the warm-up count leaves out: shown grayed, not done anywhere
   const dropped = counted.schemeWarmups ? format.sets.slice(0, have) : shift > 0 ? format.sets.slice(0, shift) : [];
 
@@ -248,32 +242,15 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
         </p>
       )}
       {beforeTable}
-      {!isTest && (
-        <div>
-          <p className="mb-1 text-sm">Working sets</p>
-          <div className="flex items-center gap-3">
-            <Stepper
-              label="Working sets"
-              value={shownWork + extras.length}
-              onLess={fewerSets}
-              onMore={moreSets}
-              lessDisabled={shownWork + extras.length <= 1}
-              lessLabel="Fewer working sets"
-              moreLabel="More working sets"
-            />
-            <span className="text-xs text-gray-dark">{format.name} has {formatWork}</span>
-          </div>
-        </div>
-      )}
-
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-gray-dark text-xs">
               <th className="font-normal py-1 pr-2">Set</th>
               <th className="font-normal py-1 pr-2">Reps</th>
-              {basis.field && <th className="font-normal py-1 pr-2">%<span className="hidden sm:inline"> of {basis.short}</span></th>}
+              {basis.field && <th className="font-normal py-1 pr-2">%<span className="hidden sm:inline"> of {weightWord(basis)}</span></th>}
               {basis.field && <th className="font-normal py-1 text-right">Weight</th>}
+              <th className="w-8" aria-label="Remove" />
             </tr>
           </thead>
           <tbody>
@@ -295,6 +272,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                   </td>
                 )}
                 {basis.field && <td className="py-1.5 text-right text-xs text-gray-dark">Not done</td>}
+                <td />
               </tr>
             ))}
             {counted.sets.map((set, i) => {
@@ -303,11 +281,14 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
               const row = rows[i] || { pct: ref.pct, reps: ref.reps ?? "", weight: "" };
               const pctChanged = Number(row.pct) !== Number(ref.pct);
               const repsChanged = String(row.reps) !== String(ref.reps ?? "");
-              const computed = preview[i]?.weight;
+              if (shownIndex[i] === null) return null;
+              const n = shownIndex[i];
+              const computed = preview[n]?.weight;
+              const removable = !isTest && set.kind !== "warmup" && workingLeft > 1;
               return (
                 <tr key={i} className="border-t border-gray-light">
                   <td className="py-1.5 pr-2 whitespace-nowrap">
-                    {i + 1}
+                    {n + 1}
                     {set.kind !== "work" && (
                       <span className="ml-1.5 text-[10px] uppercase tracking-wider text-gray-dark" title={SET_KINDS[set.kind]?.label}>
                         <span className="sm:hidden">{SET_KINDS[set.kind]?.short}</span>
@@ -317,7 +298,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                   </td>
                   <td className="py-1.5 pr-2">
                     <input
-                      aria-label={`Set ${i + 1} reps`}
+                      aria-label={`Set ${n + 1} reps`}
                       value={row.reps ?? ""}
                       placeholder={String(ref.reps ?? "")}
                       onChange={(e) => edit(i, { reps: e.target.value })}
@@ -327,7 +308,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                   {basis.field && (
                     <td className="py-1.5 pr-2">
                       <input
-                        aria-label={`Set ${i + 1} percent`}
+                        aria-label={`Set ${n + 1} percent`}
                         type="number"
                         inputMode="decimal"
                         min="1"
@@ -344,13 +325,13 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                     <td className="py-1.5 text-right tabular-nums">
                       <span className="inline-flex items-center gap-1 justify-end">
                         <input
-                          aria-label={`Set ${i + 1} weight`}
+                          aria-label={`Set ${n + 1} weight`}
                           type="number"
                           inputMode="decimal"
                           min="0"
                           step="any"
                           disabled={!basisValue}
-                          title={basisValue ? undefined : `Set a ${basis.short} first`}
+                          title={basisValue ? undefined : `Set the ${basis.key === "oneRM" ? "1RM" : planWeightLabel(format)} first`}
                           value={has(row.weight) ? row.weight : computed ?? ""}
                           onChange={(e) => editWeight(i, e.target.value)}
                           className={`w-16 sm:w-20 input-sm px-2 text-right disabled:opacity-40 ${pctChanged ? "border-primary" : ""}`}
@@ -359,12 +340,19 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                       </span>
                     </td>
                   )}
+                  <td className="py-1.5 pl-1 text-right">
+                    {removable && (
+                      <button type="button" onClick={() => removeSet(i)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-full hover:bg-gray-light text-gray-dark align-middle">
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </td>
                 </tr>
               );
             })}
             {/* Sets you added */}
             {extras.map((x, k) => {
-              const n = counted.sets.length + k;
+              const n = shownCount + k;
               const computed = preview[n]?.weight;
               return (
                 <tr key={`extra-${k}`} className="border-t border-gray-light" data-set-row="added">
@@ -393,8 +381,8 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                       />
                     </td>
                   )}
+                  {basis.field && (
                   <td className="py-1.5 text-right tabular-nums whitespace-nowrap">
-                    {basis.field && (
                       <input
                         aria-label={`Set ${n + 1} weight`}
                         type="number"
@@ -406,10 +394,15 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                         onChange={(e) => editExtra(k, { weight: e.target.value, ...(pctFor(e.target.value) !== null ? { pct: pctFor(e.target.value) } : {}) })}
                         className="w-16 sm:w-20 input-sm px-2 text-right border-primary align-middle"
                       />
+                      <span className="hidden sm:inline-block text-xs text-gray-dark w-6 ml-1 text-left">{settings.units === "kg" ? "kg" : "lbs"}</span>
+                  </td>
+                  )}
+                  <td className="py-1.5 pl-1 text-right">
+                    {workingLeft > 1 && (
+                      <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-full hover:bg-gray-light text-gray-dark align-middle">
+                        <X className="w-4 h-4" />
+                      </button>
                     )}
-                    <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="ml-1 p-1 rounded-full hover:bg-gray-light text-gray-dark align-middle">
-                      <X className="w-4 h-4" />
-                    </button>
                   </td>
                 </tr>
               );
@@ -426,7 +419,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-gray-dark">
-          Change a % or a weight and the other follows. Highlighted = changed from {format.name}.
+          Change a % or a weight and the other follows. Highlighted = changed from {format.name}. Tap × to remove a set.
           {dropped.length ? ` Grayed out: the format's own warm-ups that aren't done (your warm-up count or scheme replaces them).` : ""}
         </p>
         <button
@@ -436,7 +429,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
             setRows(counted.sets.map((s, i) => {
               const fi = formatIndex(i);
               const ref = fi >= 0 ? format.sets[fi] : s;
-              return { pct: ref.pct, reps: ref.reps ?? "", weight: "" };
+              return { pct: ref.pct, reps: ref.reps ?? "", weight: "", skip: false };
             }));
             setExtras([]);
             setSetCount(null);

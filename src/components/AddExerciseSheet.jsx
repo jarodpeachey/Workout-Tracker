@@ -9,7 +9,7 @@ import { defaultRestTimerFor } from "../lib/rest";
 import PlanPreview from "./PlanPreview";
 import { useWorkout } from "../context/WorkoutContext";
 import { CATEGORIES, searchLibrary, isAlreadyAdded, matchLibraryExercise } from "../lib/exerciseLibrary";
-import { findFormat, BASES, getPlanFor, parseRepTarget, cleanRepTargetInput } from "../lib/formats";
+import { findFormat, BASES, getPlanFor, parseRepTarget, cleanRepTargetInput, planWeightLabel } from "../lib/formats";
 
 /**
  * Two steps: 1) pick from the library (or type a custom name), 2) choose a
@@ -204,7 +204,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
             </div>
             {basis?.field && (
               <div data-tour="ex-weight">
-                <WeightInput basisKey={basis.key} value={draft.weight} onChange={(v) => setDraft({ ...draft, weight: v })} />
+                <WeightInput basisKey={basis.key} label={planWeightLabel(format)} value={draft.weight} onChange={(v) => setDraft({ ...draft, weight: v })} />
               </div>
             )}
             <WarmupPicker format={format} value={draft.warmup_sets} onChange={(n) => setDraft({ ...draft, warmup_sets: n })} />

@@ -83,7 +83,7 @@ describe("Sets tab: one variation at a time", () => {
     expect(within(card).getByTestId("exercise-formats").textContent).toMatch(/UFpwrLifter Program, .*Bench 3x3-5/);
     fireEvent.click(within(card).getByRole("tab", { name: "Plan" }));
     fireEvent.click(within(card).getByRole("radio", { name: /Bench 3x3-5/ }));
-    const input = await within(card).findByLabelText(/Rep Max|Working Weight/);
+    const input = await within(card).findByLabelText(/Bench 3x3-5 Weight/);
     fireEvent.change(input, { target: { value: "205" } });
     fireEvent.blur(input);
     await waitFor(
@@ -136,7 +136,7 @@ describe("formats and variations (Setup tab)", () => {
     const sheet = await screen.findByRole("dialog", { name: "Add a variation" });
     fireEvent.change(within(sheet).getByLabelText("Format"), { target: { value: "reverse" } });
     // Its own numbers: weight, working sets, rest
-    fireEvent.change(within(sheet).getByLabelText(/6 Rep Max/), { target: { value: "185" } });
+    fireEvent.change(within(sheet).getByLabelText(/Reverse Pyramid Weight/), { target: { value: "185" } });
     fireEvent.click(within(sheet).getByRole("button", { name: "More working sets" }));
     fireEvent.click(within(sheet).getByRole("radio", { name: /Heavy/ }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Add variation" }));

@@ -75,7 +75,7 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     expect(squatSets.join("|")).toMatch(/80 lbs × 10.*135 lbs × 10.*195 lbs × 5.*220 lbs × 3.*200 lbs × 6.*200 lbs × 6.*185 lbs × 8-10/);
 
     const bench = await openExercise("Bench Press");
-    expect(within(bench).getByText(/^Bench 3x6-8 · 6RM 185 lbs$/)).toBeTruthy(); // Monday override
+    expect(within(bench).getByText(/^Bench 3x6-8 · 185 lbs$/)).toBeTruthy(); // Monday override
     expect(within(bench).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(
       /55 lbs × 5.*95 lbs × 5.*130 lbs × 3.*185 lbs × 6-8.*185 lbs × 6-8.*185 lbs × 6-8/
     );
@@ -105,9 +105,9 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     renderAt("/schedule?view=daily");
     const legExt = await openExercise("Leg Extension");
     fireEvent.click(within(legExt).getByRole("button", { name: "Update weight for Leg Extension" }));
-    const input = await screen.findByLabelText(/6 Rep Max/);
+    const input = await screen.findByLabelText(/^Reverse Pyramid Weight \(/);
     fireEvent.change(input, { target: { value: "220" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save 6RM" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Reverse Pyramid Weight" }));
     await waitFor(() => expect(within(legExt).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(/220 lbs × 6-8/));
   });
 
@@ -132,10 +132,39 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Bench Press", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
-    // 1RM (own format), 6RM (Bench 3x6-8), 3RM (Bench 3x3-5): variations without a weight of their own share these
-    expect(within(card).getByText(/Also used by Bench 3x6-8/)).toBeTruthy();
-    expect(within(card).getByText(/Also used by Bench 3x3-5/)).toBeTruthy();
-    expect(within(card).getByText(/Other maxes/)).toBeTruthy();
+    // Each plan's weight is named after it and filled with what it uses; no 6RM / 3RM names
+    const own = within(card).getByLabelText(/UFpwrLifter Program Weight/);
+    expect(own.value).not.toBe("");
+    expect(within(card).queryByText(/Other maxes/)).toBeNull();
+    expect(within(card).queryByLabelText(/Rep Max/)).toBeNull();
+    fireEvent.click(within(card).getByRole("radio", { name: /Bench 3x6-8/ }));
+    const six = await within(card).findByLabelText(/Bench 3x6-8 Weight/);
+    const b = sandboxTable("exercises").find((e) => e.name === "Bench Press");
+    expect(Number(six.value)).toBe(Number(b.sixRM));
+    expect(within(card).getByLabelText(/^1 Rep Max/).value).toBe(own.value);
+    expect(within(card).queryByLabelText(/^6 Rep Max/)).toBeNull();
+  });
+
+  it("All lists every exercise alphabetically, without group headings", async () => {
+    renderAt("/exercises");
+    const all = await screen.findByRole("region", { name: "All exercises" }, { timeout: 4000 });
+    const names = within(all).getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+    expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" })));
+    expect(screen.queryByRole("heading", { level: 5, name: /^Chest/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Chest", pressed: false }));
+    expect(await screen.findByRole("heading", { level: 5, name: /^Chest/ })).toBeTruthy();
+  });
+
+  it("the workout editor filters exercises by group", async () => {
+    renderAt("/workouts");
+    fireEvent.click(await screen.findByRole("button", { name: /^New$/ }, { timeout: 4000 }));
+    const dialog = await screen.findByRole("dialog", { name: "New workout" });
+    const picker = dialog.querySelector('[data-tour="wk-picker"]');
+    fireEvent.click(within(picker).getByRole("button", { name: "Legs" }));
+    const picks = within(picker).getAllByRole("button", { name: /·/ });
+    expect(picks.length).toBeGreaterThan(0);
+    for (const b of picks) expect(b.textContent).toMatch(/· Legs/);
+    expect(within(picker).queryByRole("button", { name: /Bench Press/ })).toBeNull();
   });
 });
 

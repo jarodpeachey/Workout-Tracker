@@ -211,5 +211,5 @@ describe.skipIf(!hasSeed)("settings search", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     await waitFor(() => expect(visibleSections()).toEqual(all));
     expect(screen.queryByText(/No settings match/)).toBeNull();
-  });
+  }, 15000); // renders the whole Settings page; slow under full-suite load
 });

@@ -8,7 +8,7 @@ import { useWorkout } from "../context/WorkoutContext";
  * Number input for a rep-max / working weight, with an optional
  * "don't know it? estimate from a recent set" helper (Epley).
  */
-const WeightInput = ({ basisKey, value, onChange, label, showHelp = true, autoFocus = false, id }) => {
+const WeightInput = ({ basisKey, value, onChange, label, showHelp = true, autoFocus = false, id, placeholder }) => {
   const { settings } = useWorkout();
   const basis = BASES[basisKey];
   const [showEstimate, setShowEstimate] = useState(false);
@@ -36,6 +36,7 @@ const WeightInput = ({ basisKey, value, onChange, label, showHelp = true, autoFo
         min="0"
         step="any"
         value={value ?? ""}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className="w-full"
         autoFocus={autoFocus}
@@ -72,7 +73,7 @@ const WeightInput = ({ basisKey, value, onChange, label, showHelp = true, autoFo
           {estimate ? (
             <div className="flex items-center justify-between mt-2">
               <p className="text-sm">
-                Estimated {basis.short}: <strong>{estimate} {unitLabel(settings)}</strong>
+                Estimated {basis.key === "oneRM" ? "1RM" : "weight"}: <strong>{estimate} {unitLabel(settings)}</strong>
               </p>
               <button
                 type="button"
