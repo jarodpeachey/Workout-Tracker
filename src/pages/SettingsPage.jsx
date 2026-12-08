@@ -93,7 +93,7 @@ const AccentSection = ({ design }) => {
       id="accent-color"
       title="Accent color"
       keywords="accent primary color colour theme palette logo buttons glow gradient picker"
-      description={modern ? "Colors buttons, highlights, the glow and the logo; the gradient is made from it. Saved on this device." : "Colors the logo, buttons, tabs and indicators in Retro. Saved on this device."}
+      description={modern ? "Colors buttons, highlights, the glow and the logo; the gradient is made from it. Saved on this device." : "Accent color for Retro. Saved on this device."}
     >
       <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Accent color">
         {swatch(null, modern ? "Default" : "Mono")}
@@ -117,7 +117,7 @@ const DesignSection = () => {
   const [design, setDesign] = useState(getDesignPref());
   return (
     <>
-      <Section id="design" title="Design" keywords="design style theme retro glow look font square mono" description="The whole look of the app: colors, fonts, corners and layout. Saved on this device.">
+      <Section id="design" title="Design" keywords="design style theme retro glow look font square mono" description="The app's overall look. Saved on this device.">
         <div className="grid grid-cols-2 gap-2 max-w-md" role="radiogroup" aria-label="Design">
           {DESIGNS.map(([id, label, help]) => {
             const on = design === id;
@@ -175,7 +175,7 @@ export const FormatsSection = () => {
   };
 
   return (
-    <Section id="formats" title="Workout formats" keywords="format formats sets reps percentages % warm-ups custom template builder" description="A format decides how an exercise's sets are built. Standard formats are available to everyone; make your own for anything else.">
+    <Section id="formats" title="Workout formats" keywords="format formats sets reps percentages % warm-ups custom template builder" description="How an exercise's sets are built. Make your own for anything else.">
       {editing && (
         <FormatBuilder
           open
@@ -557,7 +557,7 @@ const SettingsPage = () => {
             </button>
           </Section>
 
-          <Section id="big3" title="Big 3 lifts" keywords="bench squat deadlift total 1000 club" description="Which exercises count toward your total. We guess from the names; change them here.">
+          <Section id="big3" title="Big 3 lifts" keywords="bench squat deadlift total 1000 club" description="Which exercises count toward your total.">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {BIG3.map((lift) => (
                 <div key={lift.key}>
@@ -584,7 +584,7 @@ const SettingsPage = () => {
 
           <OneRMTestSettings />
 
-          <Section id="history" title="1RM history" keywords="1rm one rep max history chart progress dates backdate edit" description="Add the days you hit past maxes, or fix an entry, so your Progress charts show real progress.">
+          <Section id="history" title="1RM history" keywords="1rm one rep max history chart progress dates backdate edit" description="Add past maxes or fix an entry.">
             <Link to="/settings/1rm-history" className="btn btn-sm btn-secondary inline-flex items-center gap-1">
               Edit 1RM history
             </Link>
@@ -595,7 +595,7 @@ const SettingsPage = () => {
             id="timers"
             title="Rest timers"
             keywords="rest timer timers vibrate vibration buzz countdown warm-up light medium heavy break"
-            description="Warm-up sets always use the warm-up rest. Each exercise picks light, medium or heavy for its working sets (Exercises page)."
+            description="Warm-ups use the warm-up rest. Each exercise picks light, medium or heavy for working sets."
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
@@ -636,7 +636,7 @@ const SettingsPage = () => {
             id="warmups"
             title="Warm-ups"
             keywords="warm up warmup warm-ups ramp sets default rest full rest last warm-up big 3 scheme percent reps"
-            description="Defaults for every exercise. Each exercise can still change these in its Basics and Advanced tabs."
+            description="Defaults for every exercise. Each one can change them."
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -656,7 +656,7 @@ const SettingsPage = () => {
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-gray-dark mt-1">For exercises that haven't picked their own. 1-3 follow the warm-up scheme below; more adds lighter ramp-up sets.</p>
+                <p className="text-xs text-gray-dark mt-1">For exercises without their own. 1-3 follow the scheme below.</p>
               </div>
               <div>
                 <label htmlFor="full-rest-policy" className="block mb-1">
@@ -674,7 +674,7 @@ const SettingsPage = () => {
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-gray-dark mt-1">Rest the full working rest before your first working set, instead of the short warm-up rest.</p>
+                <p className="text-xs text-gray-dark mt-1">Use the full working rest before your first working set.</p>
               </div>
             </div>
             <div className="mt-5">

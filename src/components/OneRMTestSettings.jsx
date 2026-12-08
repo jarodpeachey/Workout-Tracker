@@ -26,7 +26,7 @@ const OneRMTestSettings = () => {
       id="onerm"
       title="1RM test format"
       icon={<Target className="w-5 h-5" />}
-      description="Used for any exercise marked “1RM” in a workout. Fine-tune a single exercise's test in its Advanced tab."
+      description="Used for exercises marked “1RM” in a workout."
       keywords="1rm one rep max test attempt pr warm-ups jumps percentage"
     >
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

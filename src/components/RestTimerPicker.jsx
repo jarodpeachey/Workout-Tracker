@@ -35,7 +35,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
         </div>
         <p className="text-xs text-gray-dark mt-1.5">
           {REST_TIMERS[current]?.help}
-          {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}. Every working set rests this long; warm-ups rest {fmt(secs.warmup)}.
+          {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}. Warm-ups rest {fmt(secs.warmup)}.
         </p>
       </div>
     );
@@ -67,7 +67,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
         })}
       </div>
       <p className="text-xs text-gray-dark mt-1">
-        Every working set uses this rest; warm-up sets use the warm-up rest ({fmt(secs.warmup)}). Change the times in Settings.
+        Working sets rest this long; warm-ups rest {fmt(secs.warmup)}.
       </p>
     </div>
   );

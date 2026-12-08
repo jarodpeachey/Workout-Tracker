@@ -106,7 +106,7 @@ const LiftTile = ({ lift, settings }) => {
           {lift.label}
         </span>
         {lift.estimated && (
-          <span className="text-[10px] uppercase tracking-wider text-gray-dark border border-gray rounded px-1" title="Estimated from your plan weight — test your 1RM to make it official">
+          <span className="text-[10px] uppercase tracking-wider text-gray-dark border border-gray rounded px-1" title="Estimated from your plan weight">
             est.
           </span>
         )}
@@ -177,7 +177,7 @@ const Big3Overview = ({ summary, settings }) => {
         ))}
       </div>
       {summary.anyEstimated && (
-        <p className="text-xs text-gray-dark mt-3">“est.” lifts are estimated from your plan weight. Run a 1RM test day to lock in the real number.</p>
+        <p className="text-xs text-gray-dark mt-3">“est.” = estimated from your plan weight. Test your 1RM to confirm.</p>
       )}
     </section>
   );

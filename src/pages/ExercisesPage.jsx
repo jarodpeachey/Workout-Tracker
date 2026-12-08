@@ -17,7 +17,8 @@ const ExercisesPage = () => {
     else next.delete("tab");
     setParams(next, { replace: true });
   };
-  const { shouldOpenAddExercise, setShouldOpenAddExercise, prefilledExerciseName, setPrefilledExerciseName } = useWorkout();
+  const { shouldOpenAddExercise, setShouldOpenAddExercise, prefilledExerciseName, setPrefilledExerciseName, exercises, schemaStatus } = useWorkout();
+  const [cycleEditing, setCycleEditing] = useState(null); // null | "new" | cycle entry
 
   const openAdd = (name = "") => {
     setPrefilledName(name);
@@ -44,41 +45,50 @@ const ExercisesPage = () => {
 
   return (
     <div className="max-w-4xl mx-auto p-4 pt-6">
-      <div className="flex justify-between items-center gap-3 mb-1">
+      <div className="flex justify-between items-center gap-3 mb-3">
         <h2>Exercises</h2>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-gray bg-white p-1" role="tablist" aria-label="Exercises or cycles">
-            {[
-              ["exercises", "Exercises"],
-              ["cycles", "Cycles"],
-            ].map(([k, label]) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => showTab(k)}
-                className={`px-3 py-1.5 rounded text-sm ${tab === k ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {tab === "exercises" && (
-            <button onClick={() => openAdd("")} data-tour="add-exercise" className="btn btn-sm flex items-center gap-2">
-              <Plus className="w-4 h-4" />
-              Add
-            </button>
-          )}
-        </div>
+        {tab === "exercises" ? (
+          <button onClick={() => openAdd("")} data-tour="add-exercise" className="btn btn-sm flex items-center gap-2">
+            <Plus className="w-4 h-4" />
+            Add
+          </button>
+        ) : (
+          <button
+            onClick={() => setCycleEditing("new")}
+            disabled={!schemaStatus.cycles || exercises.length < 2}
+            className="btn btn-sm flex items-center gap-2"
+            aria-label="Add cycle"
+          >
+            <Plus className="w-4 h-4" />
+            Add
+          </button>
+        )}
+      </div>
+      <div className="flex w-full sm:w-auto sm:inline-flex rounded-md border border-gray bg-white p-1 mb-3" role="tablist" aria-label="Exercises or cycles">
+        {[
+          ["exercises", "Exercises"],
+          ["cycles", "Cycles"],
+        ].map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => showTab(k)}
+            className={`flex-1 sm:flex-none px-4 py-1.5 rounded text-sm ${tab === k ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       {tab === "cycles" ? (
-        <div className="mt-4">
-          <CycleList />
-        </div>
+      <>
+      <p className="text-gray-dark mb-5">Exercises done back to back, round after round.</p>
+      <CycleList editing={cycleEditing} setEditing={setCycleEditing} />
+      </>
       ) : (
       <>
       <p className="text-gray-dark mb-5">
-        Your exercises with their format and max. Tap one to change it.{" "}
+        Tap an exercise to edit it.{" "}
         <Link to="/exercises/library" className="text-primary hover:underline whitespace-nowrap">
           Browse the built-in library
         </Link>

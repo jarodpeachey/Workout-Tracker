@@ -116,7 +116,7 @@ const RepTargetField = ({ id, value, onSave }) => {
         className={`w-full ${invalid ? "border-danger" : ""}`}
       />
       <p className={`text-xs mt-1 ${invalid ? "text-danger" : "text-gray-dark"}`}>
-        {invalid ? "Use a number (8) or a range (8-12)." : legacy ? `Saved note: “${legacy}”. Type a number or range to replace it.` : "Reps for each working set. Shows on the Sets tab and in your workouts."}
+        {invalid ? "Use a number (8) or a range (8-12)." : legacy ? `Saved note: “${legacy}”. Type a number or range to replace it.` : "Reps for each working set."}
       </p>
     </div>
   );
@@ -151,8 +151,8 @@ const FormatWeightField = ({ exercise, format, isDefault, sharedWith = [] }) => 
   const oneRM = toNumber(exercise.oneRM);
   const estimate = !toNumber(current) && oneRM && basis.repsForEstimate && !onOneRM ? roundTo(repMaxFromOneRM(oneRM, basis.repsForEstimate), settings.rounding) : null;
   const note = onOneRM
-    ? `Your 1 rep max: every set of ${format.name} is worked out from it.${sharedWith.length ? ` ${sharedWith.join(", ")} use${sharedWith.length === 1 ? "s" : ""} it too.` : ""}`
-    : `Every set of ${format.name} is worked out from it. Only for ${format.name}.${estimate ? ` About ${formatWeight(estimate, settings)} from your 1RM.` : ""}`;
+    ? `Your 1 rep max. ${format.name} is worked out from it.${sharedWith.length ? ` ${sharedWith.join(", ")} use${sharedWith.length === 1 ? "s" : ""} it too.` : ""}`
+    : `Every set of ${format.name} is worked out from it.${estimate ? ` About ${formatWeight(estimate, settings)} from your 1RM.` : ""}`;
   return (
     <div>
       <WeightInput
@@ -228,7 +228,7 @@ const BarbellToggle = ({ exercise }) => {
   return (
     <SwitchRow
       label="Barbell exercise"
-      description="Tap a weight in the day view to see the plates to load."
+      description="Shows the plates to load in the day view."
       checked={isBarbellExercise(exercise, settings)}
       onChange={save}
       auto={!chosen}
@@ -391,7 +391,7 @@ const AddVariationCard = ({ exercise, open, onClose, onAdded }) => {
     >
       <div className="space-y-4">
         <p className="text-sm text-gray-dark">
-          Another way to train {exercise.name} (heavy 3x3-5 bench on Fridays). Its default stays <strong className="text-black">{ownFormat?.name || "the default"}</strong>; each workout picks one in Workouts.
+          Another way to train {exercise.name}. Each workout picks which one to use.
         </p>
         <div>
           <label htmlFor={`${exercise.id}-new-variation`} className="block mb-1 text-sm">
@@ -630,7 +630,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
         onClose={() => setShowDeleteModal(false)}
         onConfirm={() => deleteExercise(exercise.id)}
         title={`Delete ${exercise.name}?`}
-        message="Its history will be deleted and it will be removed from any workouts that use it."
+        message="Its history is deleted and it's removed from your workouts."
         confirmText="Delete exercise"
         cancelText="Keep it"
         danger
@@ -787,7 +787,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                     </div>
                     <MusclePicker exercise={exercise} />
                   </Block>
-                  <Block title="Formats" hint="The default is used in every workout. A workout can switch to a variation (heavy 3x3-5 bench on Fridays). Tap ☆ to make one the default.">
+                  <Block title="Formats" hint="Workouts use the default unless they pick a variation. Tap ☆ to change the default.">
                     <VariationsPicker exercise={exercise} onAdd={() => setAdding(true)} onMadeDefault={() => setEditingId(null)} />
                   </Block>
                   <Block title={formats.length > 1 && !editingIsTest ? `Rest · ${editing?.name}` : "Rest"}>

@@ -482,7 +482,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         onClose={() => setShowComplete(false)}
         onConfirm={finish}
         title={isPast ? "Log this workout as done?" : "Done with your workout?"}
-        message={isPast ? "We'll count it toward your streak." : "Nice work. We'll mark it complete and save it to your history."}
+        message={isPast ? "We'll count it toward your streak." : "Nice work. It'll be saved to your history."}
         confirmText={busy ? "Saving…" : "Finish workout"}
         cancelText="Not yet"
         confirmDisabled={busy}

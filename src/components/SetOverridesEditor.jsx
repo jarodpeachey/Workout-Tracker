@@ -396,7 +396,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-gray-dark">
-          Change a % or a weight and the other follows. Highlighted = changed from {format.name}. Tap × to remove a set.
+          Edit a % or weight; the other follows. Highlighted = changed. × removes a set.
         </p>
         <button
           disabled={!changed}

@@ -139,7 +139,7 @@ const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarm
       </label>
 
       {total === 0 ? (
-        <p className="text-sm text-gray-dark py-6 text-center">No completed sets {range === "all" ? "yet" : "in this range"}. Finish a workout and it shows up here.</p>
+        <p className="text-sm text-gray-dark py-6 text-center">No completed sets {range === "all" ? "yet" : "in this range"}.</p>
       ) : (
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
           <div className="relative shrink-0" style={{ width: S, height: S }} onMouseLeave={() => setHover(null)}>
@@ -224,8 +224,8 @@ const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarm
       {total > 0 && (
         <p className="text-xs text-gray-dark mt-4">
           {workouts} workout{workouts === 1 ? "" : "s"}
-          {estimated > 0 ? ` · ${estimated === workouts ? "all" : estimated} counted from the workout plan (finished before set-by-set saving)` : ""}
-          {slices.some((s) => s.subs.some((p) => p.muscle)) ? " · A set that works several muscles is shared between them." : ""}
+          {estimated > 0 ? ` · ${estimated === workouts ? "all" : estimated} estimated from the plan` : ""}
+          {slices.some((s) => s.subs.some((p) => p.muscle)) ? " · Shared sets split between muscles" : ""}
         </p>
       )}
     </section>
