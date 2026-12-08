@@ -150,9 +150,9 @@ const ProfilePage = () => {
         <h3 id="ex-progress" className="mb-1">
           Exercise progress
         </h3>
-        <p className="text-sm text-gray-dark mb-4">1 rep max progress for every exercise that has a 1RM. Tap one to chart it.</p>
+        <p className="text-sm text-gray-dark mb-4">Tap an exercise to chart its 1RM.</p>
         {rows.length === 0 ? (
-          <p className="text-gray-dark">No exercises with a 1RM yet. Add one on an exercise (or run a 1RM test day) to start tracking it here.</p>
+          <p className="text-gray-dark">No 1RMs yet. Add one on an exercise or run a 1RM test.</p>
         ) : (
           <div className="overflow-x-auto -mx-2">
             <table className="w-full text-sm">

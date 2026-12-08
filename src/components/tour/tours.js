@@ -16,7 +16,7 @@ const SETUP = [
     route: "/",
     center: true,
     title: "Welcome to Project 1,000",
-    body: "Let's set you up in three tabs: add your exercises, build a workout, then put it on your schedule. It takes about 3 minutes, and you can skip any time.",
+    body: "Three quick steps: add exercises, build a workout, schedule it. Skip any time.",
     actions: [{ label: "Let's go", primary: true }],
     skipLabel: "Skip setup",
   },
@@ -30,7 +30,7 @@ const SETUP = [
     advance: "click",
     skipIf: hasBench,
     title: "Start with Bench Press",
-    body: "This is your Exercises tab: every lift you do, with its format and max. Tap Add.",
+    body: "Every lift you do, with its format and max. Tap Add.",
   },
   {
     id: "ex-pick",
@@ -39,7 +39,7 @@ const SETUP = [
     until: (h) => h.exists('[data-tour="ex-format"]'),
     skipIf: hasBench,
     title: "Pick Bench Press",
-    body: "The library has 100+ exercises with sensible defaults. You can also search, or type a name to make your own.",
+    body: "100+ exercises with sensible defaults. Search, or type a name to make your own.",
     hint: "Tap Bench Press.",
   },
   {
@@ -56,7 +56,7 @@ const SETUP = [
     target: '[data-tour="ex-weight"]',
     skipIf: hasBench,
     title: "Enter your weight",
-    body: "Type your max for this format. Don't know it? Use the estimate link: a recent weight and reps works it out.",
+    body: "Type your max for this format. Don't know it? Tap the estimate link.",
   },
   {
     id: "ex-rest",
@@ -64,7 +64,7 @@ const SETUP = [
     target: '[data-tour="ex-rest"]',
     skipIf: hasBench,
     title: "Set the rest timer",
-    body: "Light, Medium or Heavy rest between working sets. It starts on its own when you check off a set. Change the times in Settings.",
+    body: "Rest between working sets. It starts when you check off a set.",
   },
   {
     id: "ex-save",
@@ -91,7 +91,7 @@ const SETUP = [
     section: "Exercises",
     target: `${card("Bench Press")} [role="tablist"]`,
     title: "Plan, Sets and Setup",
-    body: "Plan: your max and the sets it gives you. Sets: change any set. Setup: rest timer, variations and more.",
+    body: "Plan: your max and sets. Sets: change any set. Setup: rest, variations and more.",
   },
   {
     id: "sets-tab",
@@ -106,7 +106,7 @@ const SETUP = [
     section: "Exercises",
     target: `${card("Bench Press")} [role="tabpanel"]`,
     title: "Make the sets yours",
-    body: "Pick how many warm-ups and working sets, and change any set's reps, % or weight. Changed sets are highlighted, and Reset to format puts them back.",
+    body: "Change any set's reps, % or weight. Changed sets are highlighted.",
   },
   {
     id: "setup-tab",
@@ -123,7 +123,7 @@ const SETUP = [
     advance: "click",
     optional: true,
     title: "Add a variation",
-    body: "A variation is another way to train the lift, like a heavy 3x3-5 bench on Fridays. It keeps its own weight, sets and rest.",
+    body: "Another way to train the lift, with its own weight, sets and rest.",
   },
   {
     id: "variation-dialog",
@@ -131,7 +131,7 @@ const SETUP = [
     target: dialog("Add a variation"),
     until: (h) => !h.exists(dialog("Add a variation")),
     title: "Pick its format and numbers",
-    body: "Choose a format, then its working weight, sets and rest. A workout can then use it instead of the default. Cancel if you don't need one yet.",
+    body: "Pick a format, then its weight, sets and rest. Cancel if you don't need one yet.",
     hint: "Add the variation, or Cancel.",
   },
   {
@@ -140,7 +140,7 @@ const SETUP = [
     center: true,
     skipIf: (h) => h.hasExercise("Squat") && h.hasExercise("Deadlift"),
     title: "Now Squat and Deadlift?",
-    body: "Bench, squat and deadlift make your Big 3 total, the number you're building toward 1,000. Add them the same way, or skip for now.",
+    body: "Bench, squat and deadlift make your Big 3 total. Add them now, or skip.",
     actions: [
       { label: "Skip for now", to: "wk-new" },
       { label: "Add them", primary: true },
@@ -179,7 +179,7 @@ const SETUP = [
     target: '[data-tour="new-workout"]',
     advance: "click",
     title: "Build a workout",
-    body: "A workout is a list of exercises in order, like Push or Day 1. Tap New workout.",
+    body: "A workout is a list of exercises, like Push. Tap New workout.",
   },
   {
     id: "wk-name",
@@ -202,7 +202,7 @@ const SETUP = [
     section: "Workouts",
     target: '[data-tour="wk-selected"]',
     title: "Your workout, in order",
-    body: "Drag the grip to reorder. Exercises with variations get a dropdown to pick one for this workout, and 1RM turns on a max test.",
+    body: "Drag to reorder. Pick a variation if there is one; 1RM turns on a max test.",
   },
   {
     id: "wk-save",
@@ -238,7 +238,7 @@ const SETUP = [
     section: "Schedule",
     target: '[data-tour="day-view"]',
     title: "Your day, set by set",
-    body: "Every exercise with today's weights. Check off sets here, update a weight, or turn on deload for a lighter day. The arrows change the day.",
+    body: "Today's weights, set by set. Check off sets, update weights or turn on deload.",
   },
   {
     id: "sch-start",
@@ -246,14 +246,14 @@ const SETUP = [
     target: '[data-tour="start-live"]',
     interactive: false,
     title: "Start a workout",
-    body: "At the gym, tap Start live workout: one big set at a time, with the rest timer between sets. We'll show you around the first time you start one.",
+    body: "At the gym, tap Start live workout: one set at a time, with rest timers.",
   },
   {
     id: "done",
     route: "/",
     center: true,
     title: "You're all set",
-    body: "Your exercises, workout and week are ready. Replay this guide any time from Settings.",
+    body: "You're set up. Replay this guide from Settings.",
     actions: [{ label: "Finish", primary: true, to: "end" }],
     skipLabel: "Close",
   },
@@ -273,7 +273,7 @@ const FIRST_WORKOUT = [
     id: "fw-reorder",
     target: '[data-tour="day-grip"]',
     title: "Change the order",
-    body: "Machine taken? Drag the grip to move an exercise up or down for today. Finished exercises stay at the top.",
+    body: "Machine taken? Drag to reorder today's exercises.",
   },
   {
     id: "fw-start",
@@ -293,7 +293,7 @@ const FIRST_WORKOUT = [
     target: '[data-tour="live-complete"]',
     interactive: false,
     title: "Finish a set",
-    body: "Tap Set complete when you rack the bar. The rest timer starts, then the next set slides up.",
+    body: "Tap Set complete when you rack the bar. Rest starts, then the next set.",
   },
   {
     id: "fw-sets",
@@ -306,7 +306,7 @@ const FIRST_WORKOUT = [
     target: '[aria-label="Undo last set"]',
     interactive: false,
     title: "Undo",
-    body: "Tapped too soon? This un-checks your last set. That's it: have a good workout.",
+    body: "Tapped too soon? This un-checks your last set. Have a good workout.",
     actions: [{ label: "Let's lift", primary: true, to: "end" }],
     skipLabel: "Close",
   },

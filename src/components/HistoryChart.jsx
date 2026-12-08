@@ -7,8 +7,8 @@ import React, { useState } from "react";
  */
 const HistoryChart = ({ points, format = (v) => v, color = "rgb(var(--c-primary))", height = 200, label = "History" }) => {
   const [hover, setHover] = useState(null);
-  if (!points?.length) return <p className="text-sm text-gray-dark">No history yet — it builds every time you update this weight.</p>;
-  if (points.length === 1) return <p className="text-sm text-gray-dark">One entry so far ({format(points[0].value)}). Update it as you progress to see a trend.</p>;
+  if (!points?.length) return <p className="text-sm text-gray-dark">No history yet.</p>;
+  if (points.length === 1) return <p className="text-sm text-gray-dark">One entry so far ({format(points[0].value)}).</p>;
 
   const W = 600;
   const H = height;

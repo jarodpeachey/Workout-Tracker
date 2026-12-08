@@ -45,11 +45,13 @@ describe("cycles", () => {
     load();
     renderAt("/exercises");
     fireEvent.click(await screen.findByRole("tab", { name: "Cycles" }, { timeout: 4000 }));
-    fireEvent.click(await screen.findByRole("button", { name: /New cycle/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add cycle" }));
     const sheet = await screen.findByRole("dialog", { name: "New cycle" });
-    const add = within(sheet).getByLabelText("Add an exercise to the cycle");
-    fireEvent.change(add, { target: { value: "a" } });
-    fireEvent.change(within(sheet).getByLabelText("Add an exercise to the cycle"), { target: { value: "b" } });
+    // Same picker as a workout: search, group chips, tap to add
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Lateral Raises · Shoulders/ }));
+    fireEvent.change(within(sheet).getByLabelText("Find an exercise to add to the cycle"), { target: { value: "rear" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Rear Delt Fly/ }));
+    expect(within(sheet).queryByRole("button", { name: /^Lateral Raises · / })).toBeNull(); // already in
     // Starts from a sensible weight; change it for this cycle
     expect(within(sheet).getByLabelText("Rear Delt Fly weight").value).toBe("20");
     fireEvent.change(within(sheet).getByLabelText("Lateral Raises weight"), { target: { value: "15" } });
@@ -89,9 +91,28 @@ describe("cycles", () => {
     fireEvent.click(within(picker).getByRole("button", { name: /Delts/ }));
     fireEvent.click(within(picker).getByRole("button", { name: "All" }));
     fireEvent.click(within(picker).getByRole("button", { name: /Bench Press/ }));
-    expect(within(dialog).getByText(/Cycle · 2 rounds · Lateral Raises \+ Rear Delt Fly/)).toBeTruthy();
+    expect(within(dialog).getByText(/2 rounds · Lateral Raises \+ Rear Delt Fly/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Create workout" }));
     await waitFor(() => expect(sandboxTable("workouts")[0]?.exerciseIds).toEqual(["cy", "c"]));
+  });
+
+  it("building a workout offers cycles, and a new one can be made right there", async () => {
+    load();
+    renderAt("/workouts");
+    fireEvent.click(await screen.findByRole("button", { name: /^New$/ }, { timeout: 4000 }));
+    const dialog = await screen.findByRole("dialog", { name: "New workout" });
+    expect(within(dialog).getByPlaceholderText("Find an exercise or cycle to add")).toBeTruthy();
+    const picker = dialog.querySelector('[data-tour="wk-picker"]');
+    fireEvent.click(within(picker).getByRole("button", { name: "Cycles" }));
+    expect(within(picker).getByText(/No cycles yet/)).toBeTruthy();
+    fireEvent.click(within(picker).getAllByRole("button", { name: /New cycle/ })[0]);
+    const sheet = await screen.findByRole("dialog", { name: "New cycle" });
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Lateral Raises · / }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Rear Delt Fly · / }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Create cycle" }));
+    await waitFor(() => expect(sandboxTable("cycles")).toHaveLength(1));
+    // ...and it's already in the workout
+    expect(await within(dialog).findByText(/3 rounds · Lateral Raises \+ Rear Delt Fly/)).toBeTruthy();
   });
 
   it("the day view interleaves the cycle and rests after each round", async () => {

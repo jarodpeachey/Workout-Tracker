@@ -87,7 +87,7 @@ const ExerciseLibraryPage = ({ inApp = false }) => {
           </h1>
         )}
         <p className={`mt-2 text-gray-dark ${inApp ? "" : "text-lg max-w-2xl mx-auto"}`}>
-          Every exercise comes with a sensible starting format and rest time, so your sets are calculated from day one. Don't see yours? Add it as a custom exercise.
+          Each one starts with a sensible format and rest time. Don't see yours? Add it as a custom exercise.
         </p>
       </div>
 
@@ -100,7 +100,7 @@ const ExerciseLibraryPage = ({ inApp = false }) => {
           <div className="flex-1">
             <h3 id="custom-ex">Custom exercises</h3>
             <p className="text-sm text-gray-dark mt-1">
-              Anything not on this list (a machine at your gym, a variation you love) can be added by name. Pick its muscle group, format and rest, and mark it as a barbell lift if it is. It then works exactly like a built-in: sets calculated from your maxes, plate loading, charts and progress.
+              Anything not listed can be added by name, and works just like a built-in one.
             </p>
           </div>
           {inApp ? (

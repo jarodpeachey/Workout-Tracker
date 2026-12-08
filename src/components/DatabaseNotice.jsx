@@ -38,8 +38,7 @@ const DatabaseNotice = ({ compact = false }) => {
         <DatabaseZap className="w-5 h-5 text-secondary-dim" /> Database update pending
       </h3>
       <p className="text-sm text-gray-dark mb-3">
-        The app is newer than the database. Everything still works; these features are running in a fallback mode until the migration in
-        <code className="mx-1">supabase/migrations</code> is applied:
+        The database needs an update. Until then, these run in fallback mode:
       </p>
       <ul className="text-sm list-disc pl-5 space-y-0.5">
         {missing.map(([k, label]) => (
@@ -48,8 +47,7 @@ const DatabaseNotice = ({ compact = false }) => {
       </ul>
       {pendingCount > 0 && (
         <p className="text-sm mt-3">
-          <strong>{pendingCount}</strong> exercise/workout change{pendingCount === 1 ? "" : "s"} saved on this device. They upload automatically the next
-          time you open the app after the update — don't clear this browser's data until then.
+          <strong>{pendingCount}</strong> exercise/workout change{pendingCount === 1 ? "" : "s"} saved on this device. They upload after the update; don't clear this browser's data.
         </p>
       )}
     </section>

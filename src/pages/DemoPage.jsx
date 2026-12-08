@@ -138,7 +138,7 @@ const DemoPage = () => {
           <h1 className="text-4xl md:text-5xl font-bold">
             Try a real <span className="text-gradient">Push Day</span>
           </h1>
-          <p className="mt-3 text-lg text-gray-dark max-w-2xl mx-auto">This is the actual app. Tick off sets, go live, rearrange, change your weights. Nothing here is saved to an account.</p>
+          <p className="mt-3 text-lg text-gray-dark max-w-2xl mx-auto">The real app. Try anything; nothing is saved.</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">

@@ -29,8 +29,7 @@ const WarmupSchemeEditor = () => {
     <div>
       <p className="mb-1">Warm-up scheme</p>
       <p className="text-xs text-gray-dark mb-3">
-        Used when an exercise does 1, 2 or 3 warm-ups: each one as a % of your first working set. Building up to about 80% with fewer reps each time warms
-        the lift up without tiring you before your working sets.
+        For exercises with 1-3 warm-ups: each as a % of your first working set.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {SCHEME_SIZES.map((n) => (

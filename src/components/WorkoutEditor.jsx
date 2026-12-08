@@ -1,16 +1,17 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import toast from "react-hot-toast";
-import { X, Search, Plus, Target } from "lucide-react";
+import { X, Plus, Target, Repeat } from "lucide-react";
 import Sheet from "./Sheet";
 import SortableList from "./SortableList";
 import AddExerciseSheet from "./AddExerciseSheet";
+import ExercisePicker from "./ExercisePicker";
+import { CycleEditor } from "./Cycles";
 import { useWorkout } from "../context/WorkoutContext";
 import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, whyNoOneRMTest, ONE_RM_TEST_FORMAT, getVariationIds, canonicalFormatId } from "../lib/formats";
-import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 
 /** Create or edit a workout template. Pass `workout` to edit. */
 const WorkoutEditor = ({ open, onClose, workout = null }) => {
-  const { exercises, cycles, findEntry, workouts, customFormats, addWorkout, updateWorkout } = useWorkout();
+  const { exercises, cycles, findEntry, workouts, customFormats, addWorkout, updateWorkout, schemaStatus } = useWorkout();
   const [name, setName] = useState(workout?.name || "");
   // Exercises and cycles (a cycle goes in a workout like an exercise)
   const [selected, setSelected] = useState(() => (workout?.exerciseIds || []).filter((id) => findEntry(id)));
@@ -44,26 +45,11 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
       else next.add(id);
       return next;
     });
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [addingCycle, setAddingCycle] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const groupOf = (e) => (e.isCycle ? "Cycles" : getExerciseCategory(e));
-  const available = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return [...exercises, ...cycles.filter((c) => c.members.length >= 2)]
-      .filter((e) => !selected.includes(e.id))
-      .filter((e) => !category || groupOf(e) === category)
-      .filter((e) => !q || e.name.toLowerCase().includes(q) || groupOf(e).toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercises, cycles, selected, query, category]);
-  // Filter chips: only the groups you have exercises in (and Cycles, if you have any)
-  const categories = useMemo(() => {
-    const present = new Set(exercises.map(getExerciseCategory));
-    return [...[...CATEGORIES, "Other"].filter((c) => present.has(c)), ...(cycles.some((c) => c.members.length >= 2) ? ["Cycles"] : [])];
-  }, [exercises, cycles]);
+  const pickable = [...exercises, ...cycles.filter((c) => c.members.length >= 2)];
+  const canMakeCycle = !!schemaStatus?.cycles && exercises.length >= 2;
 
   const remove = (id) => {
     setSelected((s) => s.filter((x) => x !== id));
@@ -109,6 +95,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
       }
     >
       <AddExerciseSheet open={adding} onClose={() => setAdding(false)} onAdded={(ex) => setSelected((s) => [...s, ex.id])} />
+      {canMakeCycle && <CycleEditor open={addingCycle} onClose={() => setAddingCycle(false)} onSaved={(row) => row?.id && setSelected((s) => [...s, String(row.id)])} />}
       <div className="space-y-5">
         <div>
           <label htmlFor="wk-name" className="block mb-1">
@@ -119,9 +106,11 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
 
         <div>
           <p className="font-semibold mb-2">
-            Exercises <span className="text-gray-dark font-normal">({selected.length})</span>
+            Exercises{canMakeCycle || cycles.length ? " & cycles" : ""} <span className="text-gray-dark font-normal">({selected.length})</span>
           </p>
-          {selected.length === 0 && <p className="text-sm text-gray-dark mb-2">Pick exercises below. They'll run in this order — drag the grip to rearrange.</p>}
+          {selected.length === 0 && <p className="text-sm text-gray-dark mb-2">
+              Pick exercises{canMakeCycle || cycles.length ? " or cycles" : ""} below. Drag to reorder.
+            </p>}
           <ol className="space-y-1" data-tour="wk-selected">
             <SortableList ids={selected} onReorder={setSelected} getLabel={(id) => findEntry(id)?.name || "exercise"}>
             {(id, { itemProps, handle }) => {
@@ -137,9 +126,12 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-sm leading-5 truncate">{ex.name}</p>
                         <p className="text-xs leading-4 truncate text-gray-dark">
-                          Cycle · {ex.cycle.rounds} round{ex.cycle.rounds === 1 ? "" : "s"} · {ex.members.map((m) => m.exercise.name).join(" + ")}
+                          {ex.cycle.rounds} round{ex.cycle.rounds === 1 ? "" : "s"} · {ex.members.map((m) => m.exercise.name).join(" + ")}
                         </p>
                       </div>
+                      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider rounded-full px-1.5 py-0.5 border border-primary bg-primary/10 text-primary inline-flex items-center gap-1">
+                        <Repeat className="w-3 h-3" /> Cycle
+                      </span>
                       <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded hover:bg-gray-light text-danger">
                         <X className="w-4 h-4" />
                       </button>
@@ -207,46 +199,33 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           </ol>
         </div>
 
-        <div data-tour="wk-picker">
-          <div className="relative mb-2">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark" />
-            <input type="search" placeholder="Find an exercise to add" aria-label="Find an exercise to add" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full pl-9" />
-          </div>
-          {categories.length > 1 && (
-            <div className="flex gap-1.5 overflow-x-auto pb-1 mb-2" role="group" aria-label="Filter by group">
-              {[null, ...categories].map((c) => (
-                <button
-                  key={c || "all"}
-                  type="button"
-                  onClick={() => setCategory(c)}
-                  aria-pressed={category === c}
-                  className={`px-2.5 py-0.5 rounded-full text-xs whitespace-nowrap border ${category === c ? "chip-active" : "border-gray bg-white hover:bg-gray-light"}`}
-                >
-                  {c || "All"}
-                </button>
-              ))}
+        <ExercisePicker
+          data-tour="wk-picker"
+          entries={pickable}
+          excludeIds={selected}
+          onPick={(ex) => setSelected((s) => [...s, ex.id])}
+          placeholder={canMakeCycle || cycles.length ? "Find an exercise or cycle to add" : undefined}
+          showCyclesChip={canMakeCycle}
+          emptyCycles={cycles.length > 0 ? null : (
+            <div className="px-3 py-3 text-sm">
+              <p className="text-gray-dark mb-2">No cycles yet. A cycle runs exercises back to back, round after round.</p>
+              <button type="button" onClick={() => setAddingCycle(true)} className="text-primary inline-flex items-center gap-1 hover:underline">
+                <Plus className="w-4 h-4" /> New cycle
+              </button>
             </div>
           )}
-          <div className="max-h-64 overflow-y-auto border border-gray-light rounded-md divide-y divide-gray-light">
-            {available.map((ex) => (
-              <button key={ex.id} onClick={() => setSelected((s) => [...s, ex.id])} className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-gray-light">
-                <span>
-                  {ex.name} <span className="text-xs text-gray-dark">· {ex.isCycle ? `Cycle: ${ex.members.map((m) => m.exercise.name).join(" + ")}` : getExerciseCategory(ex)}</span>
-                </span>
-                <Plus className="w-4 h-4 text-primary" />
+        >
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <button type="button" onClick={() => setAdding(true)} className="text-sm text-primary inline-flex items-center gap-1 hover:underline">
+              <Plus className="w-4 h-4" /> New exercise
+            </button>
+            {canMakeCycle && (
+              <button type="button" onClick={() => setAddingCycle(true)} className="text-sm text-primary inline-flex items-center gap-1 hover:underline">
+                <Repeat className="w-4 h-4" /> New cycle
               </button>
-            ))}
-            {available.length === 0 && (
-              <p className="text-sm text-gray-dark px-3 py-2">
-                No more exercises{category ? ` in ${category}` : ""}
-                {query ? ` matching “${query}”` : ""}.
-              </p>
             )}
           </div>
-          <button onClick={() => setAdding(true)} className="mt-2 text-sm text-primary inline-flex items-center gap-1 hover:underline">
-            <Plus className="w-4 h-4" /> New exercise
-          </button>
-        </div>
+        </ExercisePicker>
       </div>
     </Sheet>
   );

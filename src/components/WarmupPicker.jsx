@@ -46,7 +46,7 @@ const WarmupPicker = ({ format, value, onChange }) => {
           )}
         </span>
       </div>
-      <p className="text-xs text-gray-dark mt-1">1–3 warm-ups follow your warm-up scheme (Settings → Warm-ups): 10, 5 and 3 reps building up to your first working set.</p>
+      <p className="text-xs text-gray-dark mt-1">1–3 warm-ups follow your warm-up scheme in Settings.</p>
     </div>
   );
 };

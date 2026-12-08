@@ -29,12 +29,12 @@ const WorkoutsPage = () => {
           <Plus className="w-4 h-4" /> New
         </button>
       </div>
-      <p className="text-gray-dark mb-5">Templates of exercises you can drop onto any day of your schedule.</p>
+      <p className="text-gray-dark mb-5">Lists of exercises to put on your schedule.</p>
       {creating && <WorkoutEditor open onClose={() => setCreating(false)} />}
       <div className="space-y-4">
         {workouts.length === 0 ? (
           <div className="card text-center py-10">
-            <p className="text-gray-dark mb-4">No workouts yet. A workout is a list of exercises, like “Push” or “Legs”.</p>
+            <p className="text-gray-dark mb-4">No workouts yet. Try “Push” or “Legs”.</p>
             <button onClick={() => setCreating(true)} className="btn">
               Create your first workout
             </button>

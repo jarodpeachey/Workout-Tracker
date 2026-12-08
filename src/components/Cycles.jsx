@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Plus, X, Pencil, Trash2, Repeat } from "lucide-react";
+import { X, Pencil, Trash2, Repeat } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import Sheet from "./Sheet";
 import Modal from "./Modal";
 import Stepper from "./Stepper";
 import SortableList from "./SortableList";
+import ExercisePicker from "./ExercisePicker";
 import { formatWeight, unitLabel } from "../lib/settings";
 import { cleanRepTargetInput, parseRepTarget, toNumber } from "../lib/formats";
 import { CYCLE_DEFAULTS, CYCLE_LIMITS, suggestedCycleWeight } from "../lib/cycles";
@@ -18,7 +19,7 @@ const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0
  * Create or edit a cycle: exercises done back to back, round after round.
  * Each exercise has its own weight and reps here (for this cycle only).
  */
-export const CycleEditor = ({ open, onClose, cycle = null }) => {
+export const CycleEditor = ({ open, onClose, cycle = null, onSaved }) => {
   const { exercises, addCycle, updateCycle, settings } = useWorkout();
   const blank = () => ({ name: "", members: [], rounds: CYCLE_DEFAULTS.rounds, rest_between: CYCLE_DEFAULTS.rest_between, rest_after: CYCLE_DEFAULTS.rest_after });
   const fromCycle = (c) => ({
@@ -60,10 +61,12 @@ export const CycleEditor = ({ open, onClose, cycle = null }) => {
     };
     const ok = cycle ? await updateCycle(cycle.id, payload) : await addCycle(payload);
     setSaving(false);
-    if (ok) onClose();
+    if (ok) {
+      onSaved?.(ok);
+      onClose();
+    }
   };
 
-  const unused = exercises.filter((e) => !draft.members.some((m) => m.exercise_id === String(e.id)));
 
   return (
     <Sheet
@@ -84,7 +87,7 @@ export const CycleEditor = ({ open, onClose, cycle = null }) => {
     >
       <div className="space-y-5">
         <p className="text-sm text-gray-dark">
-          Exercises done back to back, round after round (a superset or circuit). Each one gets its own weight here, the same every round. It never changes the exercise itself.
+          Exercises done back to back, round after round. These weights are for this cycle only.
         </p>
         <div>
           <label htmlFor="cycle-name" className="block mb-1">
@@ -97,8 +100,8 @@ export const CycleEditor = ({ open, onClose, cycle = null }) => {
           <p className="font-semibold mb-2">
             Exercises <span className="text-gray-dark font-normal">({draft.members.length})</span>
           </p>
-          {draft.members.length < 2 && <p className="text-sm text-gray-dark mb-2">Add at least two. They run in this order every round; drag the grip to rearrange.</p>}
-          <ol className="space-y-2" aria-label="Exercises in this cycle">
+          {draft.members.length < 2 && <p className="text-sm text-gray-dark mb-2">Add at least two. Drag to reorder.</p>}
+          <ol className="space-y-1" aria-label="Exercises in this cycle">
             <SortableList ids={draft.members.map((m) => m.exercise_id)} onReorder={(ids) => set({ members: ids.map((id) => draft.members.find((m) => m.exercise_id === id)) })} getLabel={exName}>
               {(id, { itemProps, handle }) => {
                 const k = draft.members.findIndex((m) => m.exercise_id === id);
@@ -106,61 +109,57 @@ export const CycleEditor = ({ open, onClose, cycle = null }) => {
                 if (!m) return null;
                 const bad = m.reps !== "" && !parseRepTarget(m.reps);
                 return (
-                  <li {...itemProps} className="border border-gray rounded-md bg-white px-2 py-2">
-                    <div className="flex items-center gap-2">
+                  <li {...itemProps} className="border border-gray rounded-md bg-white">
+                    <div className="flex items-center gap-1.5 pl-1 pr-1 py-1">
                       {handle}
-                      <span className="w-6 h-6 rounded-full bg-gray-light text-xs font-semibold flex items-center justify-center shrink-0">{LETTERS[k]}</span>
-                      <span className="flex-1 min-w-0 font-medium text-sm truncate">{exName(id)}</span>
-                      <button type="button" onClick={() => set({ members: draft.members.filter((x) => x.exercise_id !== id) })} aria-label={`Remove ${exName(id)}`} className="p-1 rounded hover:bg-gray-light text-danger shrink-0">
+                      <span className="text-gray-dark text-xs w-4 text-right shrink-0 font-semibold">{LETTERS[k]}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm leading-5 truncate">{exName(id)}</p>
+                        <div className="flex items-center gap-1 text-xs text-gray-dark">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="any"
+                            aria-label={`${exName(id)} weight`}
+                            value={m.weight}
+                            onChange={(e) => editMember(id, { weight: e.target.value })}
+                            placeholder="BW"
+                            className="h-7 min-h-0 w-16 px-2 py-0 text-xs rounded-sm"
+                          />
+                          <span>{unitLabel(settings)} ×</span>
+                          <input
+                            inputMode="numeric"
+                            aria-label={`${exName(id)} reps`}
+                            value={m.reps}
+                            onChange={(e) => editMember(id, { reps: cleanRepTargetInput(e.target.value) })}
+                            placeholder="10-12"
+                            aria-invalid={bad || undefined}
+                            className={`h-7 min-h-0 w-16 px-2 py-0 text-xs rounded-sm ${bad ? "border-danger" : ""}`}
+                          />
+                          <span>reps</span>
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => set({ members: draft.members.filter((x) => x.exercise_id !== id) })} aria-label={`Remove ${exName(id)}`} className="shrink-0 p-1 rounded hover:bg-gray-light text-danger">
                         <X className="w-4 h-4" />
                       </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 mt-2 pl-8">
-                      <label className="text-xs text-gray-dark">
-                        Weight ({unitLabel(settings)})
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step="any"
-                          aria-label={`${exName(id)} weight`}
-                          value={m.weight}
-                          onChange={(e) => editMember(id, { weight: e.target.value })}
-                          placeholder="Bodyweight"
-                          className="w-full mt-0.5 input-sm px-2"
-                        />
-                      </label>
-                      <label className="text-xs text-gray-dark">
-                        Reps
-                        <input
-                          inputMode="numeric"
-                          aria-label={`${exName(id)} reps`}
-                          value={m.reps}
-                          onChange={(e) => editMember(id, { reps: cleanRepTargetInput(e.target.value) })}
-                          placeholder="e.g. 12 or 10-12"
-                          aria-invalid={bad || undefined}
-                          className={`w-full mt-0.5 input-sm px-2 ${bad ? "border-danger" : ""}`}
-                        />
-                      </label>
                     </div>
                   </li>
                 );
               }}
             </SortableList>
           </ol>
-          {draft.members.length < CYCLE_LIMITS.members && (
-            <select aria-label="Add an exercise to the cycle" value="" onChange={(e) => addMember(e.target.value)} className="w-full mt-2">
-              <option value="">+ Add an exercise…</option>
-              {unused.map((e) => (
-                <option key={e.id} value={String(e.id)}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
-          )}
           {repsInvalid && <p className="text-xs text-danger mt-1">Reps are a number (12) or a range (10-12).</p>}
         </div>
 
+        {draft.members.length < CYCLE_LIMITS.members && (
+          <ExercisePicker
+            entries={exercises}
+            excludeIds={draft.members.map((m) => m.exercise_id)}
+            onPick={(ex) => addMember(String(ex.id))}
+            searchLabel="Find an exercise to add to the cycle"
+          />
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <p className="mb-1 text-sm">Rounds</p>
@@ -221,7 +220,7 @@ const CycleCard = ({ entry, onEdit }) => {
         onClose={() => setConfirming(false)}
         onConfirm={() => deleteCycle(entry.id)}
         title={`Delete ${entry.name}?`}
-        message="It will be removed from any workouts that use it. The exercises themselves stay."
+        message="It's removed from your workouts. The exercises stay."
         confirmText="Delete cycle"
         cancelText="Keep it"
         danger
@@ -263,9 +262,8 @@ const CycleCard = ({ entry, onEdit }) => {
 };
 
 /** Exercises tab -> Cycles */
-const CycleList = () => {
+const CycleList = ({ editing, setEditing }) => {
   const { cycles, exercises, schemaStatus } = useWorkout();
-  const [editing, setEditing] = useState(null); // null | "new" | cycle entry
   if (!schemaStatus.cycles)
     return (
       <div className="card text-sm">
@@ -276,19 +274,13 @@ const CycleList = () => {
   return (
     <div className="space-y-3">
       <CycleEditor open={!!editing} onClose={() => setEditing(null)} cycle={editing && editing !== "new" ? editing : null} />
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-gray-dark">Two or more exercises back to back, round after round. Add one to a workout like an exercise.</p>
-        <button type="button" onClick={() => setEditing("new")} disabled={exercises.length < 2} className="btn btn-sm inline-flex items-center gap-2 shrink-0">
-          <Plus className="w-4 h-4" /> New cycle
-        </button>
-      </div>
       {cycles.map((c) => (
         <CycleCard key={c.id} entry={c} onEdit={() => setEditing(c)} />
       ))}
       {cycles.length === 0 && (
         <div className="card text-center py-8">
           <p className="text-gray-dark mb-1">No cycles yet.</p>
-          <p className="text-sm text-gray-dark">{exercises.length < 2 ? "Add at least two exercises first." : "Pair lateral raises with rear delt flies, or chain a few into a circuit."}</p>
+          <p className="text-sm text-gray-dark">{exercises.length < 2 ? "Add at least two exercises first." : "Pair two exercises, or chain a few."}</p>
         </div>
       )}
     </div>

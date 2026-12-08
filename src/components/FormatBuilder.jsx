@@ -136,7 +136,7 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
           </div>
         </div>
         <p className="text-xs text-gray-dark -mt-3">
-          {basis.help} This is the number you update as you get stronger — every set is a percentage of it.
+          {basis.help} Every set is a % of it.
         </p>
 
         <div>

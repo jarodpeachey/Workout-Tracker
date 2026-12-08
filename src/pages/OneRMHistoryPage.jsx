@@ -103,12 +103,12 @@ const OneRMHistoryPage = () => {
         </Link>
         <h2 className="mt-1">1RM history</h2>
         <p className="text-sm text-gray-dark mt-1">
-          Every new 1RM you save is logged automatically with the day you saved it. Add the days you actually hit your maxes, or fix an entry, and your Progress charts follow.
+          Every 1RM you save is logged here. Add past maxes or fix an entry.
         </p>
       </div>
 
       {options.length === 0 ? (
-        <p className="card text-sm">No exercises with a 1 rep max yet. Add a 1RM to an exercise and it shows up here.</p>
+        <p className="card text-sm">No exercises with a 1RM yet.</p>
       ) : (
         <>
           <div>
@@ -168,7 +168,7 @@ const OneRMHistoryPage = () => {
               />
               <span>
                 Also make this my current 1RM
-                <span className="block text-xs text-gray-dark">Your workouts calculate from the current 1RM. Leave off when filling in older maxes.</span>
+                <span className="block text-xs text-gray-dark">Leave off for older maxes.</span>
               </span>
             </label>
             <button className="btn btn-sm" disabled={busy || !value}>

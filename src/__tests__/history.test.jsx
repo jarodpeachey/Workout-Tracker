@@ -167,7 +167,7 @@ describe.skipIf(!hasSeed)("sets by muscle group (Progress page)", () => {
       expect(Math.abs(subSets - groupSets)).toBeLessThanOrEqual(2); // rounding of shared sets
     }
     expect(Math.abs(shares.reduce((a, b) => a + b, 0) - 100)).toBeLessThan(1);
-    expect(within(card).getByText(/counted from the workout plan/)).toBeTruthy();
+    expect(within(card).getByText(/estimated from the plan/)).toBeTruthy();
 
     // Warm-ups add sets
     fireEvent.click(within(card).getByRole("checkbox", { name: "Include warm-up sets" }));
