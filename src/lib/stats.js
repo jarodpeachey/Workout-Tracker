@@ -1,5 +1,6 @@
 import { estimateOneRM, toNumber, getPlanFor, BASES } from "./formats.js";
 import { restAfterSet } from "./rest.js";
+import { getCyclePlan } from "./cycles.js";
 
 /** Workout-completion stats (completed count, streaks, completion %) are hidden in the UI for now. Flip to bring them back. */
 export const SHOW_COMPLETION_STATS = false;
@@ -200,8 +201,12 @@ export const estimateWorkoutMinutes = (workout, exercises, ctx = {}) => {
   if (!workout) return 0;
   const items = [];
   for (const id of workout.exerciseIds || []) {
-    const ex = exercises.find((e) => e.id === id);
+    const ex = exercises.find((e) => e.id === id) || (ctx.cycles || []).find((c) => c.id === id);
     if (!ex) continue;
+    if (ex.isCycle) {
+      items.push({ exercise: ex, plan: getCyclePlan(ex, { rounding: ctx.rounding }).plan });
+      continue;
+    }
     const p = getPlanFor(ex, { workout, testConfig: ctx.settings?.oneRMTest, defaultWarmups: ctx.settings?.defaultWarmups, warmupScheme: ctx.settings?.warmupScheme, ...ctx });
     // A variation's own rest timer
     items.push({ exercise: p.effective || ex, plan: p.plan });
@@ -285,7 +290,7 @@ export const SET_RANGES = [
  * @param getPlan    (exercise, { workout }) -> { plan }
  * @returns { counts: { [category]: n }, total, workouts, estimated }
  */
-export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], exercises = [], getPlan, categoryOf, musclesOf = () => [], range = "all", includeWarmups = false, today = new Date() }) => {
+export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], exercises = [], cycles = [], getPlan, categoryOf, musclesOf = () => [], range = "all", includeWarmups = false, today = new Date() }) => {
   const days = SET_RANGES.find(([k]) => k === range)?.[2] ?? null;
   const todayKey = toKey(today);
   let fromKey = null;
@@ -333,6 +338,9 @@ export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], ex
     estimated++;
     for (const id of workout.exerciseIds || []) {
       const ex = exercises.find((e) => e.id === id);
+      // A cycle: each of its exercises, once per round
+      const cycle = ex ? null : cycles.find((c) => c.id === id);
+      if (cycle) for (const m of cycle.members || []) add(m.exercise, cycle.cycle?.rounds || 0);
       if (!ex) continue;
       add(ex, (getPlan(ex, { workout }).plan || []).filter((s) => keep(s.kind)).length);
     }

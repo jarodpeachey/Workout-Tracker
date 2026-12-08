@@ -47,4 +47,14 @@ describe("sanitize: rows from older / hand-edited / pre-migration data", () => {
     expect(sanitizeProfile({ id: "u1", settings: '{"units":"kg"}' }).settings).toEqual({ units: "kg" });
     expect(asWeight(0)).toBeNull();
   });
+
+  it("keeps each plan's own details (weight, rep target, rest) and the variation list", () => {
+    const ex = sanitizeExercise({
+      id: "l",
+      set_overrides: { _variations: [{ id: "standard" }], _vdata: { standard: { weight: 15, reps: "12-15" }, junk: 5 }, reverse: [{ pct: 40 }] },
+    });
+    expect(ex.set_overrides._vdata).toEqual({ standard: { weight: 15, reps: "12-15" } });
+    expect(ex.set_overrides._variations).toEqual([{ id: "standard" }]);
+    expect(ex.set_overrides.reverse).toEqual([{ pct: 40 }]);
+  });
 });

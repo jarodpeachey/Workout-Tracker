@@ -78,16 +78,17 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     });
   });
 
-  it("Advanced tab: add a set; warm-ups left out by the count show grayed out", async () => {
+  it("Advanced tab: add a set; the format's replaced warm-ups aren't listed", async () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
     // One fewer warm-up (Sets tab, same place as the table)
     fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
     fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
-    // 2 warm-ups come from the warm-up scheme, so the format's 3 are grayed out
-    await waitFor(() => expect(card.querySelectorAll('[data-set-row="dropped"]')).toHaveLength(3));
-    expect(within(card).getByLabelText("Unused warm-up 1 percent").disabled).toBe(true);
+    // 2 warm-ups come from the warm-up scheme; the format's own 3 aren't shown at all
+    await waitFor(() => expect(within(card).getByRole("group", { name: "Warm-up sets" }).textContent).toMatch(/2/));
+    expect(within(card).queryByText(/Warm-up · off|^Off$/)).toBeNull();
+    expect(within(card).queryByLabelText(/Unused warm-up/)).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Add set" }));
     expect(card.querySelectorAll('[data-set-row="added"]')).toHaveLength(1);
     await waitFor(

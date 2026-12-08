@@ -23,7 +23,7 @@ const readJSON = (k, fallback) => {
  * Re-reads on every route change and every 30 seconds.
  */
 export const useActiveWorkout = () => {
-  const { schedule, workouts, exercises, profileData, getPlan, startedAtFor, settings } = useWorkout();
+  const { schedule, workouts, exercises, findEntry, profileData, getPlan, startedAtFor, settings } = useWorkout();
   const location = useLocation();
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -52,20 +52,20 @@ export const useActiveWorkout = () => {
     let doneCount = 0;
     let next = null;
     for (const id of ids) {
-      const exercise = exercises.find((e) => e.id === id);
+      const exercise = findEntry(id);
       if (!exercise) continue;
       const { plan } = getPlan(exercise, { workout, deload: !!entry.deload });
       plan.forEach((set, i) => {
         total += 1;
         if (done[`${id}-${i}`]) doneCount += 1;
-        else if (!next) next = { exercise, set, i };
+        else if (!next) next = { exercise: set.memberExercise || exercise, set, i };
       });
     }
     const startedAt = startedAtFor?.(key);
     const minutes = startedAt ? Math.max(0, Math.round((Date.now() - new Date(startedAt).getTime()) / 60000)) : null;
     return { key, workout, total, doneCount, next, minutes, settings };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schedule, workouts, exercises, getPlan, startedAtFor, profileData?.timezone, location.pathname, tick]);
+  }, [schedule, workouts, exercises, findEntry, getPlan, startedAtFor, profileData?.timezone, location.pathname, tick]);
 };
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

@@ -34,7 +34,7 @@ const DEFAULTS = {
   formats: () => ({ progression: {} }),
 };
 
-const TABLES = ["profiles", "exercises", "workouts", "schedules", "formats", "lift_history", "subscriptions", "workout_sessions", "app_theme", "app_admins"];
+const TABLES = ["profiles", "exercises", "workouts", "schedules", "formats", "lift_history", "subscriptions", "workout_sessions", "app_theme", "app_admins", "cycles"];
 
 const uuid = () =>
   globalThis.crypto?.randomUUID

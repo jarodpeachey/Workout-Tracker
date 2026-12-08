@@ -211,8 +211,6 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
   const shownIndex = [];
   counted.sets.forEach((_, i) => shownIndex.push(rows[i]?.skip ? null : shownIndex.filter((x) => x !== null).length));
   const shownCount = shownIndex.filter((x) => x !== null).length;
-  // Warm-ups the format has but the warm-up count leaves out: shown grayed, not done anywhere
-  const dropped = counted.schemeWarmups ? format.sets.slice(0, have) : shift > 0 ? format.sets.slice(0, shift) : [];
 
   return (
     <div className="space-y-3">
@@ -254,27 +252,6 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
             </tr>
           </thead>
           <tbody>
-            {/* Left out by the warm-up count (Basics): kept here so you can see them, not done anywhere */}
-            {dropped.map((set, j) => (
-              <tr key={`dropped-${j}`} className="border-t border-gray-light opacity-40" data-set-row="dropped" title="Not done: the warm-up count in Basics leaves this warm-up out">
-                <td className="py-1.5 pr-2 whitespace-nowrap">
-                  –<span className="ml-1.5 text-[10px] uppercase tracking-wider text-gray-dark">
-                    <span className="sm:hidden">Off</span>
-                    <span className="hidden sm:inline">Warm-up · off</span>
-                  </span>
-                </td>
-                <td className="py-1.5 pr-2">
-                  <input aria-label={`Unused warm-up ${j + 1} reps`} value={saved[j]?.reps ?? set.reps ?? ""} disabled className="w-[4.25rem] sm:w-20 input-sm px-2" />
-                </td>
-                {basis.field && (
-                  <td className="py-1.5 pr-2">
-                    <input aria-label={`Unused warm-up ${j + 1} percent`} value={saved[j]?.pct ?? set.pct} disabled className="w-[3.75rem] sm:w-20 input-sm px-2" />
-                  </td>
-                )}
-                {basis.field && <td className="py-1.5 text-right text-xs text-gray-dark">Not done</td>}
-                <td />
-              </tr>
-            ))}
             {counted.sets.map((set, i) => {
               const fi = formatIndex(i);
               const ref = fi >= 0 ? format.sets[fi] : set;
@@ -420,7 +397,6 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-gray-dark">
           Change a % or a weight and the other follows. Highlighted = changed from {format.name}. Tap × to remove a set.
-          {dropped.length ? ` Grayed out: the format's own warm-ups that aren't done (your warm-up count or scheme replaces them).` : ""}
         </p>
         <button
           disabled={!changed}

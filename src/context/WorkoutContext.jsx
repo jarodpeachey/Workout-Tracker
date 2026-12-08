@@ -18,6 +18,7 @@ import { withDefaults } from "../lib/settings";
 import { getBig3Summary, scheduleDateOf } from "../lib/stats";
 import { getAccess } from "../lib/billing";
 import { byName } from "../lib/sort";
+import { sanitizeCycle, cycleEntry, getCyclePlan } from "../lib/cycles";
 import {
   cleanList,
   sanitizeExercise,
@@ -90,6 +91,7 @@ export const WorkoutProvider = ({ children }) => {
   const [workouts, setWorkouts] = useState([]);
   const [schedule, setSchedule] = useState({});
   const [customFormats, setCustomFormats] = useState([]);
+  const [cycles, setCycles] = useState([]);
   const [liftHistory, setLiftHistory] = useState([]);
   const [subscription, setSubscription] = useState(null);
   const [schemaStatus, setSchemaStatus] = useState({
@@ -102,6 +104,7 @@ export const WorkoutProvider = ({ children }) => {
     migration004: true,
     schedulesPerUser: true,
     startedAt: true, // schedules.started_at (migration 006)
+    cycles: true, // public.cycles (migration 011)
   });
   const [pendingCount, setPendingCount] = useState(0); // changes saved on this device, waiting for a migration
   // Migration columns the database doesn't have yet, per table (see pendingSync)
@@ -207,13 +210,14 @@ export const WorkoutProvider = ({ children }) => {
 
       // Load everything before rendering, so workouts never flash their
       // default format before custom formats arrive.
-      const [exRes, wkRes, schedRes, formatsRows, historyRows, subRows] = await Promise.all([
+      const [exRes, wkRes, schedRes, formatsRows, historyRows, subRows, cycleRows] = await Promise.all([
         supabase.from("exercises").select("*").eq("user_id", uid),
         supabase.from("workouts").select("*").eq("user_id", uid),
         supabase.from("schedules").select("*").eq("user_id", uid),
         loadOptional("formats", supabase.from("formats").select("*").eq("user_id", uid), "formats"),
         loadOptional("lift_history", supabase.from("lift_history").select("*").eq("user_id", uid), "history"),
         loadOptional("subscriptions", supabase.from("subscriptions").select("*").eq("user_id", uid), "subscriptions"),
+        loadOptional("cycles", supabase.from("cycles").select("*").eq("user_id", uid), "cycles"),
       ]);
       if (exRes.error || wkRes.error || schedRes.error) throw exRes.error || wkRes.error || schedRes.error;
 
@@ -238,6 +242,7 @@ export const WorkoutProvider = ({ children }) => {
         if (!prev || (r.completed && !prev.completed) || (!prev.completed && String(r.created_at) > String(prev.created_at))) schedObj[r.date] = r;
       });
       setCustomFormats(cleanList(formatsRows, sanitizeFormatRow).map(normalizeFormat));
+      setCycles(cleanList(cycleRows, sanitizeCycle));
       setLiftHistory(cleanList(historyRows, sanitizeHistory));
       setSubscription(subRows[0] || null);
       setExercises(exRows);
@@ -527,6 +532,10 @@ export const WorkoutProvider = ({ children }) => {
       delete overrides[id];
       updateWorkout(w.id, { exerciseIds: w.exerciseIds.filter((x) => x !== id), format_overrides: overrides }, { silent: true });
     }
+    // ...and from any cycles it was in
+    for (const c of cycles.filter((c) => c.members.some((m) => m.exercise_id === String(id)))) {
+      updateCycle(c.id, { members: c.members.filter((m) => m.exercise_id !== String(id)) }, { silent: true });
+    }
     toast.success("Exercise deleted");
   };
 
@@ -578,6 +587,70 @@ export const WorkoutProvider = ({ children }) => {
     setWorkouts((prev) => prev.filter((w) => w.id !== id));
     setSchedule((prev) => Object.fromEntries(Object.entries(prev).filter(([, r]) => r?.workout_id !== id)));
     toast.success("Workout deleted");
+  };
+
+  // ---------------------------------------------------------------------------
+  // Cycles (migration 011): exercises done back to back, round after round
+  // ---------------------------------------------------------------------------
+  const cycleColumns = (c) => ({
+    name: String(c.name ?? "").trim().slice(0, 60) || "Untitled cycle",
+    members: (c.members || []).map((m) => ({ exercise_id: String(m.exercise_id), weight: toNumber(m.weight) > 0 ? toNumber(m.weight) : null, reps: m.reps === "" || m.reps === undefined ? null : m.reps })),
+    rounds: c.rounds,
+    rest_between: c.rest_between,
+    rest_after: c.rest_after,
+  });
+  const cyclesNeedUpdate = () => toast.error("Cycles need database update 011");
+
+  const addCycle = async (cycle) => {
+    if (!schemaStatus.cycles) return cyclesNeedUpdate(), null;
+    const payload = { user_id: requireUserId(), ...cycleColumns(cycle) };
+    const { data, error } = await supabase.from("cycles").insert([payload]).select().single();
+    if (error) {
+      console.error("addCycle", error);
+      if (isMissingSchemaError(error)) {
+        setSchemaStatus((s) => ({ ...s, cycles: false }));
+        cyclesNeedUpdate();
+      } else toast.error("Couldn't save cycle");
+      return null;
+    }
+    const row = sanitizeCycle(data);
+    setCycles((prev) => [...prev, row]);
+    toast.success("Cycle created");
+    return row;
+  };
+
+  const updateCycle = async (id, patch, { silent = false } = {}) => {
+    const before = cycles.find((c) => c.id === id);
+    if (!before) return false;
+    const next = sanitizeCycle({ ...before, ...patch });
+    setCycles((prev) => prev.map((c) => (c.id === id ? next : c)));
+    const cols = cycleColumns(next);
+    const payload = Object.fromEntries(Object.keys(patch).filter((k) => k in cols).map((k) => [k, cols[k]]));
+    const { error } = await supabase.from("cycles").update({ ...payload, updated_at: new Date().toISOString() }).match({ id: String(id), user_id: requireUserId() });
+    if (error) {
+      console.error("updateCycle", error);
+      toast.error("Couldn't save cycle");
+      setCycles((prev) => prev.map((c) => (c.id === id ? before : c)));
+      return false;
+    }
+    if (!silent) toast.success("Cycle updated");
+    return true;
+  };
+
+  const deleteCycle = async (id) => {
+    const { error } = await supabase.from("cycles").delete().match({ id: String(id), user_id: requireUserId() });
+    if (error) {
+      console.error("deleteCycle", error);
+      toast.error("Couldn't delete cycle");
+      return false;
+    }
+    setCycles((prev) => prev.filter((c) => c.id !== id));
+    // Take it out of any workouts that had it
+    for (const w of workouts.filter((w) => (w.exerciseIds || []).includes(id))) {
+      updateWorkout(w.id, { exerciseIds: w.exerciseIds.filter((x) => x !== id) }, { silent: true });
+    }
+    toast.success("Cycle deleted");
+    return true;
   };
 
   // ---------------------------------------------------------------------------
@@ -810,8 +883,17 @@ export const WorkoutProvider = ({ children }) => {
   // ---------------------------------------------------------------------------
   const getPlan = useCallback(
     (exercise, { workout = null, deload = false } = {}) =>
-      getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups, warmupScheme: settings.warmupScheme }),
+      exercise?.isCycle
+        ? getCyclePlan(exercise, { rounding: settings.rounding, deload, deloadPct: settings.deloadPct })
+        : getPlanFor(exercise, { workout, customFormats, rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups, warmupScheme: settings.warmupScheme }),
     [customFormats, settings.rounding, settings.oneRMTest, settings.deloadPct, settings.defaultWarmups, settings.warmupScheme]
+  );
+
+  // A workout's entries are exercises or cycles (a cycle looks like an exercise with isCycle)
+  const cycleEntries = useMemo(() => byName(cycles).map((c) => cycleEntry(c, exercises)), [cycles, exercises]);
+  const findEntry = useCallback(
+    (id) => exercises.find((e) => e.id === id) || cycleEntries.find((c) => c.id === id) || null,
+    [exercises, cycleEntries]
   );
 
   // Everything the UI lists is alphabetical. (A workout's own exercise order and
@@ -861,6 +943,11 @@ export const WorkoutProvider = ({ children }) => {
         workoutsLoading,
         schedule,
         customFormats: sortedFormats,
+        cycles: cycleEntries,
+        findEntry,
+        addCycle,
+        updateCycle,
+        deleteCycle,
         liftHistory,
         addOneRMEntry,
         updateOneRMEntry,

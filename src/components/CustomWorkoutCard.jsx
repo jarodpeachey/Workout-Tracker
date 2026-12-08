@@ -9,10 +9,10 @@ import { estimateWorkoutMinutes, formatDuration } from "../lib/stats";
 const CustomWorkoutCard = ({ workout }) => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [editing, setEditing] = useState(false);
-  const { exercises, customFormats, settings, deleteWorkout, addWorkout, getPlan } = useWorkout();
+  const { exercises, cycles, findEntry, customFormats, settings, deleteWorkout, addWorkout, getPlan } = useWorkout();
 
-  const items = (workout.exerciseIds || []).map((id) => exercises.find((e) => e.id === id)).filter(Boolean);
-  const minutes = estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings });
+  const items = (workout.exerciseIds || []).map((id) => findEntry(id)).filter(Boolean);
+  const minutes = estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, cycles });
 
   const duplicate = () =>
     addWorkout({
@@ -66,6 +66,18 @@ const CustomWorkoutCard = ({ workout }) => {
 
       <ol className="mt-3 space-y-1">
         {items.map((it, i) => {
+          if (it.isCycle)
+            return (
+              <li key={it.id} className="flex justify-between gap-3 text-sm">
+                <span>
+                  <span className="text-gray-dark mr-2">{i + 1}.</span>
+                  {it.name}
+                </span>
+                <span className="text-right text-gray-dark">
+                  Cycle · {it.cycle.rounds} round{it.cycle.rounds === 1 ? "" : "s"}
+                </span>
+              </li>
+            );
           const overrideId = getWorkoutOverrideId(it, workout);
           const f = findFormat(overrideId || getExerciseFormatId(it), customFormats);
           return (
