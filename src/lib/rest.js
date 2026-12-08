@@ -17,7 +17,7 @@ export const REST_TIMERS = {
 };
 export const TIMER_ORDER = ["light", "medium", "heavy"];
 
-export const REST_TIER_LABELS = { warmup: "Warm-up rest", light: "Light rest", medium: "Medium rest", heavy: "Heavy rest" };
+export const REST_TIER_LABELS = { warmup: "Warm-up rest", light: "Light rest", medium: "Medium rest", heavy: "Heavy rest", cycle: "Cycle rest" };
 
 // Defaults: warm-up 0:45, light 1:15, medium 3:00, heavy 5:00
 export const DEFAULT_REST = { warmup: 45, light: 75, medium: 180, heavy: 300 };
@@ -82,6 +82,8 @@ export const isFullRestAfterWarmup = (exercise, settings, big3Ids = []) => {
 export const restAfterSet = (exercise, set, settings, { nextSet = null, fullRest = false } = {}) => {
   const secs = restSecondsFromSettings(settings);
   const row = typeof set === "string" ? { kind: set } : set || {};
+  // A cycle's set carries its own rest (between exercises, or after the round)
+  if (row.restSeconds !== undefined && row.restSeconds !== null) return { timer: "cycle", seconds: Math.max(0, Number(row.restSeconds) || 0) };
   let timer;
   if (row.kind === "warmup" && fullRest && nextSet && nextSet.kind !== "warmup") timer = getRestTimer(exercise);
   else if (row.kind === "warmup") timer = "warmup";

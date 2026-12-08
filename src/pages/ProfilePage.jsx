@@ -22,7 +22,7 @@ const Tile = ({ icon: Icon, label, value, sub }) => (
 );
 
 const ProfilePage = () => {
-  const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser, getPlan, startedAtFor } = useWorkout();
+  const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser, getPlan, startedAtFor, cycles } = useWorkout();
   const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
   const [selectedId, setSelectedId] = useState(null);
   const [sessions, setSessions] = useState({});
@@ -92,8 +92,8 @@ const ProfilePage = () => {
     }
   };
   const setsByCategory = useMemo(
-    () => countSetsByCategory({ schedule, sessions, workouts, exercises, getPlan, categoryOf: getExerciseCategory, musclesOf: getExerciseMuscles, range: setRange, includeWarmups: withWarmups }),
-    [schedule, sessions, workouts, exercises, getPlan, setRange, withWarmups]
+    () => countSetsByCategory({ schedule, sessions, workouts, exercises, cycles, getPlan, categoryOf: getExerciseCategory, musclesOf: getExerciseMuscles, range: setRange, includeWarmups: withWarmups }),
+    [schedule, sessions, workouts, exercises, cycles, getPlan, setRange, withWarmups]
   );
 
   // Time training (same range as the sets chart)

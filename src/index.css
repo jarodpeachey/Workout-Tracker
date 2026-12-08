@@ -723,6 +723,12 @@ input[type="checkbox"].set-check {
 .ex-complete-fill {
   background-color: rgb(var(--c-success) / 0.08);
 }
+/* Anything on a solid green "done" fill reads in white, headings included
+   (they set their own colour, so they don't inherit it) */
+[style*="--complete-bg"],
+[style*="--complete-bg"] :is(h1, h2, h3, h4, h5, h6, p, span) {
+  color: #fff;
+}
 /* Past day, exercise not finished: red counterparts */
 .ex-missed {
   border-color: rgb(var(--c-danger) / 0.55) !important;

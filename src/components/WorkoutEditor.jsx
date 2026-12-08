@@ -10,9 +10,10 @@ import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 
 /** Create or edit a workout template. Pass `workout` to edit. */
 const WorkoutEditor = ({ open, onClose, workout = null }) => {
-  const { exercises, workouts, customFormats, addWorkout, updateWorkout } = useWorkout();
+  const { exercises, cycles, findEntry, workouts, customFormats, addWorkout, updateWorkout } = useWorkout();
   const [name, setName] = useState(workout?.name || "");
-  const [selected, setSelected] = useState(() => (workout?.exerciseIds || []).filter((id) => exercises.some((e) => e.id === id)));
+  // Exercises and cycles (a cycle goes in a workout like an exercise)
+  const [selected, setSelected] = useState(() => (workout?.exerciseIds || []).filter((id) => findEntry(id)));
   // Existing overrides, including legacy bench_variant ones, become explicit.
   // 1RM tests are per exercise; an older whole-workout "1RM test day" becomes a
   // test on every exercise that can be tested (same result as before).
@@ -48,19 +49,21 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const groupOf = (e) => (e.isCycle ? "Cycles" : getExerciseCategory(e));
   const available = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return exercises
+    return [...exercises, ...cycles.filter((c) => c.members.length >= 2)]
       .filter((e) => !selected.includes(e.id))
-      .filter((e) => !category || getExerciseCategory(e) === category)
-      .filter((e) => !q || e.name.toLowerCase().includes(q) || getExerciseCategory(e).toLowerCase().includes(q))
+      .filter((e) => !category || groupOf(e) === category)
+      .filter((e) => !q || e.name.toLowerCase().includes(q) || groupOf(e).toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-  }, [exercises, selected, query, category]);
-  // Filter chips: only the groups you have exercises in
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exercises, cycles, selected, query, category]);
+  // Filter chips: only the groups you have exercises in (and Cycles, if you have any)
   const categories = useMemo(() => {
     const present = new Set(exercises.map(getExerciseCategory));
-    return [...CATEGORIES, "Other"].filter((c) => present.has(c));
-  }, [exercises]);
+    return [...[...CATEGORIES, "Other"].filter((c) => present.has(c)), ...(cycles.some((c) => c.members.length >= 2) ? ["Cycles"] : [])];
+  }, [exercises, cycles]);
 
   const remove = (id) => {
     setSelected((s) => s.filter((x) => x !== id));
@@ -120,11 +123,29 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           </p>
           {selected.length === 0 && <p className="text-sm text-gray-dark mb-2">Pick exercises below. They'll run in this order — drag the grip to rearrange.</p>}
           <ol className="space-y-1" data-tour="wk-selected">
-            <SortableList ids={selected} onReorder={setSelected} getLabel={(id) => exercises.find((e) => e.id === id)?.name || "exercise"}>
+            <SortableList ids={selected} onReorder={setSelected} getLabel={(id) => findEntry(id)?.name || "exercise"}>
             {(id, { itemProps, handle }) => {
               const i = selected.indexOf(id);
-              const ex = exercises.find((e) => e.id === id);
+              const ex = findEntry(id);
               if (!ex) return null;
+              if (ex.isCycle)
+                return (
+                  <li {...itemProps} className="border border-gray rounded-md bg-white">
+                    <div className="flex items-center gap-1.5 pl-1 pr-1 py-1">
+                      {handle}
+                      <span className="text-gray-dark text-xs w-4 text-right shrink-0">{i + 1}.</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm leading-5 truncate">{ex.name}</p>
+                        <p className="text-xs leading-4 truncate text-gray-dark">
+                          Cycle · {ex.cycle.rounds} round{ex.cycle.rounds === 1 ? "" : "s"} · {ex.members.map((m) => m.exercise.name).join(" + ")}
+                        </p>
+                      </div>
+                      <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded hover:bg-gray-light text-danger">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </li>
+                );
               const own = findFormat(getExerciseFormatId(ex), customFormats);
               const override = overrides[id] ? findFormat(overrides[id], customFormats) : null;
               const testable = canTestOneRM(override || own, ex);
@@ -210,7 +231,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
             {available.map((ex) => (
               <button key={ex.id} onClick={() => setSelected((s) => [...s, ex.id])} className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-gray-light">
                 <span>
-                  {ex.name} <span className="text-xs text-gray-dark">· {getExerciseCategory(ex)}</span>
+                  {ex.name} <span className="text-xs text-gray-dark">· {ex.isCycle ? `Cycle: ${ex.members.map((m) => m.exercise.name).join(" + ")}` : getExerciseCategory(ex)}</span>
                 </span>
                 <Plus className="w-4 h-4 text-primary" />
               </button>

@@ -582,7 +582,7 @@ const TABS = [
   ["setup", "Setup"],
 ];
 
-const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
+const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = null }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [tab, setTab] = useState("plan");
@@ -598,7 +598,8 @@ const ExerciseCard = ({ exercise, defaultExpanded = false }) => {
 
   // The default and every variation; the one picked above the tabs is the one being edited
   const formats = useMemo(() => formatsUsedBy(exercise, workouts, customFormats, settings.oneRMTest), [exercise, workouts, customFormats, settings.oneRMTest]);
-  const [editingId, setEditingId] = useState(null);
+  // Opened from a workout: start on the variation that workout uses
+  const [editingId, setEditingId] = useState(initialFormatId);
   const editing = formats.find((f) => String(f.id) === String(editingId)) || formats[0] || format;
   const editingIsDefault = !editing || canonicalFormatId(String(editing.id), customFormats) === own;
   const editingIsTest = editing?.id === ONE_RM_TEST_FORMAT.id;

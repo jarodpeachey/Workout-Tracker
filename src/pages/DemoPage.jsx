@@ -63,6 +63,8 @@ const DemoPage = () => {
     () => ({
       workouts: [WORKOUT],
       exercises,
+      cycles: [],
+      findEntry: (id) => exercises.find((e) => e.id === id) || null,
       schedule,
       settings,
       profileData: null,

@@ -31,7 +31,7 @@ const StatTile = ({ icon: Icon, label, value, sub }) => (
 const DashboardPage = () => {
   const active = useActiveWorkout(); // a workout already under way today
   const navigate = useNavigate();
-  const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser } = useWorkout();
+  const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser, cycles, findEntry } = useWorkout();
 
   const todayKey = getTodayLocalDate(profileData?.timezone);
   const today = schedule[todayKey];
@@ -40,7 +40,7 @@ const DashboardPage = () => {
   const week = useMemo(() => getWeekStrip(schedule, workouts), [schedule, workouts]);
   const nextUp = week.find((d) => !d.isToday && d.date > new Date() && d.workout);
   const minutes = todayWorkout
-    ? estimateWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding, settings })
+    ? estimateWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding, settings, cycles })
     : 0;
   const name = authUser?.email?.split("@")[0];
 
@@ -122,7 +122,7 @@ const DashboardPage = () => {
               <p className="text-xs uppercase tracking-wider text-gray-dark">Today</p>
               <h3 className="mt-1">{todayWorkout.name}</h3>
               <p className="text-sm text-gray-dark">
-                {(todayWorkout.exerciseIds || []).filter((id) => exercises.some((e) => e.id === id)).length} exercises
+                {(todayWorkout.exerciseIds || []).filter((id) => findEntry(id)).length} exercises
                 {minutes ? ` · ~${formatDuration(minutes)}` : ""}
                 {isOneRMTestWorkout(todayWorkout) ? " · includes 1RM test" : ""}
                 {today.deload ? " · Deload" : ""}

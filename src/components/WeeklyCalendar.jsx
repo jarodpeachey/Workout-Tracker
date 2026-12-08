@@ -13,7 +13,7 @@ const startOfDay = (d) => {
 };
 
 const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
-  const { workouts, schedule, setScheduleWorkout, profileData, exercises, customFormats, settings } = useWorkout();
+  const { workouts, schedule, setScheduleWorkout, profileData, exercises, cycles, customFormats, settings } = useWorkout();
   const [pickerDay, setPickerDay] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(null);
   const today = startOfDay(new Date());
@@ -97,7 +97,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 </p>
                 {workout && !done && !isPast && (
                   <p className="text-[11px] text-gray-dark">
-                    ~{formatDuration(estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, deload: !!entry?.deload }))}
+                    ~{formatDuration(estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, deload: !!entry?.deload, cycles }))}
                   </p>
                 )}
                 <p className="text-xs mt-0.5">

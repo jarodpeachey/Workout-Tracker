@@ -4,6 +4,7 @@ import { SET_KINDS, oneRMTestConfig } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import { keepScreenOn } from "../lib/native";
 import { estimateSecondsForItems, formatDuration } from "../lib/stats";
+import { setLabel } from "../lib/cycles";
 
 const prefersReducedMotion = () => {
   try {
@@ -233,9 +234,9 @@ const LiveWorkout = ({
                   <Scale className="w-3.5 h-3.5" /> Update weight
                 </button>
               )}
-              {onEditExercise && (
+              {onEditExercise && !current.exercise.isCycle && (
                 <button
-                  onClick={() => onEditExercise(current.exercise)}
+                  onClick={() => onEditExercise(current.exercise, String(current.format?.id ?? ""))}
                   aria-label={`Edit ${current.exercise.name}`}
                   className="text-xs rounded-full border border-gray px-3 py-1.5 hover:bg-gray-light inline-flex items-center gap-1"
                 >
@@ -328,7 +329,7 @@ const LiveWorkout = ({
                     const isActive = focus?.key === l.key;
                     const state = isActive ? "active" : done ? "done" : l.skip ? "skipped" : "upcoming";
                     // Only the next set to do (the one you're resting before, while a rest runs)
-                    const showPlates = !!onShowPlates && !locked && active?.key === l.key && isBarbell(it.exercise) && weightFor(l) > 0;
+                    const showPlates = !!onShowPlates && !locked && active?.key === l.key && isBarbell(set.memberExercise || it.exercise) && weightFor(l) > 0;
                     return (
                       <li key={l.key} ref={(el) => (lineRefs.current[l.key] = el)} aria-current={isActive ? "step" : undefined} data-tour={isActive ? "live-active" : undefined} className="relative">
                         <button
@@ -340,7 +341,7 @@ const LiveWorkout = ({
                             opacity: state === "active" ? 1 : state === "upcoming" ? 0.45 : 0.22,
                             transform: state === "active" ? "scale(1)" : "scale(0.94)",
                           }}
-                          aria-label={`Set ${i + 1}: ${setText(set, { weight: weightFor(l), basis: it.basis, settings })}${done ? ", done" : ""}`}
+                          aria-label={`${setLabel(set, i)}: ${setText(set, { weight: weightFor(l), basis: it.basis, settings })}${done ? ", done" : ""}`}
                         >
                           <span
                             className={`block font-semibold tracking-tight leading-tight ${state === "active" ? "text-gradient" : ""}`}
@@ -357,7 +358,7 @@ const LiveWorkout = ({
                             {done && <Check className="inline w-6 h-6 ml-2 -mt-1 text-success check-pop" aria-hidden />}
                           </span>
                           <span className={`block text-xs text-gray-dark mt-0.5 ${showPlates ? "pr-28" : ""}`}>
-                            Set {i + 1}
+                            {setLabel(set, i)}
                             {set.kind !== "work" ? ` · ${SET_KINDS[set.kind]?.label}` : ""}
                             {it.basis?.field && set.pct ? ` · ${set.pct}%` : ""}
                             {isAttempt(l) ? " · PR attempt" : ""}

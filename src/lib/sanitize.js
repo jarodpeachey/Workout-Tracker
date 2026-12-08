@@ -84,6 +84,10 @@ export const sanitizeExercise = (row) => {
       .filter(([, list]) => Array.isArray(list))
       .map(([fid, list]) => [fid, list.map((o) => (o && typeof o === "object" ? o : null))])
   );
+  // Each plan's own details (weight, rep target, rest, sets): { "<format id>": { ... } }
+  const details = asObject(overrides._vdata);
+  const cleanDetails = Object.fromEntries(Object.entries(details).filter(([, d]) => d && typeof d === "object" && !Array.isArray(d)));
+  if (Object.keys(cleanDetails).length) ex.set_overrides._vdata = cleanDetails;
   return ex;
 };
 

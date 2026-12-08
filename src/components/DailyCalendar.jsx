@@ -19,6 +19,7 @@ import LiveWorkout, { setText } from "./LiveWorkout";
 import SortableList from "./SortableList";
 import { useTour } from "./tour/TourProvider";
 import { restAfterSet, getRestTimer, restSecondsFromSettings, isFullRestAfterWarmup } from "../lib/rest";
+import { setLabel, cycleSummary } from "../lib/cycles";
 import { estimateSecondsForItems, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
 import { hapticTap } from "../lib/native";
 
@@ -45,6 +46,8 @@ const startOfDay = (d) => {
   x.setHours(0, 0, 0, 0);
   return x;
 };
+
+const clockText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** What the update-weight sheet calls the number: "1RM", or the plan's weight ("Bench 3x6-8 Weight"). */
 const rmLabel = (m) => (m.test || m.basis?.key === "oneRM" || !m.format ? (m.basis?.key === "oneRM" || m.test ? "1RM" : "weight") : planWeightLabel(m.format));
@@ -86,6 +89,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     updateSettings,
     startedAtFor,
     markWorkoutStarted,
+    findEntry,
   } = useWorkout();
 
   const date = weekDays[currentDayIndex];
@@ -112,6 +116,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const [rmModal, setRmModal] = useState(null); // { exercise, basis, value, test }
   const [plateFor, setPlateFor] = useState(null);
   const [editingId, setEditingId] = useState(null); // live view: edit an exercise without leaving
+  const [editingFormatId, setEditingFormatId] = useState(null); // ...on the variation this workout uses
   const [showComplete, setShowComplete] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [restRequest, setRestRequest] = useState(null);
@@ -125,7 +130,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const baseItems = useMemo(() => {
     if (!workout) return [];
     return (workout.exerciseIds || [])
-      .map((id) => exercises.find((e) => e.id === id))
+      .map((id) => findEntry(id))
       .filter(Boolean)
       .map((exercise) => {
         const it = { exercise, ...getPlan(exercise, { workout, deload: isDeload }) };
@@ -140,7 +145,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         });
         return { ...it, plan: [...it.plan, ...attempts] };
       });
-  }, [workout, exercises, getPlan, isDeload, moreAttempts, prIncrements]);
+  }, [workout, exercises, findEntry, getPlan, isDeload, moreAttempts, prIncrements]);
 
   useEffect(() => {
     if (isCompleted && workout) {
@@ -262,18 +267,22 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           fullRest: isFullRestAfterWarmup(item.exercise, settings, big3ExerciseIds(exercises, settings)),
         });
         const weight = upcoming.it.source === "test" && upcoming.j === upcoming.it.format.attemptIndex ? attemptWeight(upcoming.it.exercise) : null;
+        // A cycle with no rest between its exercises: straight on to the next one
+        if (!(seconds > 0)) return;
         setResting(true); // hold the live view on this set until rest is over
         setRestRequest({
           id: `${Date.now()}-${++restSeq}`, // unique even if two rests start in the same millisecond
           timer,
           seconds,
           next: {
-            exercise: upcoming.it.exercise.name,
-            set: `Set ${upcoming.j + 1} of ${upcoming.it.plan.length}${upcoming.set.kind !== "work" ? ` · ${SET_KINDS[upcoming.set.kind]?.label}` : ""}`,
+            exercise: upcoming.set.member || upcoming.it.exercise.name,
+            set: upcoming.set.member
+              ? `${upcoming.it.exercise.name} · round ${upcoming.set.round} of ${upcoming.set.rounds}`
+              : `Set ${upcoming.j + 1} of ${upcoming.it.plan.length}${upcoming.set.kind !== "work" ? ` · ${SET_KINDS[upcoming.set.kind]?.label}` : ""}`,
             detail: setText(upcoming.set, { weight, basis: upcoming.it.basis, settings }),
-            note: upcoming.it !== item ? "New exercise" : null,
+            note: upcoming.it !== item ? "New exercise" : upcoming.set.memberId && upcoming.set.memberId !== item.plan[i]?.memberId ? "Next in the cycle" : null,
             weight: weight ?? upcoming.set.weight ?? null,
-            barbell: isBarbellExercise(upcoming.it.exercise, settings),
+            barbell: isBarbellExercise(upcoming.set.memberExercise || upcoming.it.exercise, settings),
           },
         });
       }
@@ -330,12 +339,19 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       saveSession(
         key,
         workout,
-        items.map(({ exercise, format, plan }) => ({
-          exercise_id: exercise.id,
-          name: exercise.name,
-          format: format.name,
-          sets: plan.map((s, i) => ({ reps: s.reps, weight: s.weight, kind: s.kind, done: !!completedSets[`${exercise.id}-${i}`] })),
-        }))
+        items.flatMap(({ exercise, format, plan }) => {
+          const sets = plan.map((s, i) => ({ reps: s.reps, weight: s.weight, kind: s.kind, done: !!completedSets[`${exercise.id}-${i}`], memberId: s.memberId }));
+          // A cycle is saved as each of its exercises, so history and set counts see them
+          if (exercise.isCycle)
+            return exercise.members.map((m) => ({
+              exercise_id: m.exercise.id,
+              name: m.exercise.name,
+              format: `Cycle: ${exercise.name}`,
+              cycle_id: exercise.id,
+              sets: sets.filter((s) => s.memberId === String(m.exercise.id)).map(({ memberId, ...s }) => s),
+            }));
+          return [{ exercise_id: exercise.id, name: exercise.name, format: format.name, sets: sets.map(({ memberId, ...s }) => s) }];
+        })
       );
       toast.success("Workout complete 💪");
     } else {
@@ -434,7 +450,10 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           onToggle={toggleSet}
           onClose={() => setLive(false)}
           onUpdateWeight={openUpdateWeight}
-          onEditExercise={(ex) => setEditingId(ex.id)}
+          onEditExercise={(ex, formatId) => {
+            setEditingFormatId(formatId || null);
+            setEditingId(ex.id);
+          }}
           onShowPlates={setPlateFor}
           isBarbell={(ex) => isBarbellExercise(ex, settings)}
           attemptWeight={attemptWeight}
@@ -492,7 +511,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           </button>
         }
       >
-        {editingId && exercises.find((e) => e.id === editingId) && <ExerciseCard exercise={exercises.find((e) => e.id === editingId)} defaultExpanded />}
+        {editingId && exercises.find((e) => e.id === editingId) && <ExerciseCard key={`${editingId}-${editingFormatId}`} exercise={exercises.find((e) => e.id === editingId)} defaultExpanded initialFormatId={editingFormatId} />}
       </Sheet>
       <Sheet open={plateFor !== null} onClose={() => setPlateFor(null)} title={plateFor !== null ? `Load ${formatWeight(plateFor, settings)}` : ""}>
         {plateFor !== null && <PlateCalculator weight={plateFor} />}
@@ -692,9 +711,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     {done ? <CheckCircle2 className="w-5 h-5" /> : prog.done || prog.total}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h5 className="text-lg leading-tight line-clamp-2 break-words">{exercise.name}</h5>
+                    <h5 className={`text-lg leading-tight line-clamp-2 break-words ${solid ? "text-white" : ""}`}>{exercise.name}</h5>
                     <span className={`block text-xs truncate ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
-                      {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : format.name}
+                      {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : exercise.isCycle ? (cycleSummary(exercise) === exercise.name ? format.name : `${cycleSummary(exercise)} · ${format.name.replace("Cycle · ", "")}`) : format.name}
                       {!isTest && basis.field && basisValue !== null ? ` · ${basis.key === "oneRM" ? "1RM " : ""}${formatWeight(basisValue, settings)}` : ""}
                     </span>
                   </div>
@@ -723,7 +742,12 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 {open && (
                 <div id={bodyId} className={`px-4 pt-3 pb-4 ${review ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
                 <div className="flex items-center justify-between gap-3 mb-2">
-                  {(() => {
+                  {exercise.isCycle ? (
+                    <p className="text-[11px] text-gray-dark">
+                      {exercise.cycle.rest_between ? `Rest ${clockText(exercise.cycle.rest_between)} between exercises · ` : "No rest between exercises · "}
+                      {clockText(exercise.cycle.rest_after)} after each round
+                    </p>
+                  ) : (() => {
                     const t = getRestTimer(effective || exercise);
                     const s = restSecondsFromSettings(settings)[t];
                     return (
@@ -793,7 +817,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                           />
                           <span className={`flex-1 flex items-center justify-between gap-2 py-1.5 ${checked ? "line-through opacity-50" : ""}`}>
                             <span className="flex items-center gap-2">
-                              Set {i + 1}
+                              {setLabel(set, i)}
                               {set.kind !== "work" && (
                                 <span className={`text-[10px] uppercase tracking-wider rounded px-1 no-underline ${i === topSetIndex ? "bg-primary/10 text-primary" : "bg-gray-light text-gray-dark"}`}>
                                   {SET_KINDS[set.kind]?.label}
@@ -801,7 +825,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                               )}
                             </span>
                             <span className="font-medium text-right">
-                              {weight !== null && weight !== undefined && !isBarbellExercise(exercise, settings) ? (
+                              {weight !== null && weight !== undefined && !isBarbellExercise(set.memberExercise || exercise, settings) ? (
                                 formatWeight(weight, settings)
                               ) : weight !== null && weight !== undefined ? (
                                 <button
