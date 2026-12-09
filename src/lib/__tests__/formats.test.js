@@ -146,7 +146,7 @@ describe("custom formats", () => {
 
   it("summarizes", () => {
     const topset = findFormat("legacy:topset");
-    expect(summarizeFormat(topset)).toBe("3 warm-ups · 1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%");
+    expect(summarizeFormat(topset)).toBe("1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%");
     expect(summarizeFormat(BUILT_IN_FORMATS.find((f) => f.id === "standard"))).toBe("3 sets");
   });
 });

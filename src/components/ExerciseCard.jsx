@@ -7,7 +7,6 @@ import WeightInput from "./WeightInput";
 import PlanPreview from "./PlanPreview";
 import RestTimerPicker from "./RestTimerPicker";
 import SetOverridesEditor from "./SetOverridesEditor";
-import WarmupPicker from "./WarmupPicker";
 import Stepper from "./Stepper";
 import {
   BASES,
@@ -40,8 +39,7 @@ import {
 import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
 import { guessBarbell, isBarbellExercise } from "../lib/barbell";
-import { isFullRestAfterWarmup, fullRestPolicyDefault, REST_TIER_LABELS, getRestTimer, TIMER_ORDER } from "../lib/rest";
-import { big3ExerciseIds } from "../lib/stats";
+import { getRestTimer, TIMER_ORDER } from "../lib/rest";
 
 /*
  * One exercise on the Exercises page. Collapsed: name, format, muscles, max.
@@ -233,31 +231,6 @@ const BarbellToggle = ({ exercise }) => {
       onChange={save}
       auto={!chosen}
       autoValue={guessBarbell(exercise.name)}
-      onReset={() => save(null)}
-    />
-  );
-};
-
-/** Rest the full working rest after the last warm-up (default on for the Big 3). */
-const FullRestToggle = ({ exercise }) => {
-  const { settings, updateSettings, exercises } = useWorkout();
-  const big3 = big3ExerciseIds(exercises, settings);
-  const chosen = typeof settings?.fullRestAfterWarmup?.[exercise.id] === "boolean";
-  const save = (value) => {
-    const next = { ...(settings.fullRestAfterWarmup || {}) };
-    if (value === null) delete next[exercise.id];
-    else next[exercise.id] = value;
-    updateSettings({ fullRestAfterWarmup: next }, { silent: true });
-  };
-  const tier = REST_TIER_LABELS[getRestTimer(exercise)]?.toLowerCase() || "working rest";
-  return (
-    <SwitchRow
-      label="Full rest after the last warm-up"
-      description={`Rest the full ${tier} before your first working set.`}
-      checked={isFullRestAfterWarmup(exercise, settings, big3)}
-      onChange={save}
-      auto={!chosen}
-      autoValue={fullRestPolicyDefault(exercise, settings, big3)}
       onReset={() => save(null)}
     />
   );
@@ -752,7 +725,6 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                     <SetOverridesEditor
                       exercise={exercise}
                       formatId={formats.length > 1 ? String(editing.id) : null}
-                      beforeTable={<WarmupPicker format={editingIsTest ? format : editing || format} value={exercise.warmup_sets} onChange={(n) => updateExerciseFields(exercise.id, { warmup_sets: n })} />}
                     />
                   </Block>
                 </>
@@ -804,7 +776,6 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                   </Block>
                   <Block title="Options">
                     <BarbellToggle exercise={exercise} />
-                    <FullRestToggle exercise={exercise} />
                   </Block>
                   <Block>
                     <button

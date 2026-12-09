@@ -77,38 +77,38 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /start workout/i }, { timeout: 4000 }));
     const live = await screen.findByRole("dialog", { name: "Monday — live workout" }, { timeout: 4000 });
     expect(within(live).getByRole("heading", { name: "Squat" })).toBeTruthy();
-    // Active line = first warm-up
+    // Active line = the first set (no warm-up sets: people warm up on their own)
     const active = within(live).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step");
-    expect(active.textContent).toMatch(/80 lbs × 10/);
+    expect(active.textContent).toMatch(/220 lbs × 3/);
 
     fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
-    const rest = await screen.findByRole("dialog", { name: "Warm-up rest" });
+    const rest = await screen.findByRole("dialog", { name: "Heavy rest" });
     expect(within(rest).getByText("Up next")).toBeTruthy();
     expect(within(rest).getByText("Squat")).toBeTruthy();
-    expect(within(rest).getByText(/Set 2 of 7 · Warm-up/)).toBeTruthy();
-    expect(rest.querySelector("[data-up-next]").textContent).toMatch(/135 lbs\s*× 10/);
-    expect(within(rest).getByRole("timer").textContent).toMatch(/0:4[45]/);
+    expect(within(rest).getByText(/Set 2 of 4 · Back-off/)).toBeTruthy();
+    expect(rest.querySelector("[data-up-next]").textContent).toMatch(/200 lbs\s*× 6/);
+    expect(within(rest).getByRole("timer").textContent).toMatch(/\d:\d\d/);
 
     // While resting, the view stays on the set just finished (checked off)…
     const focused = () => within(live).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step");
-    expect(focused().textContent).toMatch(/80 lbs × 10/);
+    expect(focused().textContent).toMatch(/220 lbs × 3/);
     expect(focused().querySelector("button").getAttribute("aria-label")).toMatch(/, done$/);
     expect(JSON.parse(localStorage.getItem("workout-2026-11-30-8e024dd8-e6c9-4d78-9c78-ef1555088d9c"))["e0f1e92c-fb1b-41ec-8097-f5376d641dac-0"]).toBe(true);
 
     // Minimize to a pill, then skip
     fireEvent.click(within(rest).getByRole("button", { name: "Minimize rest timer" }));
     // …and scrolls on to the next set once the full-screen rest is out of the way
-    await waitFor(() => expect(focused().textContent).toMatch(/135 lbs × 10/));
-    const pill = screen.getByRole("timer", { name: /Warm-up rest/ });
+    await waitFor(() => expect(focused().textContent).toMatch(/200 lbs × 6/));
+    const pill = screen.getByRole("timer", { name: /Heavy rest/ });
     fireEvent.click(within(pill.parentElement).getByRole("button", { name: "Dismiss rest timer" }));
-    expect(screen.queryByRole("timer", { name: /Warm-up rest/ })).toBeNull();
+    expect(screen.queryByRole("timer", { name: /Heavy rest/ })).toBeNull();
   });
 
   it("heavy triple gets heavy rest; Update weight works from the live view", async () => {
     renderAt("/schedule?view=daily&live=1");
     const live = await screen.findByRole("dialog", { name: "Monday — live workout" }, { timeout: 4000 });
-    // Complete the 3 Squat warm-ups, then the 220 x 3 top set
-    for (let i = 0; i < 4; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    // Complete the 220 x 3 top set (the first set: no warm-ups)
+    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
     expect(await screen.findByRole("dialog", { name: "Heavy rest" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
 
@@ -125,20 +125,6 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(screen.getByText(/done ≈/)).toBeTruthy();
     await openExercise("Leg Extension");
     expect(screen.getByRole("button", { name: "Update weight for Leg Extension" })).toBeTruthy();
-  });
-
-  it("warm-up sets can be customized per exercise", async () => {
-    renderAt("/exercises");
-    const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
-    fireEvent.click(within(card).getByRole("button", { expanded: false }));
-    fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
-    const group = within(card).getByRole("group", { name: "Warm-up sets" });
-    expect(within(group).getByText("3")).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
-    await waitFor(() => expect(sandboxTable("exercises").find((e) => e.name === "Leg Extension").warmup_sets).toBe(2));
-    // 2 warm-ups follow the warm-up scheme: 10 reps at 50% of the first working set (105 lbs of 210)
-    fireEvent.click(within(card).getByRole("tab", { name: "Plan" }));
-    await waitFor(() => expect(within(card).getAllByRole("listitem")[0].textContent).toMatch(/105 lbs × 10/));
   });
 
   it("rest timer picker has light / medium / heavy with a suggestion", async () => {
@@ -168,24 +154,21 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
   it("settings has four rest tiers and a vibrate switch", async () => {
     renderAt("/settings#timers");
     const timers = await screen.findByRole("region", { name: "Rest timers" }, { timeout: 4000 });
-    for (const label of ["Warm-up rest", "Light rest", "Medium rest", "Heavy rest"]) expect(within(timers).getByLabelText(label)).toBeTruthy();
+    for (const label of ["1RM test ramp-up rest", "Light rest", "Medium rest", "Heavy rest"]) expect(within(timers).getByLabelText(label)).toBeTruthy();
     expect(within(timers).getByLabelText("Medium rest").value).toBe("180");
     expect(within(timers).getByRole("checkbox", { name: /Vibrate for the last 3 seconds/ }).checked).toBe(true);
   });
 
-  it("before migration 004: medium rest and warm-up counts are kept on the device, then synced", async () => {
+  it("before migration 004: medium rest is kept on the device, then synced", async () => {
     simulateLegacySchema("pre004");
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
     fireEvent.click(within(card).getByRole("tab", { name: "Setup" }));
     fireEvent.click(within(card).getByRole("radio", { name: /Medium/ }));
-    fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
-    fireEvent.click(within(card).getByRole("button", { name: "More warm-up sets" }));
     expect(await screen.findByText(/saved on this device only/, {}, { timeout: 4000 })).toBeTruthy();
     const row = () => sandboxTable("exercises").find((e) => e.name === "Leg Extension");
     expect(row().rest_timer).not.toBe("medium");
-    expect(row().warmup_sets ?? null).toBeNull();
     // Format changes still save normally (001 columns exist)
     expect(screen.queryByText(/exercise formats, rest timers & custom %/)).toBeNull();
     cleanup();
@@ -193,7 +176,6 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     simulateLegacySchema(false); // migration 004 runs
     renderAt("/");
     await waitFor(() => expect(row().rest_timer).toBe("medium"), { timeout: 4000 });
-    await waitFor(() => expect(row().warmup_sets).toBe(4), { timeout: 4000 }); // columns sync independently
   });
 });
 

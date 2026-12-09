@@ -36,7 +36,7 @@ describe("sanitize: rows from older / hand-edited / pre-migration data", () => {
   it("an exercise pointing at a deleted/broken custom format still gets a plan", () => {
     const { format, plan } = getPlanFor({ id: "e", name: "Squat", format_id: "deleted-uuid", type: "reverse", sixRM: 200 }, { customFormats: [] });
     expect(format.id).toBe("reverse"); // falls back to its original type
-    expect(plan[3].weight).toBe(200);
+    expect(plan[0].weight).toBe(200);
     expect(getPlanFor({ id: "e", name: "X", format_id: "deleted-uuid", oneRM: 300 }).format.id).toBe("tensets"); // last resort
   });
 

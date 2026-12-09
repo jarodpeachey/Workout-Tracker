@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
-import { Play, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, Dumbbell, Check } from "lucide-react";
+import { Play, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, Dumbbell, Check, CalendarDays } from "lucide-react";
 import { useTour, useSetupProgress } from "../components/tour/TourProvider";
 import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
@@ -8,6 +8,7 @@ import { getConsistencyStats, getWeekStrip, SHOW_COMPLETION_STATS, estimateWorko
 import { isOneRMTestWorkout } from "../lib/formats";
 import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
+import CollapsibleCard from "../components/dashboard/CollapsibleCard";
 import { useActiveWorkout } from "../components/ActiveWorkoutBar";
 
 const STATUS_STYLE = {
@@ -114,13 +115,12 @@ const DashboardPage = () => {
         </p>
       </div>
 
-      {/* Today */}
-      <section className={`card ${todayWorkout && !today?.completed ? "glow border-primary/40" : ""}`} aria-label="Today's workout">
+      {/* Schedule: today's workout and this week */}
+      <CollapsibleCard id="schedule" title="Schedule" icon={CalendarDays} ariaLabel="Today's workout" className={todayWorkout && !today?.completed ? "glow border-primary/40" : ""}>
         {todayWorkout ? (
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <p className="text-xs uppercase tracking-wider text-gray-dark">Today</p>
-              <h3 className="mt-1">{todayWorkout.name}</h3>
+              <h3>{todayWorkout.name}</h3>
               <p className="text-sm text-gray-dark">
                 {(todayWorkout.exerciseIds || []).filter((id) => findEntry(id)).length} exercises
                 {minutes ? ` · ~${formatDuration(minutes)}` : ""}
@@ -151,8 +151,7 @@ const DashboardPage = () => {
         ) : (
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <p className="text-xs uppercase tracking-wider text-gray-dark">Today</p>
-              <h3 className="mt-1 flex items-center gap-2">
+              <h3 className="flex items-center gap-2">
                 <Moon className="w-5 h-5 text-gray-dark" /> Rest day
               </h3>
               <p className="text-sm text-gray-dark">
@@ -165,27 +164,43 @@ const DashboardPage = () => {
           </div>
         )}
 
-        {/* This week */}
+        {/* This week: done green, missed red, past rest days gray, today in the app color */}
         <div className="grid grid-cols-7 gap-1 mt-5 pt-4 border-t border-gray-light">
           {week.map((d) => {
             const style = STATUS_STYLE[d.status];
+            const past = !d.isToday && d.date < new Date();
+            const fill =
+              d.status === "done"
+                ? "bg-success text-white"
+                : d.status === "missed"
+                ? "bg-danger text-white"
+                : d.isToday
+                ? "bg-primary text-on-accent"
+                : past
+                ? "bg-gray-light text-gray-dark"
+                : "";
             return (
               <Link
                 key={d.key}
                 to="/schedule"
-                className={`flex flex-col items-center gap-1 py-1 rounded-md hover:bg-gray-light ${d.isToday ? "bg-gray-light" : ""}`}
-                title={d.workout ? `${d.workout.name} — ${style.label}` : "Rest day"}
+                className={`flex flex-col items-center gap-1 py-1 rounded-md transition-opacity ${fill ? `${fill} hover:opacity-90` : "hover:bg-gray-light"}`}
+                title={d.workout ? `${d.workout.name} — ${d.isToday && d.status !== "done" ? "Today" : style.label}` : d.isToday ? "Today · rest day" : "Rest day"}
+                aria-current={d.isToday ? "date" : undefined}
               >
-                <span className={`text-xs ${d.isToday ? "font-bold" : "text-gray-dark"}`}>
+                <span className={`text-xs ${d.isToday ? "font-bold" : fill ? "" : "text-gray-dark"}`}>
                   {d.date.toLocaleDateString("en-US", { weekday: "narrow" })}
                 </span>
-                <span className={`w-3 h-3 rounded-full ${style.dot}`} aria-hidden />
-                <span className="text-[10px] text-gray-dark truncate max-w-full px-0.5">{d.workout ? d.workout.name : "—"}</span>
+                {d.status === "done" ? (
+                  <CheckCircle2 className="w-3 h-3" aria-hidden />
+                ) : (
+                  <span className={`w-3 h-3 rounded-full ${fill ? (d.workout ? "bg-white/80" : "bg-current opacity-30") : style.dot}`} aria-hidden />
+                )}
+                <span className={`text-[10px] truncate max-w-full px-0.5 ${fill ? "" : "text-gray-dark"}`}>{d.workout ? d.workout.name : "—"}</span>
               </Link>
             );
           })}
         </div>
-      </section>
+      </CollapsibleCard>
 
       <Big3Overview summary={big3} settings={settings} />
 

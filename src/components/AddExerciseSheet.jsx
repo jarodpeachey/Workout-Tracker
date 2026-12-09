@@ -4,7 +4,6 @@ import Sheet from "./Sheet";
 import FormatSelect from "./FormatSelect";
 import WeightInput from "./WeightInput";
 import RestTimerPicker from "./RestTimerPicker";
-import WarmupPicker from "./WarmupPicker";
 import { defaultRestTimerFor } from "../lib/rest";
 import PlanPreview from "./PlanPreview";
 import { useWorkout } from "../context/WorkoutContext";
@@ -207,7 +206,6 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
                 <WeightInput basisKey={basis.key} label={planWeightLabel(format)} value={draft.weight} onChange={(v) => setDraft({ ...draft, weight: v })} />
               </div>
             )}
-            <WarmupPicker format={format} value={draft.warmup_sets} onChange={(n) => setDraft({ ...draft, warmup_sets: n })} />
             <div data-tour="ex-rest">
               <RestTimerPicker exercise={{ name: draft.name }} value={draft.rest_timer} onChange={(t) => setDraft({ ...draft, rest_timer: t })} />
             </div>

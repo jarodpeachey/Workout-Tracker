@@ -11,18 +11,13 @@ describe("warm-up count per exercise", () => {
     expect(applyWarmupCount(reverse, ex)).toBe(reverse);
   });
 
-  it("1-3 warm-ups follow the warm-up scheme: 10 / 5 / 3 reps up to ~80% of the first working set", () => {
-    const { plan } = getPlanFor({ ...ex, warmup_sets: 3 });
-    expect(plan.slice(0, 3).map((s) => [s.reps, s.pct, s.weight])).toEqual([
-      [10, 40, 80],
-      [5, 60, 120],
-      [3, 80, 160],
-    ]);
-    const one = getPlanFor({ ...ex, warmup_sets: 1 }).plan;
-    expect(one.map((s) => s.kind)).toEqual(["warmup", "top", "backoff", "backoff"]);
-    expect(one[0]).toMatchObject({ reps: 10, pct: 60, weight: 120 });
-    expect(getPlanFor({ ...ex, warmup_sets: 2 }).plan.slice(0, 2).map((s) => s.reps)).toEqual([10, 5]);
-    expect(getPlanFor({ ...ex, warmup_sets: 0 }).plan[0].kind).toBe("top");
+  it("plans have no warm-ups, whatever the exercise or settings say (people warm up on their own)", () => {
+    for (const warmup_sets of [undefined, null, 0, 1, 3, 6]) {
+      const { plan } = getPlanFor({ ...ex, warmup_sets }, { defaultWarmups: 3 });
+      expect(plan.map((s) => s.kind)).toEqual(["top", "backoff", "backoff"]);
+      expect(plan[0].weight).toBe(200);
+    }
+    expect(getPlanFor({ id: "s", name: "Goblet Squat", format_id: "standard", same_weight_value: 100, warmup_sets: 2 }).plan.map((s) => s.kind)).toEqual(["work", "work", "work"]);
   });
 
   it("the warm-up scheme can be changed in settings, relative to the first working set", () => {
@@ -43,12 +38,8 @@ describe("warm-up count per exercise", () => {
     expect(pcts[1]).toBeLessThan(30);
   });
 
-  it("adds warm-ups to formats that have none (standard 3 sets)", () => {
-    const { plan } = getPlanFor({ id: "s", name: "Goblet Squat", format_id: "standard", same_weight_value: 100, set_notes: "10 reps", warmup_sets: 2 });
-    expect(plan.map((s) => s.kind)).toEqual(["warmup", "warmup", "work", "work", "work"]);
-    expect(plan[0].weight).toBeLessThan(plan[1].weight);
-    expect(plan[1].weight).toBeLessThan(100);
-    expect(plan[2].weight).toBe(100);
+  it("a 1RM test still ramps up to the attempt", () => {
+    expect(getPlanFor({ id: "b", name: "Bench Press", oneRM: 240 }, { workout: { is_1rm: true } }).plan.filter((s) => s.kind === "warmup")).toHaveLength(6);
   });
 
   it("1RM tests take their warm-ups from the 1RM test settings, not the exercise", () => {
@@ -161,9 +152,9 @@ describe("standard formats", () => {
     expect(names).toEqual(["5x5 Strength", "Pyramid", "Reverse Pyramid", "Standard 3 Sets", "UFpwrLifter Program"]);
   });
 
-  it("5x5: 10 / 5 / 3 warm-ups at 40 / 60 / 80%, then 5x5 at the working weight", () => {
+  it("5x5: 5 sets of 5 at the working weight", () => {
     const { plan } = getPlanFor({ id: "x", name: "Squat", format_id: "fivebyfive", same_weight_value: 225 });
-    expect(plan.map((s) => [s.reps, s.weight])).toEqual([[10, 90], [5, 135], [3, 180], [5, 225], [5, 225], [5, 225], [5, 225], [5, 225]]);
+    expect(plan.map((s) => [s.reps, s.weight])).toEqual([[5, 225], [5, 225], [5, 225], [5, 225], [5, 225]]);
   });
 
   it("Pyramid: 12 / 10 / 8 / 6 at 65 / 70 / 75 / 80% of the 1RM", () => {

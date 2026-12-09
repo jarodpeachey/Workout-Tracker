@@ -612,7 +612,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             </button>
           )}
 
-          {/* Progress bar */}
+          {/* Progress bar (not on a finished workout: the cards already show what got done) */}
+          {!isCompleted && (
           <div className={`h-2 rounded-full overflow-hidden ${review ? "bg-danger/40" : "bg-gray-light"}`} role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label="Sets completed">
             <div
               className="h-full transition-all"
@@ -623,6 +624,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               }
             />
           </div>
+          )}
 
           {!locked && (
             <label className="flex items-center gap-3 cursor-pointer w-fit">
@@ -710,10 +712,6 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   </span>
                   <div className="min-w-0 flex-1">
                     <h5 className={`text-lg leading-tight line-clamp-2 break-words ${solid ? "text-white" : ""}`}>{exercise.name}</h5>
-                    <span className={`block text-xs truncate ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
-                      {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : exercise.isCycle ? (cycleSummary(exercise) === exercise.name ? format.name : `${cycleSummary(exercise)} · ${format.name.replace("Cycle · ", "")}`) : format.name}
-                      {!isTest && basis.field && basisValue !== null ? ` · ${basis.key === "oneRM" ? "1RM " : ""}${formatWeight(basisValue, settings)}` : ""}
-                    </span>
                   </div>
                   <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0 ${STATUS.pill}`}>{STATUS.label}</span>
                   <button
@@ -739,6 +737,11 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
                 {open && (
                 <div id={bodyId} className={`px-4 pt-3 pb-4 ${review ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
+                {/* Format and weight: inside, so folded cards stay short */}
+                <span className={`block text-xs truncate mb-1 ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
+                  {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : exercise.isCycle ? (cycleSummary(exercise) === exercise.name ? format.name : `${cycleSummary(exercise)} · ${format.name.replace("Cycle · ", "")}`) : format.name}
+                  {!isTest && basis.field && basisValue !== null ? ` · ${basis.key === "oneRM" ? "1RM " : ""}${formatWeight(basisValue, settings)}` : ""}
+                </span>
                 <div className="flex items-center justify-between gap-3 mb-2">
                   {exercise.isCycle ? (
                     <p className="text-[11px] text-gray-dark">

@@ -5,27 +5,12 @@ import { restAfterSet, isFullRestAfterWarmup } from "../rest";
 const reverse = { id: "rx", name: "Leg Extension", format_id: "reverse", type: "reverse", sixRM: 200 };
 
 describe("warm-ups", () => {
-  it("a typed warm-up weight is fixed (not a %, not deloaded)", () => {
-    const ex = { ...reverse, set_overrides: { "warmups:reverse": [{ weight: 45 }] } };
-    const plain = getPlanFor(ex, { rounding: 5 }).plan;
-    expect(plain[0].weight).toBe(45);
-    expect(plain[1].weight).toBe(80); // 40% of 200
-    const deload = getPlanFor(ex, { rounding: 5, deload: true, deloadPct: 25 }).plan;
-    expect(deload[0].weight).toBe(45);
-    expect(deload[1].weight).toBe(60);
-  });
-  it("the account default warm-up count applies unless the exercise picked its own", () => {
-    const own = BUILT_IN_FORMATS.find((f) => f.id === "reverse").sets.filter((s) => s.kind === "warmup").length;
-    const count = (ex, d) => getPlanFor(ex, { defaultWarmups: d }).plan.filter((s) => s.kind === "warmup").length;
-    expect(count(reverse, null)).toBe(own);
-    expect(count(reverse, 1)).toBe(1);
-    expect(count({ ...reverse, warmup_sets: 2 }, 5)).toBe(2);
-  });
-  it("custom weights also work on warm-ups the count added", () => {
+  it("are gone from plans: counts, defaults and saved warm-up tweaks are ignored", () => {
     const ex = { ...reverse, warmup_sets: 4, set_overrides: { "warmups:reverse": [{ weight: 45 }] } };
-    const plan = getPlanFor(ex, { rounding: 5 }).plan;
-    expect(plan.filter((s) => s.kind === "warmup")).toHaveLength(4);
-    expect(plan[0].weight).toBe(45);
+    const plan = getPlanFor(ex, { rounding: 5, defaultWarmups: 3 }).plan;
+    expect(plan.filter((s) => s.kind === "warmup")).toHaveLength(0);
+    expect(plan[0].weight).toBe(200);
+    expect(BUILT_IN_FORMATS.length).toBeGreaterThan(0);
   });
 });
 
@@ -56,9 +41,9 @@ describe("sets added on the Advanced tab", () => {
     expect(plan).toHaveLength(base.length + 1);
     expect(plan[plan.length - 1]).toMatchObject({ reps: 12, weight: 140, kind: "work" });
   });
-  it("UFpwrLifter has 2 warm-ups; the 5 @ 79% is a working set", () => {
+  it("UFpwrLifter starts at the 5 @ 79% working set", () => {
     const plan = getPlanFor({ id: "b", name: "Bench Press", format_id: "tensets", type: "tensets", oneRM: 200 }, { rounding: 5 }).plan;
-    expect(plan.filter((s) => s.kind === "warmup")).toHaveLength(2);
-    expect(plan[2]).toMatchObject({ reps: 5, pct: 79, kind: "work" });
+    expect(plan.filter((s) => s.kind === "warmup")).toHaveLength(0);
+    expect(plan[0]).toMatchObject({ reps: 5, pct: 79, kind: "work" });
   });
 });

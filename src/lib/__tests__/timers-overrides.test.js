@@ -48,12 +48,12 @@ describe("per-exercise set overrides (Advanced tab)", () => {
     expect(applySetOverrides(f, squat)).toBe(f);
   });
   it("changes only the edited sets, for that format only", () => {
-    const ex = { ...squat, set_overrides: { reverse: [{ pct: 40 }, null, null, { reps: "5-6" }] } };
+    const ex = { ...squat, set_overrides: { reverse: [null, null, null, { reps: "5-6" }, { pct: 85 }] } };
     const { plan, format } = getPlanFor(ex);
     expect(format.customized).toBe(true);
-    expect(plan[0]).toMatchObject({ weight: 80, reps: 5 }); // 40% of 200
-    expect(plan[1].weight).toBe(80); // untouched 40%
-    expect(plan[3]).toMatchObject({ weight: 200, reps: "5-6" });
+    expect(plan[0]).toMatchObject({ weight: 200, reps: "5-6" });
+    expect(plan[1].weight).toBe(170); // 85% of 200
+    expect(plan[2].weight).toBe(160); // untouched 80%
     // a different format ignores them
     expect(getPlanFor({ ...ex, format_id: "tensets", oneRM: 300 }).format.customized).toBeUndefined();
   });
@@ -71,7 +71,7 @@ describe("per-exercise set overrides (Advanced tab)", () => {
     expect(formatsUsedBy(bench, workouts).map((f) => f.id)).toEqual(["tensets", "legacy:bench_threes", "test:1rm"]);
   });
   it("tolerates JSON-string rows from the database", () => {
-    const ex = { ...squat, set_overrides: JSON.stringify({ reverse: [{ pct: 45 }] }) };
-    expect(getPlanFor(ex).plan[0].weight).toBe(90);
+    const ex = { ...squat, set_overrides: JSON.stringify({ reverse: [null, null, null, { pct: 95 }] }) };
+    expect(getPlanFor(ex).plan[0].weight).toBe(190);
   });
 });
