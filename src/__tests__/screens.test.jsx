@@ -66,27 +66,22 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     fireEvent.change(within(setup).getByLabelText(/Reverse Pyramid Weight/), { target: { value: "225" } });
     expect(within(setup).getByText(/Your sets/)).toBeTruthy();
     expect(within(setup).getByText(/225 lbs × 6-8/)).toBeTruthy();
-    // Pick how many warm-ups up front; the preview and the saved exercise follow
-    const count = () => Number(within(within(setup).getByRole("group", { name: "Warm-up sets" })).getByText(/^\d+$/).textContent);
-    const before = count();
-    fireEvent.click(within(setup).getByRole("button", { name: "Fewer warm-up sets" }));
-    expect(count()).toBe(before - 1);
+    // No warm-up sets: the plan starts at the working weight
+    expect(within(setup).queryByRole("group", { name: "Warm-up sets" })).toBeNull();
     fireEvent.click(within(screen.getByRole("dialog", { name: "Romanian Deadlift" })).getByRole("button", { name: "Save" }));
     await waitFor(async () => {
       const { data } = await supabase.from("exercises").select("*").eq("name", "Romanian Deadlift").single();
-      expect(data.warmup_sets).toBe(before - 1);
+      expect(data).toBeTruthy();
     });
   });
 
-  it("Advanced tab: add a set; the format's replaced warm-ups aren't listed", async () => {
+  it("Sets tab: add a set; no warm-up rows", async () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
-    // One fewer warm-up (Sets tab, same place as the table)
     fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
-    fireEvent.click(within(card).getByRole("button", { name: "Fewer warm-up sets" }));
-    // 2 warm-ups come from the warm-up scheme; the format's own 3 aren't shown at all
-    await waitFor(() => expect(within(card).getByRole("group", { name: "Warm-up sets" }).textContent).toMatch(/2/));
+    expect(within(card).queryByRole("group", { name: "Warm-up sets" })).toBeNull();
+    expect(within(card).getAllByLabelText(/^Set \d+ reps$/)).toHaveLength(3); // 6-8, 8-10, 10-12
     expect(within(card).queryByText(/Warm-up · off|^Off$/)).toBeNull();
     expect(within(card).queryByLabelText(/Unused warm-up/)).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Add set" }));
@@ -129,7 +124,7 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     expect(select.options[select.selectedIndex].textContent).toBe("Bench 3x3-5");
   });
 
-  it("Advanced tab: change a warm-up % and the workout plan follows", async () => {
+  it("Sets tab: change a % and the workout plan follows", async () => {
     renderAt("/exercises");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 4 }, { timeout: 4000 })).closest(".card");
     fireEvent.click(within(card).getByRole("button", { expanded: false }));
@@ -139,29 +134,28 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     fireEvent.click(within(card).getByRole("radio", { name: /Light/ }));
     fireEvent.click(within(card).getByRole("tab", { name: "Sets" }));
     const pct = within(card).getByLabelText("Set 1 percent");
-    expect(pct.value).toBe("30");
-    fireEvent.change(pct, { target: { value: "40" } });
-    // 40% of 6RM 210 = 84 -> 85, and the weight box follows
-    expect(within(card).getByLabelText("Set 1 weight").value).toBe("85");
+    expect(pct.value).toBe("100");
+    fireEvent.change(pct, { target: { value: "90" } });
+    // 90% of 6RM 210 = 189 -> 190, and the weight box follows
+    expect(within(card).getByLabelText("Set 1 weight").value).toBe("190");
     await waitFor(
       async () => {
         const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
-        expect(data.set_overrides).toEqual({ reverse: [{ pct: 40 }] });
+        expect(data.set_overrides).toEqual({ reverse: [null, null, null, { pct: 90 }] });
         expect(data.rest_timer).toBe("light");
       },
       { timeout: 4000 }
     );
-    // Typing a weight sets the % (95 / 210 = 45.24%)
-    fireEvent.change(within(card).getByLabelText("Set 2 weight"), { target: { value: "95" } });
-    expect(within(card).getByLabelText("Set 2 percent").value).toBe("45.24");
-    // ...and on a working set too: 80% of 210 = 168 -> 170
-    fireEvent.change(within(card).getByLabelText("Set 5 percent"), { target: { value: "80" } });
-    expect(within(card).getByLabelText("Set 5 weight").value).toBe("170");
+    // Typing a weight sets the % (170 / 210 = 80.95%)
+    fireEvent.change(within(card).getByLabelText("Set 2 weight"), { target: { value: "170" } });
+    expect(within(card).getByLabelText("Set 2 percent").value).toBe("80.95");
+    // 75% of 210 = 157.5 -> 160
+    fireEvent.change(within(card).getByLabelText("Set 3 percent"), { target: { value: "75" } });
+    expect(within(card).getByLabelText("Set 3 weight").value).toBe("160");
     await waitFor(
       async () => {
         const { data } = await supabase.from("exercises").select("*").eq("name", "Leg Extension").single();
-        expect(data.set_overrides.reverse.slice(0, 2)).toEqual([{ pct: 40 }, { pct: 45.24 }]);
-        expect(data.set_overrides.reverse[4]).toEqual({ pct: 80 });
+        expect(data.set_overrides.reverse.slice(3)).toEqual([{ pct: 90 }, { pct: 80.95 }, { pct: 75 }]);
       },
       { timeout: 4000 }
     );
@@ -204,7 +198,7 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     renderAt("/settings/formats");
     fireEvent.click(await screen.findByRole("button", { name: "Edit Top Set + Back-Off Sets" }, { timeout: 4000 }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Top Set + Back-Off Sets" });
-    expect(within(dialog).getByText(/3 warm-ups · 1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%/)).toBeTruthy();
+    expect(within(dialog).getByText(/^1x3 @ 90% · 2x6 @ 82% · 1x8-10 @ 75%/)).toBeTruthy();
     expect(within(dialog).getByText("Preview")).toBeTruthy();
     // Always previews on Bench Press, with no exercise picker
     expect(within(dialog).queryByRole("combobox", { name: "Preview with exercise" })).toBeNull();
@@ -257,11 +251,11 @@ describe("signed-out screens", () => {
     // Bench is open with its sets; ticking one (outside live view) starts the rest timer as a pill
     fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }));
     expect(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }).checked).toBe(true);
-    const pill = await screen.findByRole("timer", { name: /Warm-up rest/ });
-    expect(screen.queryByRole("dialog", { name: /Warm-up rest/ })).toBeNull();
+    const pill = await screen.findByRole("timer", { name: /rest/ });
+    expect(screen.queryByRole("dialog", { name: /rest$/ })).toBeNull();
     // ...which expands to full screen
     fireEvent.click(within(pill.parentElement).getByRole("button", { name: "Expand rest timer" }));
-    expect(await screen.findByRole("dialog", { name: /Warm-up rest/ })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /rest$/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Skip/ }));
     // Barbell lifts show plate loading with a picture of the bar; others don't
     const benchCard = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");

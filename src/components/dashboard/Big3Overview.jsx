@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Trophy, Plus } from "lucide-react";
 import Sparkline from "../Sparkline";
+import CollapsibleCard from "./CollapsibleCard";
 import { formatWeight } from "../../lib/settings";
 
 // Validated categorical trio per theme (dataviz validator, all-pairs). Values live in
@@ -89,17 +90,17 @@ const LiftTile = ({ lift, settings }) => {
     return (
       <Link
         to={`/exercises?add=${encodeURIComponent(lift.fullName)}`}
-        className="rounded-lg border-2 border-dashed border-gray p-4 flex flex-col justify-between hover:border-primary transition-colors min-h-[120px]"
+        className="rounded-lg border-2 border-dashed border-gray px-2.5 py-2 sm:px-3 flex flex-col justify-between gap-1 hover:border-primary transition-colors min-h-[64px]"
       >
         <span className="text-sm font-semibold">{lift.label}</span>
-        <span className="text-primary text-sm inline-flex items-center gap-1">
-          <Plus className="w-4 h-4" /> Add {lift.fullName}
+        <span className="text-primary text-xs sm:text-sm inline-flex items-center gap-1">
+          <Plus className="w-4 h-4 shrink-0" /> Add <span className="hidden sm:inline">{lift.fullName}</span>
         </span>
       </Link>
     );
   }
   return (
-    <Link to="/stats" className="rounded-lg border border-gray p-4 hover:border-gray-dark transition-colors bg-white block">
+    <Link to={`/stats?exercise=${encodeURIComponent(lift.exercise.id)}`} aria-label={`${lift.label}: ${lift.current ? formatWeight(lift.current, settings) : "no 1RM yet"}. See its progress`} className="rounded-lg border border-gray px-2.5 py-2 sm:px-3 hover:border-gray-dark transition-colors bg-white block min-w-0">
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold inline-flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-sm" style={{ background: color }} />
@@ -111,11 +112,12 @@ const LiftTile = ({ lift, settings }) => {
           </span>
         )}
       </div>
-      <p className="text-2xl font-semibold mt-1">
-        {lift.current ? formatWeight(lift.current, settings) : <span className="text-gray-dark text-base">Set your 1RM</span>}
-      </p>
-      <div className="flex items-end justify-between gap-2 mt-1 min-h-[32px]">
-        <span className="text-xs text-gray-dark">
+      <div className="flex items-end justify-between gap-2 mt-0.5">
+        <div className="min-w-0">
+        <p className="text-lg sm:text-xl font-semibold leading-tight whitespace-nowrap">
+          {lift.current ? formatWeight(lift.current, settings) : <span className="text-gray-dark text-base">Set your 1RM</span>}
+        </p>
+        <span className="block text-[11px] sm:text-xs text-gray-dark truncate">
           {lift.gain > 0 ? (
             <span className="text-success font-semibold">▲ {formatWeight(lift.gain, settings)}</span>
           ) : lift.gain < 0 ? (
@@ -123,26 +125,20 @@ const LiftTile = ({ lift, settings }) => {
           ) : lift.starting ? (
             "No change yet"
           ) : null}
-          {lift.gain ? " since start" : ""}
+          {lift.gain ? <span className="hidden sm:inline"> since start</span> : ""}
         </span>
-        <Sparkline points={lift.history} color={color} width={80} height={28} label={`${lift.label} 1RM`} format={(v) => formatWeight(v, settings)} />
+        </div>
+        <span className="hidden sm:block shrink-0"><Sparkline points={lift.history} color={color} width={72} height={24} label={`${lift.label} 1RM`} format={(v) => formatWeight(v, settings)} /></span>
       </div>
     </Link>
   );
 };
 
 const Big3Overview = ({ summary, settings }) => {
-  const goalLabel = formatWeight(summary.goal, settings);
   return (
-    <section className="card" aria-labelledby="big3-title">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+    <CollapsibleCard id="progress" title="Progress" icon={Trophy} iconClassName="text-secondary">
+      <div>
         <div>
-          <h3 id="big3-title" className="flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-secondary" /> {summary.goal === 1000 && settings.units !== "kg" ? "1,000 lb Club" : `${goalLabel} Club`}
-          </h3>
-          <p className="text-sm text-gray-dark">Bench + Squat + Deadlift (1 rep max)</p>
-        </div>
-        <div className="sm:text-right">
           <p className="font-semibold leading-none text-gradient" style={{ fontSize: 48, filter: "drop-shadow(0 0 22px rgb(var(--c-glow) / 0.25))" }}>
             {summary.total ? summary.total.toLocaleString() : "—"}
             <span className="text-lg text-gray-dark font-normal"> / {summary.goal.toLocaleString()}</span>
@@ -171,7 +167,7 @@ const Big3Overview = ({ summary, settings }) => {
         </p>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
+      <div className="grid grid-cols-3 gap-2 mt-4">
         {summary.lifts.map((lift) => (
           <LiftTile key={lift.key} lift={lift} settings={settings} />
         ))}
@@ -179,7 +175,7 @@ const Big3Overview = ({ summary, settings }) => {
       {summary.anyEstimated && (
         <p className="text-xs text-gray-dark mt-3">“est.” = estimated from your plan weight. Test your 1RM to confirm.</p>
       )}
-    </section>
+    </CollapsibleCard>
   );
 };
 

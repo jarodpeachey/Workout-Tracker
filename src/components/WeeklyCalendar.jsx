@@ -5,6 +5,7 @@ import { getDateKey } from "../utils/timezoneUtils";
 import WorkoutPicker from "./WorkoutPicker";
 import Modal from "./Modal";
 import { estimateWorkoutMinutes, formatDuration } from "../lib/stats";
+import { useActiveWorkout } from "./ActiveWorkoutBar";
 
 const startOfDay = (d) => {
   const x = new Date(d);
@@ -17,6 +18,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
   const [pickerDay, setPickerDay] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(null);
   const today = startOfDay(new Date());
+  const active = useActiveWorkout(); // today's workout, if it's under way
 
   const pick = (workoutId) => {
     const date = pickerDay;
@@ -117,7 +119,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
               {/* Deload is set from the daily view only */}
               {workout && editable && isToday && (
                 <button onClick={() => onStartWorkout(idx)} className="btn btn-sm flex items-center justify-center gap-1 shrink-0">
-                  <Play className="w-3.5 h-3.5" /> Start
+                  <Play className="w-3.5 h-3.5" /> {active?.workout?.id === workout.id ? "Resume" : "Start"}
                 </button>
               )}
               {workout && (done || isPast) && (

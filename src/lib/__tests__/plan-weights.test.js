@@ -29,12 +29,12 @@ describe("each plan keeps its own weight; only the 1RM is shared", () => {
 });
 
 describe("removing sets", () => {
-  it("a removed working set is dropped; warm-ups can't be removed", () => {
+  it("a removed working set is dropped (and there are no warm-ups)", () => {
     const f = findFormat("reverse");
     const ex = { id: "x", format_id: "reverse", sixRM: 100, set_overrides: { reverse: [{ skip: true }, null, null, null, { skip: true }] } };
     const out = prepareFormat(f, ex);
-    expect(out.sets.length).toBe(f.sets.length - 1); // the warm-up "skip" is ignored
-    expect(out.sets.filter((s) => s.kind === "warmup")).toHaveLength(3);
+    expect(out.sets.length).toBe(f.sets.length - 3 - 1); // 3 warm-ups gone, one working set removed
+    expect(out.sets.filter((s) => s.kind === "warmup")).toHaveLength(0);
   });
 
   it("always keeps one working set", () => {

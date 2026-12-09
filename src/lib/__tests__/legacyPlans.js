@@ -39,18 +39,24 @@ const benchVariant = (ex, workout) => {
   return v === "reverse" || v === "threes" ? v : null;
 };
 
-/** DailyCalendar.getExerciseDetails() from master, minus React. */
-export const legacyPlan = (ex, workout, { deload = false } = {}) => {
+/**
+ * DailyCalendar.getExerciseDetails() from master, minus React.
+ * Warm-ups are no longer part of plans (except a 1RM test's ramp), so by
+ * default the leading warm-ups are dropped; pass `warmups: true` for the original.
+ */
+export const legacyPlan = (ex, workout, { deload = false, warmups = false } = {}) => {
   let plan;
+  let wu = 0;
   if (ex.bodyweight) plan = [0, 1, 2].map(() => ({ weight: null, reps: null }));
   else if (ex.same_weight) plan = [0, 1, 2].map(() => ({ weight: ex.same_weight_value, reps: null }));
   else if (workout?.is_1rm) plan = oneRMTest(ex.oneRM);
-  else if (benchVariant(ex, workout) === "reverse") plan = benchReverse(ex.sixRM);
-  else if (benchVariant(ex, workout) === "threes") plan = benchThrees(ex.threeRM);
-  else if (ex.type === "reverse") plan = reverse(ex.sixRM);
-  else if (ex.type === "tensetslight") plan = tensetsLight(ex.oneRM);
-  else if (ex.type === "topset") plan = topset(ex.oneRM);
-  else plan = tensets(ex.oneRM);
+  else if (benchVariant(ex, workout) === "reverse") (plan = benchReverse(ex.sixRM)), (wu = 3);
+  else if (benchVariant(ex, workout) === "threes") (plan = benchThrees(ex.threeRM)), (wu = 3);
+  else if (ex.type === "reverse") (plan = reverse(ex.sixRM)), (wu = 3);
+  else if (ex.type === "tensetslight") (plan = tensetsLight(ex.oneRM)), (wu = 2);
+  else if (ex.type === "topset") (plan = topset(ex.oneRM)), (wu = 3);
+  else (plan = tensets(ex.oneRM)), (wu = 2);
+  if (!warmups) plan = plan.slice(wu);
   if (deload && !ex.bodyweight) plan = plan.map((s) => ({ ...s, weight: r5(s.weight * 0.75) }));
   return plan;
 };

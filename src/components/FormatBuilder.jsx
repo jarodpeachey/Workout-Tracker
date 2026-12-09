@@ -18,9 +18,8 @@ const blank = () => ({
   description: "",
   basis: "oneRM",
   sets: [
-    { reps: 5, pct: 50, kind: "warmup", _key: nk() },
-    { reps: 3, pct: 70, kind: "warmup", _key: nk() },
     { reps: 5, pct: 85, kind: "top", _key: nk() },
+    { reps: 8, pct: 75, kind: "backoff", _key: nk() },
   ],
   progression: { tip: "", increment: 5 },
 });
@@ -29,7 +28,8 @@ const copyOf = (f) => ({
   name: f.name,
   description: f.description || "",
   basis: f.basis,
-  sets: f.sets.map((s) => ({ reps: s.reps ?? "", pct: s.pct, kind: s.kind || "work", _key: nk() })),
+  // No warm-up sets (people warm up on their own)
+  sets: f.sets.filter((s) => s.kind !== "warmup").map((s) => ({ reps: s.reps ?? "", pct: s.pct, kind: s.kind || "work", _key: nk() })),
   progression: { tip: f.progression?.tip || "", increment: f.progression?.increment ?? 5 },
 });
 
@@ -171,7 +171,7 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
                   Set type
                 </label>
                 <select id={`set-${i}-kind`} value={set.kind} onChange={(e) => setSet(i, { kind: e.target.value })} className="input-sm flex-1 min-w-[110px]">
-                  {Object.entries(SET_KINDS).map(([k, v]) => (
+                  {Object.entries(SET_KINDS).filter(([k]) => k !== "warmup").map(([k, v]) => (
                     <option key={k} value={k}>
                       {v.label}
                     </option>

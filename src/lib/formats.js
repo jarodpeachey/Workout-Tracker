@@ -87,7 +87,7 @@ export const BUILT_IN_FORMATS = byName([
     id: "reverse",
     builtIn: true,
     name: "Reverse Pyramid",
-    description: "3 warm-ups, a heavy top set, then two lighter back-off sets for more reps.",
+    description: "A heavy top set, then two lighter back-off sets for more reps.",
     basis: "sixRM",
     sets: [
       s(5, 30, "warmup"),
@@ -153,7 +153,7 @@ export const BUILT_IN_FORMATS = byName([
     id: "fivebyfive",
     builtIn: true,
     name: "5x5 Strength",
-    description: "3 warm-ups, then 5 sets of 5 at your working weight (about 80% of your 1RM).",
+    description: "5 sets of 5 at your working weight (about 80% of your 1RM).",
     basis: "weight",
     sets: [s(10, 40, "warmup"), s(5, 60, "warmup"), s(3, 80, "warmup"), s(5, 100), s(5, 100), s(5, 100), s(5, 100), s(5, 100)],
     progression: { tip: "Got all 25 reps? Add 5 lbs next time. Missed reps 3 sessions in a row? Drop 10% and build back up.", increment: 5 },
@@ -164,7 +164,7 @@ export const BUILT_IN_FORMATS = byName([
     id: "pyramid",
     builtIn: true,
     name: "Pyramid",
-    description: "2 warm-ups, then 12, 10, 8 and 6 reps, heavier each set (65% up to 80% of your 1RM).",
+    description: "12, 10, 8 and 6 reps, heavier each set (65% up to 80% of your 1RM).",
     basis: "oneRM",
     sets: [s(10, 33, "warmup"), s(5, 49, "warmup"), s(12, 65), s(10, 70), s(8, 75), s(6, 80, "top")],
     progression: { tip: "Got all 6 reps on the last set? Add 5 lbs to your 1RM.", increment: 5 },
@@ -181,7 +181,7 @@ export const FORMAT_TEMPLATES = byName([
     id: "legacy:topset",
     legacyKey: "topset",
     name: "Top Set + Back-Off Sets",
-    description: "Warm up, one heavy triple at 90%, two back-off sets of 6, then a volume set.",
+    description: "One heavy triple at 90%, two back-off sets of 6, then a volume set.",
     basis: "oneRM",
     sets: [
       s(10, 33, "warmup"),
@@ -198,7 +198,7 @@ export const FORMAT_TEMPLATES = byName([
     id: "legacy:bench_reverse",
     legacyKey: "bench_reverse",
     name: "Bench 3x6-8",
-    description: "3 warm-ups, then 3 straight sets of 6-8 at your 6RM.",
+    description: "3 straight sets of 6-8 at your 6RM.",
     basis: "sixRM",
     sets: [s(5, 30, "warmup"), s(5, 50, "warmup"), s(3, 70, "warmup"), s("6-8", 100), s("6-8", 100), s("6-8", 100)],
     progression: { tip: "If you reach 8 reps on all 3 working sets, add 5 lbs to its weight.", increment: 5 },
@@ -207,7 +207,7 @@ export const FORMAT_TEMPLATES = byName([
     id: "legacy:bench_threes",
     legacyKey: "bench_threes",
     name: "Bench 3x3-5",
-    description: "3 warm-ups, then 3 straight sets of 3-5 at your 3RM.",
+    description: "3 straight sets of 3-5 at your 3RM.",
     basis: "threeRM",
     sets: [s(5, 40, "warmup"), s(3, 60, "warmup"), s(1, 80, "warmup"), s("3-5", 100), s("3-5", 100), s("3-5", 100)],
     progression: { tip: "If you reach 5 reps on all 3 working sets, add 5 lbs to its weight.", increment: 5 },
@@ -620,10 +620,11 @@ export const applyWarmupOverrides = (format, exercise, formatId = format?.id) =>
 };
 
 /** The exercise with the account-wide default warm-up count when it hasn't picked its own. */
-export const withDefaultWarmups = (exercise, defaultWarmups) => {
-  if (has(exercise?.warmup_sets) || !has(defaultWarmups)) return exercise;
-  return { ...exercise, warmup_sets: Number(defaultWarmups) };
-};
+// No warm-up sets in plans: people warm up on their own. (Only the 1RM test
+// ramps up, and it doesn't come through here.) The old warm-up count and
+// default are ignored; a format's own warm-ups are dropped.
+// eslint-disable-next-line no-unused-vars
+export const withDefaultWarmups = (exercise, defaultWarmups) => ({ ...exercise, warmup_sets: 0 });
 
 // Sets added on the Advanced tab, after the format's own:
 // exercises.set_overrides["extra:<format id>"] = [ { reps, pct, kind? }, ... ]
@@ -967,7 +968,9 @@ export const summarizeFormat = (format) => {
     if (format.basis === "weight" && Number(g.pct) === 100) return `${g.count}x${reps}`;
     return `${g.count}x${reps} @ ${g.pct}%`;
   });
-  return [warmups ? `${warmups} warm-up${warmups > 1 ? "s" : ""}` : null, ...parts].filter(Boolean).join(" · ");
+  // Warm-ups aren't part of plans any more (only a 1RM test ramps up)
+  const showWarmups = warmups && format.id === ONE_RM_TEST_FORMAT.id;
+  return [showWarmups ? `${warmups} warm-up${warmups > 1 ? "s" : ""}` : null, ...parts].filter(Boolean).join(" · ");
 };
 
 /** Epley estimate of a 1RM from a weight lifted for N reps. */

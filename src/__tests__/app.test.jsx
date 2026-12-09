@@ -56,7 +56,7 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
 
   it("dashboard: big 3, 1,000 lb progress and today's workout", async () => {
     renderAt("/");
-    const big3 = await screen.findByRole("region", { name: /1,000 lb club/i }, { timeout: 4000 });
+    const big3 = await screen.findByRole("region", { name: /^Progress$/ }, { timeout: 4000 });
     expect(within(big3).getByText((_, el) => el.tagName === "P" && el.textContent === "925 / 1,000")).toBeTruthy();
     expect(within(big3).getByText(/75 lbs to go · 92\.5%/)).toBeTruthy();
     expect(within(big3).getByText("240 lbs")).toBeTruthy(); // bench
@@ -72,17 +72,17 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     const squat = (await screen.findByRole("heading", { name: "Squat", level: 5 }, { timeout: 4000 })).closest("section");
     expect(within(squat).getByText("Top Set + Back-Off Sets · 1RM 245 lbs")).toBeTruthy();
     const squatSets = within(squat).getAllByRole("listitem").map((li) => li.textContent);
-    expect(squatSets.join("|")).toMatch(/80 lbs × 10.*135 lbs × 10.*195 lbs × 5.*220 lbs × 3.*200 lbs × 6.*200 lbs × 6.*185 lbs × 8-10/);
+    expect(squatSets.join("|")).toMatch(/^[^|]*220 lbs × 3\|.*200 lbs × 6.*200 lbs × 6.*185 lbs × 8-10/);
 
     const bench = await openExercise("Bench Press");
     expect(within(bench).getByText(/^Bench 3x6-8 · 185 lbs$/)).toBeTruthy(); // Monday override
     expect(within(bench).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(
-      /55 lbs × 5.*95 lbs × 5.*130 lbs × 3.*185 lbs × 6-8.*185 lbs × 6-8.*185 lbs × 6-8/
+      /^[^|]*185 lbs × 6-8\|.*185 lbs × 6-8.*185 lbs × 6-8/
     );
 
     const legExt = await openExercise("Leg Extension");
     expect(within(legExt).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(
-      /65 lbs × 5.*85 lbs × 5.*105 lbs × 5.*210 lbs × 6-8.*190 lbs × 8-10.*170 lbs × 10-12/
+      /^[^|]*210 lbs × 6-8\|.*190 lbs × 8-10.*170 lbs × 10-12/
     );
   });
 

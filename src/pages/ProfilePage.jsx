@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Flame, Percent, Trophy, Clock } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { supabase } from "../utils/supabaseClient";
@@ -24,7 +24,9 @@ const Tile = ({ icon: Icon, label, value, sub }) => (
 const ProfilePage = () => {
   const { exercises, workouts, schedule, liftHistory, customFormats, settings, big3, authUser, getPlan, startedAtFor, cycles } = useWorkout();
   const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
-  const [selectedId, setSelectedId] = useState(null);
+  // ?exercise=<id> (from a lift on the home page) opens with that exercise charted
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState(() => params.get("exercise"));
   const [sessions, setSessions] = useState({});
   const [showAll, setShowAll] = useState(false);
 
