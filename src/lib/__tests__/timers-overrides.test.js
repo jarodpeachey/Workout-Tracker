@@ -53,7 +53,7 @@ describe("per-exercise set overrides (Advanced tab)", () => {
     expect(format.customized).toBe(true);
     expect(plan[0]).toMatchObject({ weight: 200, reps: "5-6" });
     expect(plan[1].weight).toBe(170); // 85% of 200
-    expect(plan[2].weight).toBe(160); // untouched 80%
+    expect(plan[2].weight).toBe(155); // untouched 77%
     // a different format ignores them
     expect(getPlanFor({ ...ex, format_id: "tensets", oneRM: 300 }).format.customized).toBeUndefined();
   });

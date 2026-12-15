@@ -21,6 +21,7 @@ import { useTour } from "./tour/TourProvider";
 import { restAfterSet, getRestTimer, restSecondsFromSettings, isFullRestAfterWarmup } from "../lib/rest";
 import { setLabel, cycleSummary } from "../lib/cycles";
 import { estimateSecondsForItems, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
+import { getWorkoutMode, setWorkoutMode, clockSince } from "../lib/workoutMode";
 
 let restSeq = 0;
 
@@ -72,6 +73,16 @@ const MissingWeight = ({ exercise, basis, format, owner, disabled }) => {
   );
 };
 
+/** Time since the workout started, ticking every second. */
+const ElapsedClock = ({ since }) => {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <span className="tabular-nums">{clockSince(since, now)}</span>;
+};
+
 const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = false }) => {
   const {
     workouts,
@@ -103,6 +114,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const isFuture = startOfDay(date) > today;
   const isToday = !isPast && !isFuture;
   const locked = isPast || isCompleted || isFuture;
+  const startedAt = startedAtFor?.(key) || null;
+  const started = !!startedAt;
   // A finished workout looks the same today as it will on later days: subtle green / red, no glow
   const review = isPast || isCompleted;
   const storageKey = `workout-${key}-${workoutId}`;
@@ -122,6 +135,12 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const [busy, setBusy] = useState(false);
   const [params, setParams] = useSearchParams();
   const [live, setLive] = useState(false);
+  // Live (one set at a time) or Standard (the list): the switch at the top right
+  const [mode, setModeState] = useState(getWorkoutMode);
+  const setMode = (m) => {
+    setModeState(m);
+    setWorkoutMode(m);
+  };
   const [resting, setResting] = useState(false);
   const buzzOn = settings.restSound !== false; // "restSound" now means vibrate (no sound)
 
@@ -229,9 +248,27 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
   const toggleSet = (exerciseId, i) => {
     if (locked) return;
+    // The clock (and checking off sets) starts with Start, on this view
+    if (isToday && !started) {
+      toast("Tap Start to begin your workout");
+      return;
+    }
     const k = `${exerciseId}-${i}`;
+    // Sets go in order: no checking one off while an earlier one is open,
+    // and no un-checking one while a later one is done
+    const it = items.find((x) => x.exercise.id === exerciseId);
+    if (it && !completedSets[k]) {
+      const open = it.plan.findIndex((_, j) => j < i && !completedSets[`${exerciseId}-${j}`]);
+      if (open >= 0) {
+        toast(`Finish ${setLabel(it.plan[open], open)} first`);
+        return;
+      }
+    }
+    if (it && completedSets[k] && it.plan.some((_, j) => j > i && completedSets[`${exerciseId}-${j}`])) {
+      toast("Un-check the later sets first");
+      return;
+    }
     const next = { ...completedSets, [k]: !completedSets[k] };
-    if (next[k] && isToday) markWorkoutStarted?.(key); // the clock starts with the first set
     setCompletedSets(next);
     writeJSON(storageKey, next);
     const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
@@ -415,11 +452,12 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const minutesLeft = Math.round(secondsLeft / 60);
   const finishAt = minutesLeft ? new Date(Date.now() + secondsLeft * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
 
-  // Dashboard "Start workout" opens the live view directly (?live=1)
+  // ?live=1 (the in-progress bar's play button) opens the live view directly,
+  // starting the workout like Start in live mode
   useEffect(() => {
-    if (params.get("live") && workout && !locked) {
+    if (params.get("live") && workout && !locked && isToday) {
       setLive(true);
-      markWorkoutStarted?.(key);
+      if (!started) markWorkoutStarted?.(key);
       params.delete("live");
       setParams(params, { replace: true });
     }
@@ -549,9 +587,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Workout header */}
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div>
+          {/* Workout header: name and progress on the left, mode switch top right */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <h4 className="text-xl flex items-center gap-2">
                 {workout.name}
                 {items.some((it) => it.source === "test") && (
@@ -562,13 +600,19 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               </h4>
               <p className="text-sm text-gray-dark">
                 {doneSets}/{totalSets} sets
+                {started && isToday && !isCompleted ? (
+                  <>
+                    {" · "}
+                    <Clock className="w-3.5 h-3.5 inline -mt-0.5" aria-hidden /> <ElapsedClock since={startedAt} />
+                  </>
+                ) : null}
                 {tookMinutes ? ` · Took ${formatDuration(tookMinutes)}` : ""}
                 {isDeload ? ` · Deload (−${deloadPercent(settings.deloadPct)}%)` : ""}
                 {minutesLeft > 0 && !isCompleted ? ` · ~${formatDuration(minutesLeft)}${isToday && doneSets > 0 ? " left" : ""}` : ""}
                 {finishAt && isToday && !isCompleted ? ` · done ≈ ${finishAt}` : ""}
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               {isCompleted ? (
                 <>
                   <span className="text-success font-semibold inline-flex items-center gap-1">
@@ -585,27 +629,54 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   <XCircle className="w-5 h-5" /> Missed
                 </span>
               ) : (
-                <button onClick={() => setShowPicker(true)} className="text-sm text-gray-dark hover:text-primary">
-                  Change
-                </button>
+                <div className="flex flex-col items-end gap-1.5">
+                  {isToday && (
+                    <div className="flex rounded-md border border-gray bg-white p-0.5" role="radiogroup" aria-label="Workout mode">
+                      {[
+                        ["standard", "Standard"],
+                        ["live", "Live"],
+                      ].map(([m, label]) => (
+                        <button
+                          key={m}
+                          type="button"
+                          role="radio"
+                          aria-checked={mode === m}
+                          onClick={() => {
+                            setMode(m);
+                            // Already under way: Live opens the live view
+                            if (m === "live" && started) setLive(true);
+                          }}
+                          className={`px-2.5 py-1 rounded text-xs ${mode === m ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button onClick={() => setShowPicker(true)} className="text-xs text-gray-dark hover:text-primary">
+                    Change
+                  </button>
+                </div>
               )}
             </div>
           </div>
 
-          {/* Live view: lyrics-style, one set at a time */}
-          {!isPast && !isCompleted && (
+          {/* Start: the clock starts here (and only here). Live mode opens the
+              lyrics-style view, one set at a time; Standard stays on this list. */}
+          {!isPast && !isCompleted && (!started || mode === "live") && (
             <button
               onClick={() => {
-                setLive(true);
-                markWorkoutStarted?.(key);
+                if (!started) markWorkoutStarted?.(key);
+                if (mode === "live") setLive(true);
               }}
               disabled={isFuture}
               data-tour="start-live"
               className="btn w-full flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <Play className="w-4 h-4" /> {doneSets > 0 ? "Resume live workout" : "Start live workout"}
+              <Play className="w-4 h-4" /> {started ? "Resume live workout" : "Start"}
             </button>
           )}
+          {isToday && !started && !isCompleted && <p className="text-xs text-gray-dark -mt-3 text-center">Tap Start to begin. The workout timer starts then.</p>}
           {!isPast && isCompleted && totalSets > 0 && (
             <button onClick={() => setLive(true)} className="btn btn-secondary btn-sm">
               View in live mode
@@ -811,7 +882,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                           <input
                             type="checkbox"
                             checked={checked}
-                            disabled={locked || fade}
+                            disabled={locked || fade || (isToday && !started)}
                             onChange={() => toggleSet(exercise.id, i)}
                             aria-label={`Set ${i + 1} of ${exercise.name}`}
                             className="w-5 h-5 shrink-0 set-check"

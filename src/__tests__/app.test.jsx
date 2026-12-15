@@ -8,6 +8,7 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-li
 import fs from "fs";
 import path from "path";
 import { WorkoutProvider } from "../context/WorkoutContext";
+import { startStandard } from "./startWorkout";
 import App from "../App";
 import { IS_SANDBOX, supabase } from "../utils/supabaseClient";
 import { resetSandbox, sandboxInfo, sandboxTable } from "../sandbox/fakeSupabase";
@@ -64,7 +65,7 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     expect(within(big3).getByText("440 lbs")).toBeTruthy(); // deadlift
     const today = screen.getByRole("region", { name: /today's workout/i });
     expect(within(today).getByRole("heading", { name: "Monday", level: 3 })).toBeTruthy();
-    expect(within(today).getByRole("button", { name: /start workout/i })).toBeTruthy();
+    expect(within(today).getByRole("button", { name: /view workout/i })).toBeTruthy();
   });
 
   it("daily view: Monday's weights match production exactly", async () => {
@@ -82,13 +83,16 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
 
     const legExt = await openExercise("Leg Extension");
     expect(within(legExt).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(
-      /^[^|]*210 lbs × 6-8\|.*190 lbs × 8-10.*170 lbs × 10-12/
+      /^[^|]*210 lbs × 6-8\|.*185 lbs × 8-10.*160 lbs × 10-12/
     );
   });
 
   it("daily view: checking a set persists and deload lightens weights", async () => {
     renderAt("/schedule?view=daily");
     const first = await screen.findByRole("checkbox", { name: "Set 1 of Squat" }, { timeout: 4000 });
+    // Nothing can be checked off before Start
+    expect(first.disabled).toBe(true);
+    await startStandard();
     fireEvent.click(first);
     expect(first.checked).toBe(true);
     expect(Object.keys(JSON.parse(localStorage.getItem("workout-2026-11-30-8e024dd8-e6c9-4d78-9c78-ef1555088d9c")))).toContain(
@@ -276,7 +280,7 @@ describe("new user", () => {
     fireEvent.click(within(await step("Your first workout")).getByRole("button", { name: "Show me" }));
     expect(document.querySelector('[data-tour="day-grip"]')).toBeTruthy();
     await next("Change the order");
-    await step("Go live");
+    await step("Start");
     await tap('[data-tour="start-live"]');
     await next("Your next set");
     await next("Finish a set");

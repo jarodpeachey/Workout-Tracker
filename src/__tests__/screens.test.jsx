@@ -5,6 +5,7 @@ import { render, screen, fireEvent, within, cleanup, waitFor } from "@testing-li
 import fs from "fs";
 import path from "path";
 import { WorkoutProvider } from "../context/WorkoutContext";
+import { startStandard } from "./startWorkout";
 import App from "../App";
 import { resetSandbox } from "../sandbox/fakeSupabase";
 import { supabase } from "../utils/supabaseClient";
@@ -248,7 +249,8 @@ describe("signed-out screens", () => {
     renderAt("/demo");
     expect(await screen.findByRole("heading", { name: /Try a real Push Day/ })).toBeTruthy();
     for (const name of ["Bench Press", "Chest Fly", "Tricep Pushdown", "Lateral Raise"]) expect(screen.getByRole("heading", { name, level: 5 })).toBeTruthy();
-    // Bench is open with its sets; ticking one (outside live view) starts the rest timer as a pill
+    // Bench is open with its sets; Start (Standard), then ticking one starts the rest timer as a pill
+    await startStandard();
     fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }));
     expect(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }).checked).toBe(true);
     const pill = await screen.findByRole("timer", { name: /rest/ });

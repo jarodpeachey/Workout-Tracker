@@ -116,10 +116,16 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                   ) : null}
                 </p>
               </button>
-              {/* Deload is set from the daily view only */}
+              {/* Opens the day; the workout (and its clock) starts there, with Start */}
               {workout && editable && isToday && (
                 <button onClick={() => onStartWorkout(idx)} className="btn btn-sm flex items-center justify-center gap-1 shrink-0">
-                  <Play className="w-3.5 h-3.5" /> {active?.workout?.id === workout.id ? "Resume" : "Start"}
+                  {active?.workout?.id === workout.id ? (
+                    <>
+                      <Play className="w-3.5 h-3.5" /> Resume
+                    </>
+                  ) : (
+                    "View"
+                  )}
                 </button>
               )}
               {workout && (done || isPast) && (

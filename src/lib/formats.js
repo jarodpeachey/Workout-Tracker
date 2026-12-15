@@ -94,8 +94,9 @@ export const BUILT_IN_FORMATS = byName([
       s(5, 40, "warmup"),
       s(5, 50, "warmup"),
       s("6-8", 100, "top"),
-      s("8-10", 90, "backoff"),
-      s("10-12", 80, "backoff"),
+      // A little lighter than 90 / 80% so the higher-rep back-offs are doable
+      s("8-10", 87, "backoff"),
+      s("10-12", 77, "backoff"),
     ],
     progression: {
       tip: "If you reach 8 reps on your top set, add 5 lbs to its weight for every extra rep.",
