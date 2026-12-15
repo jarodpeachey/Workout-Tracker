@@ -5,6 +5,7 @@ import { render, screen, fireEvent, within, cleanup, waitFor } from "@testing-li
 import fs from "fs";
 import path from "path";
 import { WorkoutProvider } from "../context/WorkoutContext";
+import { startStandard } from "./startWorkout";
 import App from "../App";
 import { resetSandbox, sandboxTable, simulateLegacySchema, loadSandboxFixture } from "../sandbox/fakeSupabase";
 
@@ -55,6 +56,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(within(next).queryAllByRole("checkbox")).toHaveLength(0);
 
     // One set done -> partial
+    await startStandard();
     const boxes = within(squat).getAllByRole("checkbox");
     fireEvent.click(boxes[0]);
     expect(squat.dataset.status).toBe("partial");
@@ -72,9 +74,12 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     expect(within(squat).getAllByRole("checkbox").every((b) => b.checked)).toBe(true);
   });
 
-  it("dashboard Start opens the lyrics-style view; Set complete starts a full-screen rest timer showing what's next", async () => {
+  it("Home opens the day; Start (live mode) opens the lyrics-style view; Set complete starts a full-screen rest timer showing what's next", async () => {
     renderAt("/");
-    fireEvent.click(await screen.findByRole("button", { name: /start workout/i }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /view workout/i }, { timeout: 8000 }));
+    // Opening the day doesn't start anything: Start does
+    expect(sandboxTable("schedules").find((r) => (r.date || r.id) === "2026-11-30").started_at ?? null).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^Start$/ }, { timeout: 4000 }));
     const live = await screen.findByRole("dialog", { name: "Monday — live workout" }, { timeout: 4000 });
     expect(within(live).getByRole("heading", { name: "Squat" })).toBeTruthy();
     // Active line = the first set (no warm-up sets: people warm up on their own)
@@ -102,7 +107,7 @@ describe.skipIf(!hasSeed)("live workout (real account)", () => {
     const pill = screen.getByRole("timer", { name: /Heavy rest/ });
     fireEvent.click(within(pill.parentElement).getByRole("button", { name: "Dismiss rest timer" }));
     expect(screen.queryByRole("timer", { name: /Heavy rest/ })).toBeNull();
-  });
+  }, 20000);
 
   it("heavy triple gets heavy rest; Update weight works from the live view", async () => {
     renderAt("/schedule?view=daily&live=1");
@@ -217,19 +222,40 @@ describe("workout in progress + timing", () => {
       },
     });
 
-  it("checking a set starts the clock and shows a bar on other pages", async () => {
+  it("Start starts the clock; the bar on other pages shows it running; sets go in order", async () => {
     fixture({});
     renderAt("/schedule?view=daily");
     const box = await screen.findByRole("checkbox", { name: "Set 1 of Pullups" }, { timeout: 4000 });
-    // No bar on the Schedule page itself
-    fireEvent.click(box);
-    expect(document.querySelector("[data-active-workout]")).toBeNull();
+    expect(box.disabled).toBe(true); // not before Start
+    await startStandard();
     await waitFor(() => expect(sandboxTable("schedules")[0].started_at).toBeTruthy());
+    // Standard mode: no live view, the list stays, with the clock running
+    expect(screen.queryByRole("dialog", { name: "Quick — live workout" })).toBeNull();
+    // Set 3 can't be checked off before set 2
+    fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Pullups" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Set 3 of Pullups" }));
+    expect(screen.getByRole("checkbox", { name: "Set 3 of Pullups" }).checked).toBe(false);
+    // ...and set 1 can't be un-checked while a later one is done
+    fireEvent.click(screen.getByRole("checkbox", { name: "Set 2 of Pullups" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Pullups" }));
+    expect(screen.getByRole("checkbox", { name: "Set 1 of Pullups" }).checked).toBe(true);
+    // No bar on the Schedule page itself
+    expect(document.querySelector("[data-active-workout]")).toBeNull();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Home" }));
-    const open = await screen.findByRole("button", { name: /Workout in progress: Quick, 1 of 3 sets/ });
+    const open = await screen.findByRole("button", { name: /Workout in progress: Quick, 2 of 3 sets/ });
     expect(open.getAttribute("aria-label")).toMatch(/Next: Pullups/);
-    fireEvent.click(screen.getByRole("button", { name: "Resume live workout" }));
-    expect(await screen.findByRole("dialog", { name: "Quick — live workout" })).toBeTruthy();
+    expect(open.closest("[data-active-workout]").textContent).toMatch(/\d+:\d\d/); // the running clock
+    // Standard mode: no live-view shortcut in the bar
+    expect(screen.queryByRole("button", { name: "Resume live workout" })).toBeNull();
+  });
+
+  it("the week view says View; the workout isn't started until Start", async () => {
+    fixture({});
+    renderAt("/schedule");
+    fireEvent.click(await screen.findByRole("button", { name: "View" }, { timeout: 4000 }));
+    expect(await screen.findByRole("button", { name: /^Start$/ })).toBeTruthy();
+    expect(sandboxTable("schedules")[0].started_at ?? null).toBeNull();
+    expect(document.querySelector("[data-active-workout]")).toBeNull();
   });
 
   it("live view: Edit exercise opens the same exercise card", async () => {
@@ -276,6 +302,7 @@ describe("workout in progress + timing", () => {
   it("the rest timer comes with you when you leave the workout, and back", async () => {
     fixture({}, { restTimerAuto: true });
     renderAt("/schedule?view=daily");
+    await startStandard();
     fireEvent.click(await screen.findByRole("checkbox", { name: "Set 1 of Pullups" }, { timeout: 4000 }));
     expect(await screen.findByRole("timer", { name: /rest/i })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Home" }));

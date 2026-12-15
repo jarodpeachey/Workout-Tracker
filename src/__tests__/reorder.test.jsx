@@ -8,6 +8,7 @@ import { render, screen, fireEvent, within, cleanup } from "@testing-library/rea
 import fs from "fs";
 import path from "path";
 import { WorkoutProvider } from "../context/WorkoutContext";
+import { startStandard } from "./startWorkout";
 import App from "../App";
 import { resetSandbox } from "../sandbox/fakeSupabase";
 
@@ -58,6 +59,7 @@ describe.skipIf(!hasSeed)("reordering", () => {
   it("day view: finishing an exercise pins it at the top and removes its grip", async () => {
     renderAt("/schedule?view=daily");
     await screen.findByRole("heading", { name: "Squat", level: 5 }, { timeout: 4000 });
+    await startStandard();
     const names = cardNames();
     const third = names[2];
     // Open the third exercise and tick every set

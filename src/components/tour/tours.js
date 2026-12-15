@@ -246,7 +246,7 @@ const SETUP = [
     target: '[data-tour="start-live"]',
     interactive: false,
     title: "Start a workout",
-    body: "At the gym, tap Start live workout: one set at a time, with rest timers.",
+    body: "At the gym, tap Start. Live shows one set at a time; switch to Standard for the list."
   },
   {
     id: "done",
@@ -279,8 +279,8 @@ const FIRST_WORKOUT = [
     id: "fw-start",
     target: '[data-tour="start-live"]',
     advance: "click",
-    title: "Go live",
-    body: "Tap Start live workout.",
+    title: "Start",
+    body: "Tap Start. The workout timer starts now.",
   },
   {
     id: "fw-current",
@@ -299,7 +299,7 @@ const FIRST_WORKOUT = [
     id: "fw-sets",
     target: '[data-tour="live-sets"]',
     title: "Move around your sets",
-    body: "Scroll to look ahead. Tap any set to check it off or un-check it. Finished exercises fold up; tap one to open it again, and Jump to current set brings you back.",
+    body: "Scroll to look ahead. Tap a set to check it off or un-check it (in order). Finished exercises fold up; tap one to open it again, and Jump to current set brings you back.",
   },
   {
     id: "fw-undo",

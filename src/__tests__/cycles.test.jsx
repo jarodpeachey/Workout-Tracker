@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { WorkoutProvider } from "../context/WorkoutContext";
+import { startStandard } from "./startWorkout";
 import App from "../App";
 import { resetSandbox, loadSandboxFixture, sandboxTable } from "../sandbox/fakeSupabase";
 
@@ -122,6 +123,7 @@ describe("cycles", () => {
       schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false }],
     });
     renderAt("/schedule?view=daily");
+    await startStandard();
     const section = (await screen.findByRole("heading", { name: "Delts", level: 5 }, { timeout: 4000 })).closest("section");
     const toggle = within(section).queryByRole("button", { name: "Show sets for Delts" });
     if (toggle) fireEvent.click(toggle);

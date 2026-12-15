@@ -10,6 +10,7 @@ import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
 import CollapsibleCard from "../components/dashboard/CollapsibleCard";
 import { useActiveWorkout } from "../components/ActiveWorkoutBar";
+import { getWorkoutMode } from "../lib/workoutMode";
 
 const STATUS_STYLE = {
   done: { dot: "bg-success", label: "Done" },
@@ -133,8 +134,8 @@ const DashboardPage = () => {
                 <CheckCircle2 className="w-5 h-5" /> Completed
               </span>
             ) : (
-              <button onClick={() => navigate("/schedule?view=daily&live=1")} className="btn flex items-center gap-2">
-                <Play className="w-5 h-5" /> {active ? "Resume workout" : "Start workout"}
+              <button /* the workout starts on the day view (Start); this just goes there */ onClick={() => navigate(active && getWorkoutMode() === "live" ? "/schedule?view=daily&live=1" : "/schedule?view=daily")} className="btn flex items-center gap-2">
+                <Play className="w-5 h-5" /> {active ? "Resume workout" : "View workout"}
               </button>
             )}
           </div>

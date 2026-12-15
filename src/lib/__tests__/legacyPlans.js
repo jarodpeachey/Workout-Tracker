@@ -4,7 +4,8 @@
 const r5 = (v) => Math.round(v / 5) * 5;
 
 const reverse = (rm) => [
-  [5, 0.3], [5, 0.4], [5, 0.5], ["6-8", 1.0], ["8-10", 0.9], ["10-12", 0.8],
+  // Intended change: back-offs at 87 / 77% (were 90 / 80%)
+  [5, 0.3], [5, 0.4], [5, 0.5], ["6-8", 1.0], ["8-10", 0.87], ["10-12", 0.77],
 ].map(([reps, p]) => ({ reps, weight: r5(parseFloat(rm) * p) }));
 
 const tensets = (rm) => [
