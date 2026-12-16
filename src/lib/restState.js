@@ -13,7 +13,7 @@ const subscribe = (f) => {
 };
 
 // ---------------------------------------------------------------- rest timer
-// { endsAt: ms, total: s, timer: "warmup"|"light"|"medium"|"heavy", next?: {...}, id }
+// { endsAt: ms, total: s, timer: "light"|"heavy"|"cycle", next?: {...}, id }
 let rest = null;
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));

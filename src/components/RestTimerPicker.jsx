@@ -5,7 +5,7 @@ import { REST_TIMERS, TIMER_ORDER, getRestTimer, defaultRestTimerFor, restSecond
 
 const fmt = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 
-/** Light / Medium / Heavy rest for an exercise's working sets. `compact`: a one-line picker. */
+/** Light / Heavy rest for an exercise. `compact`: a one-line picker. */
 const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
   const { settings } = useWorkout();
   const secs = restSecondsFromSettings(settings);
@@ -14,7 +14,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
   if (compact) {
     return (
       <div>
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg border border-gray" role="radiogroup" aria-label="Rest timer">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-gray" role="radiogroup" aria-label="Rest timer">
           {TIMER_ORDER.map((key) => {
             const on = current === key;
             return (
@@ -35,7 +35,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
         </div>
         <p className="text-xs text-gray-dark mt-1.5">
           {REST_TIMERS[current]?.help}
-          {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}. Warm-ups rest {fmt(secs.warmup)}.
+          {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}.
         </p>
       </div>
     );
@@ -45,7 +45,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
       <p className="mb-1 font-medium text-sm flex items-center gap-1.5">
         <Timer className="w-4 h-4" /> Rest timer
       </p>
-      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Rest timer">
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Rest timer">
         {TIMER_ORDER.map((key) => {
           const t = REST_TIMERS[key];
           return (
@@ -67,7 +67,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
         })}
       </div>
       <p className="text-xs text-gray-dark mt-1">
-        Working sets rest this long; warm-ups rest {fmt(secs.warmup)}.
+        Sets rest this long.
       </p>
     </div>
   );

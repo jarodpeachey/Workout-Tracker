@@ -189,7 +189,7 @@ const SHOWCASE = [
     eyebrow: [Timer, "Live workout"],
     title: "Just the next set.",
     copy: "Start a workout and everything else gets out of the way. The set you're on is big and clear, finished exercises fold away, and one button moves you forward.",
-    bullets: ["Rest timers for warm-up, light, medium and heavy sets", "A buzz for the last 3 seconds, so your music keeps playing", "“Up next” with the weight, so you can load the bar while you rest"],
+    bullets: ["Light and heavy rest timers", "A buzz for the last 3 seconds, so your music keeps playing", "“Up next” with the weight, so you can load the bar while you rest"],
     visual: (
       <div className="relative mx-auto w-[300px] sm:w-[360px] h-[560px] sm:h-[640px]">
         <Phone src={shotLive} alt="Live workout: the current set shown large" className="absolute left-0 top-0 w-[220px] sm:w-[250px]" />

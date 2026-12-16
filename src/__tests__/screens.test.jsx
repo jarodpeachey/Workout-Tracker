@@ -249,15 +249,15 @@ describe("signed-out screens", () => {
     renderAt("/demo");
     expect(await screen.findByRole("heading", { name: /Try a real Push Day/ })).toBeTruthy();
     for (const name of ["Bench Press", "Chest Fly", "Tricep Pushdown", "Lateral Raise"]) expect(screen.getByRole("heading", { name, level: 5 })).toBeTruthy();
-    // Bench is open with its sets; Start (Standard), then ticking one starts the rest timer as a pill
+    // Bench is open with its sets; Start, then ticking one opens the rest timer with the next set
     await startStandard();
     fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }));
     expect(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }).checked).toBe(true);
-    const pill = await screen.findByRole("timer", { name: /rest/ });
-    expect(screen.queryByRole("dialog", { name: /rest$/ })).toBeNull();
-    // ...which expands to full screen
-    fireEvent.click(within(pill.parentElement).getByRole("button", { name: "Expand rest timer" }));
-    expect(await screen.findByRole("dialog", { name: /rest$/ })).toBeTruthy();
+    const rest = await screen.findByRole("dialog", { name: /rest$/ });
+    expect(within(rest).getByText("Up next")).toBeTruthy();
+    // ...which can shrink to a pill
+    fireEvent.click(within(rest).getByRole("button", { name: "Minimize rest timer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Expand rest timer" }));
     fireEvent.click(screen.getByRole("button", { name: /Skip/ }));
     // Barbell lifts show plate loading with a picture of the bar; others don't
     const benchCard = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
@@ -270,12 +270,13 @@ describe("signed-out screens", () => {
     expect(within(fly).queryAllByRole("button", { name: /show plates/ })).toHaveLength(0);
     // Changing the 1RM recalculates every set
     const bench = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
-    expect(bench.textContent).toMatch(/1RM 225 lbs/);
-    fireEvent.click(within(bench).getByRole("button", { name: "Update weight for Bench Press" }));
+    const lastSet = () => within(screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section")).getAllByRole("listitem").pop().textContent;
+    const before = lastSet();
+    fireEvent.click(within(bench).getByRole("button", { name: /Hit it\?/ }));
     const sheet = await screen.findByRole("dialog", { name: "Update 1RM" });
     fireEvent.change(within(sheet).getByRole("spinbutton"), { target: { value: "245" } });
     fireEvent.click(within(sheet).getByRole("button", { name: /Save/ }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section").textContent).toMatch(/1RM 245 lbs/));
+    await waitFor(() => expect(lastSet()).not.toBe(before));
   });
   it("sign in shows a friendly error for a wrong account", async () => {
     renderAt("/login");

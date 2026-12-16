@@ -1,44 +1,42 @@
-// Rest timers: warm-up, light, medium, heavy.
+// Rest timers: light and heavy.
 //
-//  warmup - after every warm-up set
-//  light  - accessories / isolation work
-//  medium - compound lifts (bench, presses, rows, pull-ups, leg press...)
-//  heavy  - CNS-taxing lifts (heavy squat & deadlift)
+//  light - most lifts: accessories, presses, rows, bench...
+//  heavy - CNS-taxing lifts (heavy squat & deadlift)
 //
-// Each exercise picks light/medium/heavy for its working sets
-// (exercises.rest_timer); unset = the exercise library's suggestion.
-// Every working set uses that tier: what the picker shows is what you get.
+// Each exercise picks light/heavy (exercises.rest_timer); unset = the exercise
+// library's suggestion. There used to be a "medium" tier: it reads as light.
+// 1RM test ramp-up sets rest light too.
 import { matchLibraryExercise } from "./exerciseLibrary.js";
 
 export const REST_TIMERS = {
-  light: { key: "light", label: "Light", help: "Accessories & isolation — curls, raises, cable work" },
-  medium: { key: "medium", label: "Medium", help: "Compound lifts — bench, presses, rows, pull-ups" },
-  heavy: { key: "heavy", label: "Heavy", help: "CNS-taxing lifts — heavy squats & deadlifts" },
+  light: { key: "light", label: "Light", help: "Most lifts: presses, rows, accessories" },
+  heavy: { key: "heavy", label: "Heavy", help: "Heavy squats & deadlifts" },
 };
-export const TIMER_ORDER = ["light", "medium", "heavy"];
+export const TIMER_ORDER = ["light", "heavy"];
 
-export const REST_TIER_LABELS = { warmup: "Warm-up rest", light: "Light rest", medium: "Medium rest", heavy: "Heavy rest", cycle: "Cycle rest" };
+// (older rests in progress may still say warmup / medium)
+export const REST_TIER_LABELS = { warmup: "Light rest", light: "Light rest", medium: "Light rest", heavy: "Heavy rest", cycle: "Cycle rest" };
 
-// Defaults: warm-up 0:45, light 1:15, medium 3:00, heavy 5:00
-export const DEFAULT_REST = { warmup: 45, light: 75, medium: 180, heavy: 300 };
+// Defaults: light 1:30, heavy 3:00
+export const DEFAULT_REST = { light: 90, heavy: 180 };
 
-/** Seconds for each tier (older accounts had restSeconds, then light/heavy only). */
+/** "light" / "heavy", or null. The old "medium" tier is light now. */
+export const normalizeTimer = (t) => (t === "medium" ? "light" : TIMER_ORDER.includes(t) ? t : null);
+
+/** Seconds for each tier. */
 export const restSecondsFromSettings = (settings = {}) => ({
-  warmup: Number(settings.restWarmupSeconds) || DEFAULT_REST.warmup,
   light: Number(settings.restLightSeconds) || DEFAULT_REST.light,
-  medium: Number(settings.restMediumSeconds) || DEFAULT_REST.medium,
-  heavy: Number(settings.restHeavySeconds) || Number(settings.restSeconds) || DEFAULT_REST.heavy,
+  heavy: Number(settings.restHeavySeconds) || DEFAULT_REST.heavy,
 });
 
 /** Library-based suggestion when an exercise hasn't picked a timer. */
 export const defaultRestTimerFor = (exerciseOrName) => {
   const name = typeof exerciseOrName === "string" ? exerciseOrName : exerciseOrName?.name;
   const lib = matchLibraryExercise(name);
-  return lib?.rest || "medium";
+  return normalizeTimer(lib?.rest) || "light";
 };
 
-export const getRestTimer = (exercise) =>
-  TIMER_ORDER.includes(exercise?.rest_timer) ? exercise.rest_timer : defaultRestTimerFor(exercise);
+export const getRestTimer = (exercise) => normalizeTimer(exercise?.rest_timer) || defaultRestTimerFor(exercise);
 
 /** A working set of 1-3 reps at 85%+ is heavy on the nervous system. */
 export const isHeavySet = (set) => {
@@ -49,8 +47,7 @@ export const isHeavySet = (set) => {
 
 // ---------------------------------------------------------------------------
 // Full rest after the last warm-up: the rest before your first working set is
-// the exercise's working rest (light/medium/heavy) instead of the short
-// warm-up rest. Account default in settings.fullRestAfterWarmupPolicy, each
+// the exercise's working rest (light/heavy) instead of light. Account default in settings.fullRestAfterWarmupPolicy, each
 // exercise can override it (Advanced tab) in settings.fullRestAfterWarmup.
 // ---------------------------------------------------------------------------
 export const FULL_REST_POLICIES = [
@@ -86,7 +83,7 @@ export const restAfterSet = (exercise, set, settings, { nextSet = null, fullRest
   if (row.restSeconds !== undefined && row.restSeconds !== null) return { timer: "cycle", seconds: Math.max(0, Number(row.restSeconds) || 0) };
   let timer;
   if (row.kind === "warmup" && fullRest && nextSet && nextSet.kind !== "warmup") timer = getRestTimer(exercise);
-  else if (row.kind === "warmup") timer = "warmup";
+  else if (row.kind === "warmup") timer = "light";
   else timer = getRestTimer(exercise);
   return { timer, seconds: secs[timer] };
 };

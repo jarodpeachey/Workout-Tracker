@@ -15,7 +15,7 @@ describe("warm-ups", () => {
 });
 
 describe("full rest after the last warm-up", () => {
-  const settings = { restWarmupSeconds: 45, restMediumSeconds: 180, restHeavySeconds: 300 };
+  const settings = { restLightSeconds: 90, restHeavySeconds: 300 };
   const squat = { id: "sq", name: "Squat", rest_timer: "heavy" };
   const curl = { id: "c", name: "Barbell Curl", rest_timer: "light" };
   it("is on for the Big 3 by default and can be changed per exercise or account-wide", () => {
@@ -27,9 +27,9 @@ describe("full rest after the last warm-up", () => {
   it("only the last warm-up gets the working rest", () => {
     const warm = { kind: "warmup", reps: 5, pct: 50 };
     const work = { kind: "top", reps: "6-8", pct: 100 };
-    expect(restAfterSet(squat, warm, settings, { nextSet: warm, fullRest: true }).timer).toBe("warmup");
+    expect(restAfterSet(squat, warm, settings, { nextSet: warm, fullRest: true }).timer).toBe("light");
     expect(restAfterSet(squat, warm, settings, { nextSet: work, fullRest: true })).toEqual({ timer: "heavy", seconds: 300 });
-    expect(restAfterSet(squat, warm, settings, { nextSet: work, fullRest: false }).timer).toBe("warmup");
+    expect(restAfterSet(squat, warm, settings, { nextSet: work, fullRest: false }).timer).toBe("light");
   });
 });
 

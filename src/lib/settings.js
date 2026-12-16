@@ -6,10 +6,9 @@ export const DEFAULT_SETTINGS = {
   goalTotal: 1000, // big-3 total goal
   big3: {}, // { bench, squat, deadlift } -> exercise id (falls back to name matching)
   barbell: {}, // exercise id -> true/false: show plate loading (falls back to the name, see isBarbellExercise)
-  restWarmupSeconds: 45, // after warm-up sets
-  restLightSeconds: 75, // accessories / isolation
-  restMediumSeconds: 180, // compound lifts
-  restHeavySeconds: 300, // CNS-taxing lifts (heavy squats & deadlifts)
+  restLightSeconds: 90, // most lifts
+  restHeavySeconds: 180, // CNS-taxing lifts (heavy squats & deadlifts)
+  restTiers: 2, // light/heavy only (see withDefaults)
   restTimerAuto: true, // start rest timer when a set is checked off
   restSound: true, // vibrate for the last 3s + when rest ends (no sound; key kept for saved settings)
   barWeight: 45, // for the plate calculator
@@ -27,13 +26,24 @@ export const UNIT_PRESETS = {
   kg: { units: "kg", rounding: 2.5, goalTotal: 455, barWeight: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25] },
 };
 
+/** A saved timer, unless it's unset or still the old default. */
+const keptTimer = (v, oldDefault) => (Number(v) && Number(v) !== oldDefault ? Number(v) : null);
+
 export const withDefaults = (settings) => {
   const s = settings && typeof settings === "object" ? settings : {};
   return {
     ...DEFAULT_SETTINGS,
     ...s,
-    // Older accounts had a single timer; it becomes the heavy one
-    restHeavySeconds: Number(s.restHeavySeconds) || Number(s.restSeconds) || DEFAULT_SETTINGS.restHeavySeconds,
+    // Before light/heavy only (light 1:15, medium 3:00, heavy 5:00 by default):
+    // timers still on those old defaults move to the new ones (1:30, 3:00);
+    // ones someone picked are kept. Older still: a single timer, the heavy one.
+    ...(s.restTiers === 2
+      ? {}
+      : {
+          restLightSeconds: keptTimer(s.restLightSeconds, 75) || DEFAULT_SETTINGS.restLightSeconds,
+          restHeavySeconds: keptTimer(Number(s.restHeavySeconds) || s.restSeconds, 300) || DEFAULT_SETTINGS.restHeavySeconds,
+          restTiers: 2,
+        }),
     big3: { ...(s.big3 || {}) },
     barbell: { ...(s.barbell || {}) },
     fullRestAfterWarmup: { ...(s.fullRestAfterWarmup || {}) },

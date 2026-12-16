@@ -175,7 +175,7 @@ export const CHANGEOVER_SECONDS = 60;
 
 /**
  * Seconds left in a workout: every set not yet done, plus the rest that
- * follows it (from the user's warm-up/light/medium/heavy timers), plus a
+ * follows it (from the user's light/heavy timers), plus a
  * changeover between exercises. No rest after the final set.
  * items: [{ exercise, plan }], isDone(exerciseId, setIndex) -> boolean
  */

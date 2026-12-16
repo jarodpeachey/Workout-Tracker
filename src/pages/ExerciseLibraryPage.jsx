@@ -13,7 +13,7 @@ import { usePageMeta } from "../lib/seo";
  * their lifts are covered; signed-in users reach it from the Exercises page.
  */
 const FORMAT_NAME = Object.fromEntries(BUILT_IN_FORMATS.map((f) => [f.id, f.name]));
-const REST_LABEL = { light: "Light rest", medium: "Medium rest", heavy: "Heavy rest" };
+const REST_LABEL = { light: "Light rest", heavy: "Heavy rest" };
 const EQUIPMENT = [...new Set(EXERCISE_LIBRARY.map((x) => x.equipment))].sort();
 
 const Chip = ({ on, onClick, children, count }) => (

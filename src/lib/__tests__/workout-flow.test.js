@@ -62,13 +62,13 @@ describe("warm-up count per exercise", () => {
 });
 
 describe("workout time estimate", () => {
-  const settings = { restWarmupSeconds: 45, restLightSeconds: 60, restMediumSeconds: 120, restHeavySeconds: 180 };
+  const settings = { restLightSeconds: 60, restHeavySeconds: 180 };
   const curl = { id: "c", name: "Hammer Curls", rest_timer: "light" };
   const items = [{ exercise: curl, plan: [{ kind: "warmup" }, { kind: "work", reps: 10, pct: 100 }, { kind: "work", reps: 10, pct: 100 }] }];
 
   it("counts set time + the rest after each set, with no rest after the last", () => {
-    // warm-up 30s + warm-up rest 45s + set 45s + light rest 60s + set 45s
-    expect(estimateSecondsForItems(items, settings)).toBe(30 + 45 + 45 + 60 + 45);
+    // ramp-up 30s + light rest 60s + set 45s + light rest 60s + set 45s
+    expect(estimateSecondsForItems(items, settings)).toBe(30 + 60 + 45 + 60 + 45);
   });
 
   it("only counts what's left", () => {
@@ -78,8 +78,8 @@ describe("workout time estimate", () => {
 
   it("adds a changeover between exercises and follows the user's timers", () => {
     const two = [...items, { exercise: { id: "d", name: "Deadlift", rest_timer: "heavy" }, plan: [{ kind: "work", reps: 5, pct: 80 }] }];
-    expect(estimateSecondsForItems(two, settings)).toBe(225 + 60 + 60 + 45);
-    expect(estimateSecondsForItems(items, { ...settings, restLightSeconds: 120 })).toBe(225 + 60);
+    expect(estimateSecondsForItems(two, settings)).toBe(240 + 60 + 60 + 45);
+    expect(estimateSecondsForItems(items, { ...settings, restLightSeconds: 120 })).toBe(240 + 120);
   });
 
   it("rounds whole workouts to 5 minutes and formats them", () => {

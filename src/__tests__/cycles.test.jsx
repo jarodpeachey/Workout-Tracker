@@ -134,7 +134,6 @@ describe("cycles", () => {
       expect.stringMatching(/Round 2 of 2 · Lateral Raises/),
       expect.stringMatching(/Round 2 of 2 · Rear Delt Fly/),
     ]);
-    expect(within(section).getByText(/No rest between exercises · 1:00 after each round/)).toBeTruthy();
     // No rest between the two exercises...
     fireEvent.click(within(section).getAllByRole("checkbox")[0]);
     expect(screen.queryByRole("timer")).toBeNull();

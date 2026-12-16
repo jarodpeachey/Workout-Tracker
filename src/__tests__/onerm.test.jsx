@@ -1,4 +1,4 @@
-// Per-exercise 1RM tests, 1RM test settings, and the live view's Finish flow.
+// Per-exercise 1RM tests, 1RM test settings, and the day view's Finish flow.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, within, cleanup, waitFor } from "@testing-library/react";
@@ -6,6 +6,7 @@ import fs from "fs";
 import path from "path";
 import { WorkoutProvider } from "../context/WorkoutContext";
 import App from "../App";
+import { startStandard } from "./startWorkout";
 import { resetSandbox, sandboxTable, loadSandboxFixture } from "../sandbox/fakeSupabase";
 import { getPlanFor } from "../lib/formats";
 
@@ -18,15 +19,6 @@ const renderAt = (route) => {
       <App />
     </WorkoutProvider>
   );
-};
-
-/** z-index from a Tailwind class like z-[95] / z-50 on the element or an ancestor. */
-const zOf = (el) => {
-  for (let n = el; n; n = n.parentElement) {
-    const m = String(n.className || "").match(/(?:^|\s)z-\[?(\d+)\]?/);
-    if (m) return Number(m[1]);
-  }
-  return 0;
 };
 
 beforeEach(() => {
@@ -104,9 +96,9 @@ describe.skipIf(!hasSeed)("per-exercise 1RM tests (real account)", () => {
   });
 });
 
-describe("live view: finishing", () => {
+describe("finishing", () => {
   const U = "33333333-3333-3333-3333-333333333333";
-  it("Finish workout opens the finish popover above the player", async () => {
+  it("checking off the last set asks to finish, and Finish workout saves it", async () => {
     loadSandboxFixture({
       user: { id: U, email: "finish@example.com", created_at: "2026-01-01T00:00:00Z" },
       tables: {
@@ -116,20 +108,16 @@ describe("live view: finishing", () => {
         schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false }],
       },
     });
-    renderAt("/schedule?view=daily&live=1");
-    const live = await screen.findByRole("dialog", { name: "Quick — live workout" }, { timeout: 4000 });
-    for (let i = 0; i < 3; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
-    // Close the auto prompt, then use the player's own Finish button
-    fireEvent.click(await screen.findByRole("button", { name: "Not yet" }));
-    fireEvent.click(within(live).getByRole("button", { name: /Finish workout/ }));
+    renderAt("/schedule?view=daily");
+    await startStandard();
+    for (let i = 1; i <= 3; i++) fireEvent.click(screen.getByRole("checkbox", { name: `Set ${i} of Pullups` }));
     const prompt = await screen.findByText("Done with your workout?");
-    expect(zOf(prompt)).toBeGreaterThan(zOf(live));
     fireEvent.click(within(prompt.closest(".card")).getByRole("button", { name: "Finish workout" }));
     await waitFor(() => expect(sandboxTable("schedules")[0].completed).toBe(true));
   });
 });
 
-describe("1RM test attempts in the live view", () => {
+describe("1RM test attempts", () => {
   const U = "55555555-5555-5555-5555-555555555555";
   it("asks +5 / +10, then 'go again?' after every attempt until you stop, then saves the new 1RM", async () => {
     loadSandboxFixture({
@@ -141,22 +129,24 @@ describe("1RM test attempts in the live view", () => {
         schedules: [{ id: "s1", user_id: U, date: "2026-11-30", workout_id: "w", completed: false }],
       },
     });
-    renderAt("/schedule?view=daily&live=1");
-    const live = await screen.findByRole("dialog", { name: "Max day — live workout" }, { timeout: 4000 });
-    // 6 warm-ups, then the first attempt asks how much over the current 1RM
-    for (let i = 0; i < 6; i++) fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
-    expect(within(live).getByText(/how much over 200 lbs/i)).toBeTruthy();
-    fireEvent.click(within(live).getByRole("button", { name: "+5 lbs" }));
-    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    renderAt("/schedule?view=daily");
+    await startStandard();
+    const box = (n) => screen.getByRole("checkbox", { name: `Set ${n} of Bench Press` });
+    // 6 ramp-up sets, then the first attempt asks how much over the current 1RM
+    for (let i = 1; i <= 6; i++) fireEvent.click(box(i));
+    expect(screen.getByText(/how much over your current PR \(200 lbs\)/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "+5 lbs" }));
+    fireEvent.click(box(7));
     // Made 205: go again
-    expect(live.querySelector("[data-next-attempt]").textContent).toMatch(/205 lbs done. Go again?/);
+    const again = () => document.querySelector("[data-next-attempt]");
+    expect(again().textContent).toMatch(/205 lbs done. Go again?/);
     expect(screen.queryByText("Done with your workout?")).toBeNull();
-    fireEvent.click(within(live).getByRole("button", { name: "+10 lbs" }));
-    expect(within(live).getByRole("button", { name: /Set 8: 215 lbs × 1/ })).toBeTruthy();
-    fireEvent.click(within(live).getByRole("button", { name: /^Set complete$/ }));
+    fireEvent.click(within(again()).getByRole("button", { name: "+10 lbs" }));
+    expect(box(8).closest("li").textContent).toMatch(/215 lbs × 1/);
+    fireEvent.click(box(8));
     // Made 215: stop, and the new 1RM starts at the heaviest attempt
-    expect(live.querySelector("[data-next-attempt]").textContent).toMatch(/215 lbs done. Go again?/);
-    fireEvent.click(within(live).getByRole("button", { name: "No, save my new 1RM" }));
+    expect(again().textContent).toMatch(/215 lbs done. Go again?/);
+    fireEvent.click(within(again()).getByRole("button", { name: "No, save my new 1RM" }));
     const input = await screen.findByLabelText(/^1RM/);
     expect(input.value).toBe("215");
     fireEvent.click(screen.getByRole("button", { name: "Save 1RM" }));

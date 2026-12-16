@@ -39,7 +39,7 @@ import {
 import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles } from "../lib/exerciseLibrary";
 import { formatWeight } from "../lib/settings";
 import { guessBarbell, isBarbellExercise } from "../lib/barbell";
-import { getRestTimer, TIMER_ORDER } from "../lib/rest";
+import { getRestTimer, normalizeTimer } from "../lib/rest";
 
 /*
  * One exercise on the Exercises page. Collapsed: name, format, muscles, max.
@@ -769,7 +769,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                       <RestTimerPicker
                         compact
                         exercise={exercise}
-                        value={TIMER_ORDER.includes(details.rest) ? details.rest : null}
+                        value={normalizeTimer(details.rest)}
                         onChange={(t) => saveDetails({ rest: t === getRestTimer(exercise) ? null : t })}
                       />
                     )}

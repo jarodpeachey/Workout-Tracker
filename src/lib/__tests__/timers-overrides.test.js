@@ -4,40 +4,42 @@ import { getPlanFor, applySetOverrides, findFormat, formatsUsedBy } from "../for
 import { withDefaults } from "../settings.js";
 
 describe("rest timers", () => {
-  const settings = { restWarmupSeconds: 40, restLightSeconds: 75, restMediumSeconds: 120, restHeavySeconds: 210 };
-  it("warm-up sets always use the warm-up rest", () => {
-    expect(restAfterSet({ name: "Squat", rest_timer: "heavy" }, "warmup", settings)).toEqual({ timer: "warmup", seconds: 40 });
-    expect(restAfterSet({ name: "Curl", rest_timer: "light" }, { kind: "warmup", reps: 10, pct: 50 }, settings)).toEqual({ timer: "warmup", seconds: 40 });
+  const settings = { restLightSeconds: 75, restHeavySeconds: 210 };
+  it("1RM ramp-up sets rest light", () => {
+    expect(restAfterSet({ name: "Squat", rest_timer: "heavy" }, "warmup", settings)).toEqual({ timer: "light", seconds: 75 });
+    expect(restAfterSet({ name: "Curl", rest_timer: "light" }, { kind: "warmup", reps: 10, pct: 50 }, settings)).toEqual({ timer: "light", seconds: 75 });
   });
-  it("working sets use the exercise's tier", () => {
+  it("working sets use the exercise's tier; the old medium tier is light", () => {
     expect(restAfterSet({ name: "Squat", rest_timer: "heavy" }, { kind: "work", reps: 8, pct: 70 }, settings)).toEqual({ timer: "heavy", seconds: 210 });
-    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: 8, pct: 75 }, settings)).toEqual({ timer: "medium", seconds: 120 });
+    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: 8, pct: 75 }, settings)).toEqual({ timer: "light", seconds: 75 });
     expect(restAfterSet({ name: "Curl", rest_timer: "light" }, "work", settings)).toEqual({ timer: "light", seconds: 75 });
   });
   it("working sets always use the exercise's tier, even heavy singles (what the picker shows is what you get)", () => {
-    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "top", reps: 1, pct: 96 }, settings).timer).toBe("medium");
-    expect(restAfterSet({ name: "Bench Press", rest_timer: "medium" }, { kind: "work", reps: "3-5", pct: 100 }, settings).timer).toBe("medium");
-    expect(restAfterSet({ name: "Bench Press" }, { kind: "top", reps: 1, pct: 96 }, settings).timer).toBe("medium"); // suggested
+    expect(restAfterSet({ name: "Bench Press", rest_timer: "light" }, { kind: "top", reps: 1, pct: 96 }, settings).timer).toBe("light");
+    expect(restAfterSet({ name: "Bench Press" }, { kind: "top", reps: 1, pct: 96 }, settings).timer).toBe("light"); // suggested
     expect(restAfterSet({ name: "Bench Press", rest_timer: "heavy" }, { kind: "work", reps: 5, pct: 80 }, settings).timer).toBe("heavy");
     expect(restAfterSet({ name: "Squat" }, { kind: "work", reps: 5, pct: 80 }, settings).timer).toBe("heavy");
   });
-  it("suggests light for accessories, medium for compounds, heavy for CNS-taxing lifts", () => {
+  it("suggests heavy for CNS-taxing lifts, light for everything else", () => {
     expect(getRestTimer({ name: "Deadlift" })).toBe("heavy");
     expect(getRestTimer({ name: "Squat" })).toBe("heavy");
     expect(getRestTimer({ name: "Front Squat" })).toBe("heavy");
-    expect(getRestTimer({ name: "Bench Press" })).toBe("medium");
-    expect(getRestTimer({ name: "Barbell Row" })).toBe("medium");
-    expect(getRestTimer({ name: "Romanian Deadlift" })).toBe("medium");
-    expect(getRestTimer({ name: "Leg Press" })).toBe("medium");
-    expect(getRestTimer({ name: "Weighted Pull-ups" })).toBe("medium");
+    expect(getRestTimer({ name: "Bench Press" })).toBe("light");
+    expect(getRestTimer({ name: "Barbell Row" })).toBe("light");
+    expect(getRestTimer({ name: "Romanian Deadlift" })).toBe("light");
+    expect(getRestTimer({ name: "Leg Press" })).toBe("light");
     expect(getRestTimer({ name: "Lateral Raises" })).toBe("light");
-    expect(getRestTimer({ name: "Hammer Curls" })).toBe("light");
-    expect(getRestTimer({ name: "Something Custom" })).toBe("medium");
+    expect(getRestTimer({ name: "Something Custom" })).toBe("light");
   });
-  it("older accounts keep their timer lengths", () => {
-    expect(restSecondsFromSettings({ restSeconds: 150 })).toEqual({ warmup: 45, light: 75, medium: 180, heavy: 150 });
-    expect(restSecondsFromSettings({ restLightSeconds: 90, restHeavySeconds: 240 })).toEqual({ warmup: 45, light: 90, medium: 180, heavy: 240 });
-    expect(withDefaults({ restSeconds: 150 }).restHeavySeconds).toBe(150);
+  it("defaults are 1:30 and 3:00; old defaults move to them, picked timers are kept", () => {
+    expect(restSecondsFromSettings({})).toEqual({ light: 90, heavy: 180 });
+    const old = withDefaults({ restLightSeconds: 75, restMediumSeconds: 180, restHeavySeconds: 300 });
+    expect([old.restLightSeconds, old.restHeavySeconds]).toEqual([90, 180]);
+    const picked = withDefaults({ restLightSeconds: 60, restHeavySeconds: 240 });
+    expect([picked.restLightSeconds, picked.restHeavySeconds]).toEqual([60, 240]);
+    expect(withDefaults({ restSeconds: 150 }).restHeavySeconds).toBe(150); // single-timer accounts
+    // once saved on the new tiers, nothing moves again (75 can be picked on purpose)
+    expect(withDefaults({ restTiers: 2, restLightSeconds: 75, restHeavySeconds: 300 }).restLightSeconds).toBe(75);
   });
 });
 
