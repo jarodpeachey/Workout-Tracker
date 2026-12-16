@@ -71,12 +71,11 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
   it("daily view: Monday's weights match production exactly", async () => {
     renderAt("/schedule?view=daily");
     const squat = (await screen.findByRole("heading", { name: "Squat", level: 5 }, { timeout: 4000 })).closest("section");
-    expect(within(squat).getByText("Top Set + Back-Off Sets · 1RM 245 lbs")).toBeTruthy();
     const squatSets = within(squat).getAllByRole("listitem").map((li) => li.textContent);
     expect(squatSets.join("|")).toMatch(/^[^|]*220 lbs × 3\|.*200 lbs × 6.*200 lbs × 6.*185 lbs × 8-10/);
 
     const bench = await openExercise("Bench Press");
-    expect(within(bench).getByText(/^Bench 3x6-8 · 185 lbs$/)).toBeTruthy(); // Monday override
+    // Monday override: Bench 3x6-8 at 185
     expect(within(bench).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(
       /^[^|]*185 lbs × 6-8\|.*185 lbs × 6-8.*185 lbs × 6-8/
     );
@@ -108,7 +107,7 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
   it("update the basis weight from the workout and the plan follows", async () => {
     renderAt("/schedule?view=daily");
     const legExt = await openExercise("Leg Extension");
-    fireEvent.click(within(legExt).getByRole("button", { name: "Update weight for Leg Extension" }));
+    fireEvent.click(within(legExt).getByRole("button", { name: /Hit it\?/ })); // opens the weight sheet
     const input = await screen.findByLabelText(/^Reverse Pyramid Weight \(/);
     fireEvent.change(input, { target: { value: "220" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Reverse Pyramid Weight" }));
@@ -274,18 +273,15 @@ describe("new user", () => {
     const { data: sched } = await supabase.from("schedules").select("*").eq("user_id", uid);
     expect(sched.some((r) => r.workout_id)).toBe(true);
 
-    // ---- First workout: its own short guide (reorder, then the live view)
+    // ---- First workout: its own short guide (reorder, Start, the next set)
     cleanup();
     renderAt("/schedule?view=daily");
     fireEvent.click(within(await step("Your first workout")).getByRole("button", { name: "Show me" }));
     expect(document.querySelector('[data-tour="day-grip"]')).toBeTruthy();
     await next("Change the order");
     await step("Start");
-    await tap('[data-tour="start-live"]');
-    await next("Your next set");
-    await next("Finish a set");
-    await next("Move around your sets");
-    fireEvent.click(within(await step("Undo")).getByRole("button", { name: "Let's lift" }));
+    await tap('[data-tour="start-workout"]');
+    fireEvent.click(within(await step("Your next set")).getByRole("button", { name: "Let's lift" }));
     await waitFor(async () => {
       const { data: prof } = await supabase.from("profiles").select("*").eq("id", uid).single();
       expect(prof.settings.tours.firstWorkout).toBeTruthy();

@@ -86,9 +86,9 @@ describe("existing account on an un-migrated database", () => {
     const squat = (await screen.findByRole("heading", { name: "Squat", level: 5 }, { timeout: 4000 })).closest("section");
     expect(within(squat).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(/220 lbs × 3/);
     const bench = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
-    // Format and weight sit inside the card, so open it first
+    // Monday's Bench 3x6-8 at 185
     fireEvent.click(within(bench).getByRole("button", { name: "Show sets for Bench Press" }));
-    expect(within(bench).getByText(/^Bench 3x6-8 · 185 lbs$/)).toBeTruthy();
+    expect(within(bench).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(/185 lbs × 6-8/);
 
     fireEvent.click(screen.getByRole("checkbox", { name: /deload/i }));
     await waitFor(() => expect(sandboxTable("schedules").find((r) => r.id === "2026-11-30").deload).toBe(true));

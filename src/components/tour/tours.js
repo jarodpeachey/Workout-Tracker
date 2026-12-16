@@ -243,10 +243,10 @@ const SETUP = [
   {
     id: "sch-start",
     section: "Schedule",
-    target: '[data-tour="start-live"]',
+    target: '[data-tour="start-workout"]',
     interactive: false,
     title: "Start a workout",
-    body: "At the gym, tap Start. Live shows one set at a time; switch to Standard for the list."
+    body: "At the gym, tap Start. The timer runs and your next set is highlighted."
   },
   {
     id: "done",
@@ -259,7 +259,7 @@ const SETUP = [
   },
 ];
 
-// First real workout: reorder, then the live view
+// First real workout: reorder, Start, then checking off sets
 const FIRST_WORKOUT = [
   {
     id: "fw-intro",
@@ -277,36 +277,17 @@ const FIRST_WORKOUT = [
   },
   {
     id: "fw-start",
-    target: '[data-tour="start-live"]',
+    target: '[data-tour="start-workout"]',
     advance: "click",
     title: "Start",
     body: "Tap Start. The workout timer starts now.",
   },
   {
-    id: "fw-current",
-    target: '[data-tour="live-active"]',
+    id: "fw-next",
+    target: '[data-tour="next-set"]',
+    interactive: false,
     title: "Your next set",
-    body: "The big line is the set you're on: weight × reps. Done sets fade and scroll up; upcoming ones wait below.",
-  },
-  {
-    id: "fw-complete",
-    target: '[data-tour="live-complete"]',
-    interactive: false,
-    title: "Finish a set",
-    body: "Tap Set complete when you rack the bar. Rest starts, then the next set.",
-  },
-  {
-    id: "fw-sets",
-    target: '[data-tour="live-sets"]',
-    title: "Move around your sets",
-    body: "Scroll to look ahead. Tap a set to check it off or un-check it (in order). Finished exercises fold up; tap one to open it again, and Jump to current set brings you back.",
-  },
-  {
-    id: "fw-undo",
-    target: '[aria-label="Undo last set"]',
-    interactive: false,
-    title: "Undo",
-    body: "Tapped too soon? This un-checks your last set. Have a good workout.",
+    body: "The highlighted set is next. Check it off when you rack the bar: rest starts and the list moves on. Sets go in order.",
     actions: [{ label: "Let's lift", primary: true, to: "end" }],
     skipLabel: "Close",
   },

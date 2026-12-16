@@ -481,17 +481,18 @@
     cursor: not-allowed;
   }
 
+  /* Secondary: the primary button's shape, transparent, with primary text and a primary outline */
   .btn.btn-secondary {
-    @apply text-black font-medium uppercase tracking-wider transition-all duration-200 active:scale-[0.97];
+    @apply text-primary font-semibold uppercase tracking-wider transition-all duration-200 active:scale-[0.97];
     border-radius: var(--radius-btn);
     padding: var(--btn-py) var(--btn-px);
     font-size: calc(var(--fs-btn) * var(--font-scale));
-    box-shadow: inset 0 0 0 1px rgb(var(--c-gray) / 0.8);
-    background: var(--btn-secondary-bg);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgb(var(--c-primary));
   }
   .btn.btn-secondary:hover {
-    background: var(--btn-secondary-bg-hover);
-    box-shadow: inset 0 0 0 1px rgb(var(--c-primary) / 0.45);
+    background: rgb(var(--c-primary) / 0.06);
+    box-shadow: inset 0 0 0 1px rgb(var(--c-primary));
     filter: none;
   }
 
@@ -904,12 +905,13 @@ body {
     box-shadow: none;
   }
   :where([data-design="retro"]) .btn.btn-secondary {
-    color: rgb(var(--c-black));
-    background: var(--btn-secondary-bg);
+    color: rgb(var(--c-primary));
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgb(var(--c-primary));
   }
   :where([data-design="retro"]) .btn.btn-secondary:hover {
-    background: var(--btn-secondary-bg-hover);
-    box-shadow: none;
+    background: rgb(var(--c-primary) / 0.06);
+    box-shadow: inset 0 0 0 1px rgb(var(--c-primary));
   }
   :where([data-design="retro"]) .btn.btn-sm {
     padding: 0 calc(var(--btn-px) * 0.85);

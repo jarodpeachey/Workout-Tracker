@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2, Play, Scale, Clock, ChevronDown, XCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2, Play, Pencil, Clock, ChevronDown, XCircle } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import { SET_KINDS, roundTo, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel, weightWord } from "../lib/formats";
@@ -15,14 +14,13 @@ import ExerciseCard from "./ExerciseCard";
 import { isBarbellExercise } from "../lib/barbell";
 import { setWorkoutOnScreen } from "../lib/restState";
 import RestScreen from "./RestScreen";
-import LiveWorkout, { setText } from "./LiveWorkout";
 import SortableList from "./SortableList";
 import { useTour } from "./tour/TourProvider";
-import { restAfterSet, getRestTimer, restSecondsFromSettings, isFullRestAfterWarmup } from "../lib/rest";
+import { restAfterSet, isFullRestAfterWarmup } from "../lib/rest";
 import { setLabel, cycleSummary } from "../lib/cycles";
 import { estimateSecondsForItems, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
-import { hapticTap } from "../lib/native";
-import { getWorkoutMode, setWorkoutMode, clockSince } from "../lib/workoutMode";
+import { hapticTap, keepScreenOn } from "../lib/native";
+import { clockSince, setText } from "../lib/clock";
 
 let restSeq = 0;
 
@@ -48,7 +46,13 @@ const startOfDay = (d) => {
   return x;
 };
 
-const clockText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const prefersReducedMotion = () => {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+};
 
 /** What the update-weight sheet calls the number: "1RM", or the plan's weight ("Bench 3x6-8 Weight"). */
 const rmLabel = (m) => (m.test || m.basis?.key === "oneRM" || !m.format ? (m.basis?.key === "oneRM" || m.test ? "1RM" : "weight") : planWeightLabel(m.format));
@@ -128,21 +132,12 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const [tested, setTested] = useState({}); // exerciseId -> new 1RM on test days
   const [rmModal, setRmModal] = useState(null); // { exercise, basis, value, test }
   const [plateFor, setPlateFor] = useState(null);
-  const [editingId, setEditingId] = useState(null); // live view: edit an exercise without leaving
+  const [editingId, setEditingId] = useState(null); // Edit exercise, without leaving the workout
   const [editingFormatId, setEditingFormatId] = useState(null); // ...on the variation this workout uses
   const [showComplete, setShowComplete] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [restRequest, setRestRequest] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [params, setParams] = useSearchParams();
-  const [live, setLive] = useState(false);
-  // Live (one set at a time) or Standard (the list): the switch at the top right
-  const [mode, setModeState] = useState(getWorkoutMode);
-  const setMode = (m) => {
-    setModeState(m);
-    setWorkoutMode(m);
-  };
-  const [resting, setResting] = useState(false);
   const buzzOn = settings.restSound !== false; // "restSound" now means vibrate (no sound)
 
   // Exercises with their plan for this day, in the workout's saved order
@@ -183,13 +178,15 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   // Per-exercise progress
   const exProgress = (it) => {
     const done = it.plan.filter((_, i) => completedSets[`${it.exercise.id}-${i}`]).length;
-    const finished = done === it.plan.length || (it.source === "test" && tested[it.exercise.id] !== undefined);
+    // A 1RM test today is done once the new max is saved (after the last attempt it asks "go again?")
+    const testing = it.source === "test" && !isCompleted && !isPast;
+    const finished = (it.source === "test" && tested[it.exercise.id] !== undefined) || (done === it.plan.length && !testing);
     return { done, total: it.plan.length, status: finished ? "complete" : done > 0 ? "partial" : "todo" };
   };
 
   // Today's order: dragged order for this day (kept on this device, like checked sets;
   // the saved workout isn't changed), with finished exercises locked at the top.
-  // Everything downstream (live view, rest "up next", time left) follows this order.
+  // Everything downstream (next set, rest "up next", time left) follows this order.
   // Read synchronously so the saved order is there on first paint (no reshuffle flash)
   const [orderRev, setOrderRev] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,13 +208,12 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   // The guide points at the first grip you can drag
   const firstMovableId = isPast || isCompleted ? null : items.map((it) => it.exercise.id).find((id) => !doneExIds.includes(id)) ?? null;
 
-  // First ever workout: a short tour of reordering and the live view (once; skippable)
+  // First ever workout: a short tour of reordering and checking off sets (once; skippable)
   const { active: tourActive, start: startTour } = useTour();
   const firstEver = !Object.values(schedule).some((r) => r?.completed);
   useEffect(() => {
     if (tourActive || !workout || !isToday || isCompleted || !items.length || !firstEver || settings.tours?.firstWorkout) return;
-    // Opened straight into the live view (Start workout on Home): start the tour there
-    startTour("firstWorkout", live || params.get("live") ? "fw-current" : null);
+    startTour("firstWorkout");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workout?.id, isToday, isCompleted, items.length, firstEver, settings.tours?.firstWorkout, tourActive]);
   const reorderDay = (ids) => {
@@ -228,13 +224,14 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const totalSets = items.reduce((n, it) => n + it.plan.length, 0);
   const doneSets = items.reduce((n, it) => n + it.plan.filter((_, i) => completedSets[`${it.exercise.id}-${i}`]).length, 0);
 
-  // Exercise cards: which are expanded. By default only the exercise you're on is open;
-  // finished ones fold away. Tapping a card header overrides that until you change day or workout.
+  // Exercise cards: which are expanded. The exercise you're on is always open
+  // (it can't fold); others are folded, and tapping one opens it until you
+  // move on to the next exercise (or change day or workout).
   const [openCards, setOpenCards] = useState({});
-  useEffect(() => setOpenCards({}), [key, workoutId]);
   const currentExId = isCompleted || isPast ? null : items.find((it) => exProgress(it).status !== "complete")?.exercise.id ?? null;
-  const isCardOpen = (id) => openCards[id] ?? id === currentExId;
-  const toggleCard = (id) => setOpenCards((o) => ({ ...o, [id]: !isCardOpen(id) }));
+  useEffect(() => setOpenCards({}), [key, workoutId, currentExId]);
+  const isCardOpen = (id) => id === currentExId || !!openCards[id];
+  const toggleCard = (id) => id !== currentExId && setOpenCards((o) => ({ ...o, [id]: !isCardOpen(id) }));
 
   /** First set (in workout order) not yet checked off, given a completed map. */
   const nextOpenSet = (done) => {
@@ -289,7 +286,6 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       // Just made a 1RM attempt: rest, then decide on another one
       if (item?.source === "test" && i >= item.format.attemptIndex && tested[item.exercise.id] === undefined) {
         const { timer, seconds } = restAfterSet(item.effective || item.exercise, item.plan[i], settings);
-        setResting(true);
         setRestRequest({
           id: `${Date.now()}-${++restSeq}`,
           timer,
@@ -306,7 +302,6 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         const weight = upcoming.it.source === "test" && upcoming.j === upcoming.it.format.attemptIndex ? attemptWeight(upcoming.it.exercise) : null;
         // A cycle with no rest between its exercises: straight on to the next one
         if (!(seconds > 0)) return;
-        setResting(true); // hold the live view on this set until rest is over
         setRestRequest({
           id: `${Date.now()}-${++restSeq}`, // unique even if two rests start in the same millisecond
           timer,
@@ -397,7 +392,6 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     setBusy(false);
     setShowComplete(false);
     setRestRequest(null);
-    setLive(false);
   };
 
   const undoComplete = async () => {
@@ -435,6 +429,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
   // Today's workout in progress is on screen: the bottom workout bar steps aside
   const workoutShown = !!workout && isToday && !isCompleted;
+  // Keep the screen on while today's workout is under way
+  const keepAwake = workoutShown && started;
+  useEffect(() => (keepAwake ? keepScreenOn() : undefined), [keepAwake]);
   useEffect(() => {
     if (!workoutShown) return undefined;
     setWorkoutOnScreen(true);
@@ -454,57 +451,28 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const minutesLeft = Math.round(secondsLeft / 60);
   const finishAt = minutesLeft ? new Date(Date.now() + secondsLeft * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
 
-  // ?live=1 (the in-progress bar's play button) opens the live view directly,
-  // starting the workout like Start in live mode
+  // The set you're on: highlighted, and kept in view as you check sets off
+  const nextUp = isToday && started && !locked ? nextOpenSet(completedSets) : null;
+  const nextKey = nextUp ? `${nextUp.it.exercise.id}-${nextUp.j}` : null;
+  const scrollToNext = () =>
+    document.querySelector("[data-next-set]")?.scrollIntoView?.({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   useEffect(() => {
-    if (params.get("live") && workout && !locked && isToday) {
-      setLive(true);
-      if (!started) markWorkoutStarted?.(key);
-      params.delete("live");
-      setParams(params, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workout?.id]);
-
-  const openUpdateWeight = (it) => setRmModal({ exercise: it.exercise, basis: it.basis, value: String(it.basisValue ?? ""), test: false, owner: it.weightOwner, format: it.format });
+    if (!nextKey) return undefined;
+    // after the card it's in has opened
+    const raf = requestAnimationFrame(scrollToNext);
+    return () => cancelAnimationFrame(raf);
+  }, [nextKey]);
 
   return (
     <>
       <RestScreen
         request={restRequest}
         hidden={isCompleted || showComplete}
-        compact={!live}
         buzz={buzzOn}
         onShowPlates={setPlateFor}
-        onOpenChange={setResting}
+        // Rest over (or skipped): back to the set you're on
+        onOpenChange={(showing) => !showing && requestAnimationFrame(scrollToNext)}
       />
-      {live && workout && (
-        <LiveWorkout
-          workoutName={workout.name}
-          items={items}
-          completedSets={completedSets}
-          locked={locked}
-          settings={settings}
-          onToggle={toggleSet}
-          onClose={() => setLive(false)}
-          onUpdateWeight={openUpdateWeight}
-          onEditExercise={(ex, formatId) => {
-            setEditingFormatId(formatId || null);
-            setEditingId(ex.id);
-          }}
-          onShowPlates={setPlateFor}
-          isBarbell={(ex) => isBarbellExercise(ex, settings)}
-          attemptWeight={attemptWeight}
-          prIncrements={prIncrements}
-          onChoosePr={choosePr}
-          tested={tested}
-          resting={resting}
-          onFinish={() => setShowComplete(true)}
-          onSaveTest={saveTestResult}
-          awaitingNextAttempt={awaitingNextAttempt}
-          onAddAttempt={addAttempt}
-        />
-      )}
       <WorkoutPicker
         open={showPicker}
         onClose={() => setShowPicker(false)}
@@ -589,7 +557,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Workout header: name and progress on the left, mode switch top right */}
+          {/* Workout header: name and progress on the left, status top right */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <h4 className="text-xl flex items-center gap-2">
@@ -632,29 +600,6 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 </span>
               ) : (
                 <div className="flex flex-col items-end gap-1.5">
-                  {isToday && (
-                    <div className="flex rounded-md border border-gray bg-white p-0.5" role="radiogroup" aria-label="Workout mode">
-                      {[
-                        ["standard", "Standard"],
-                        ["live", "Live"],
-                      ].map(([m, label]) => (
-                        <button
-                          key={m}
-                          type="button"
-                          role="radio"
-                          aria-checked={mode === m}
-                          onClick={() => {
-                            setMode(m);
-                            // Already under way: Live opens the live view
-                            if (m === "live" && started) setLive(true);
-                          }}
-                          className={`px-2.5 py-1 rounded text-xs ${mode === m ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                   <button onClick={() => setShowPicker(true)} className="text-xs text-gray-dark hover:text-primary">
                     Change
                   </button>
@@ -663,27 +608,18 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             </div>
           </div>
 
-          {/* Start: the clock starts here (and only here). Live mode opens the
-              lyrics-style view, one set at a time; Standard stays on this list. */}
-          {!isPast && !isCompleted && (!started || mode === "live") && (
+          {/* Start: the workout timer starts here (and only here) */}
+          {!isPast && !isCompleted && !started && (
             <button
-              onClick={() => {
-                if (!started) markWorkoutStarted?.(key);
-                if (mode === "live") setLive(true);
-              }}
+              onClick={() => markWorkoutStarted?.(key)}
               disabled={isFuture}
-              data-tour="start-live"
+              data-tour="start-workout"
               className="btn w-full flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <Play className="w-4 h-4" /> {started ? "Resume live workout" : "Start"}
+              <Play className="w-4 h-4" /> Start
             </button>
           )}
           {isToday && !started && !isCompleted && <p className="text-xs text-gray-dark -mt-3 text-center">Tap Start to begin. The workout timer starts then.</p>}
-          {!isPast && isCompleted && totalSets > 0 && (
-            <button onClick={() => setLive(true)} className="btn btn-secondary btn-sm">
-              View in live mode
-            </button>
-          )}
 
           {/* Progress bar (not on a finished workout: the cards already show what got done) */}
           {!isCompleted && (
@@ -719,7 +655,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             locked={isPast || isCompleted ? items.map((it) => it.exercise.id) : doneExIds}
           >
           {(itemId, { itemProps, handle, locked: pinned }) => {
-            const { exercise, effective, weightOwner, format, baseFormat, source, basis, basisValue, plan, topSetIndex } = items.find((it) => it.exercise.id === itemId);
+            const { exercise, weightOwner, format, baseFormat, source, basis, basisValue, plan, topSetIndex } = items.find((it) => it.exercise.id === itemId);
             const isTest = source === "test";
             const missing = basis.field && basisValue === null;
             const warmupsDone = isTest && plan.slice(0, format.attemptIndex).every((_, i) => completedSets[`${exercise.id}-${i}`]);
@@ -755,7 +691,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     Completed: solid deep-green fill with white text (≈5:1 contrast). */}
                 <div
                   onClick={() => toggleCard(exercise.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer select-none ${solid ? "text-white" : STATUS.head || ""}`}
+                  className={`w-full flex items-center gap-3 px-4 py-3 text-left select-none ${exercise.id === currentExId ? "" : "cursor-pointer"} ${solid ? "text-white" : STATUS.head || ""}`}
                   style={solid ? { background: "var(--complete-bg)" } : undefined}
                 >
                   {/* Grip only where it can move: finished exercises are pinned at the top */}
@@ -787,19 +723,22 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     <h5 className={`text-lg leading-tight line-clamp-2 break-words ${solid ? "text-white" : ""}`}>{exercise.name}</h5>
                   </div>
                   <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0 ${STATUS.pill}`}>{STATUS.label}</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleCard(exercise.id);
-                    }}
-                    aria-expanded={open}
-                    aria-controls={bodyId}
-                    aria-label={`${open ? "Hide" : "Show"} sets for ${exercise.name}`}
-                    className={`p-1 -mr-1 rounded-full shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"}`}
-                  >
-                    <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${solid ? "text-white/75" : "text-gray-dark"} ${open ? "rotate-180" : ""}`} />
-                  </button>
+                  {/* The exercise you're on stays open: no fold toggle */}
+                  {exercise.id !== currentExId && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCard(exercise.id);
+                      }}
+                      aria-expanded={open}
+                      aria-controls={bodyId}
+                      aria-label={`${open ? "Hide" : "Show"} sets for ${exercise.name}`}
+                      className={`p-1 -mr-1 rounded-full shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"}`}
+                    >
+                      <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${solid ? "text-white/75" : "text-gray-dark"} ${open ? "rotate-180" : ""}`} />
+                    </button>
+                  )}
                 </div>
                 {/* Thin per-exercise progress line under the header (the green fill says it all once complete) */}
                 {!done && (
@@ -810,34 +749,13 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
                 {open && (
                 <div id={bodyId} className={`px-4 pt-3 pb-4 ${review ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
-                {/* Format and weight: inside, so folded cards stay short */}
-                <span className={`block text-xs truncate mb-1 ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
-                  {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : exercise.isCycle ? (cycleSummary(exercise) === exercise.name ? format.name : `${cycleSummary(exercise)} · ${format.name.replace("Cycle · ", "")}`) : format.name}
-                  {!isTest && basis.field && basisValue !== null ? ` · ${basis.key === "oneRM" ? "1RM " : ""}${formatWeight(basisValue, settings)}` : ""}
-                </span>
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  {exercise.isCycle ? (
-                    <p className="text-[11px] text-gray-dark">
-                      {exercise.cycle.rest_between ? `Rest ${clockText(exercise.cycle.rest_between)} between exercises · ` : "No rest between exercises · "}
-                      {clockText(exercise.cycle.rest_after)} after each round
-                    </p>
-                  ) : (() => {
-                    const t = getRestTimer(effective || exercise);
-                    const s = restSecondsFromSettings(settings)[t];
-                    return (
-                      <p className="text-[11px] text-gray-dark">
-                        {t[0].toUpperCase() + t.slice(1)} rest {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
-                        {format.customized ? " · custom %" : ""}
-                      </p>
-                    );
-                  })()}
-                  {canEdit && basis.field && !isTest && !missing && (
-                    <button onClick={() => setRmModal({ exercise, basis, value: String(basisValue ?? ""), test: false, owner: weightOwner, format })} className="btn btn-sm btn-secondary shrink-0 inline-flex items-center gap-1" aria-label={`Update weight for ${exercise.name}`}>
-                      <Scale className="w-3.5 h-3.5" />
-                      Update weight
-                    </button>
-                  )}
-                </div>
+                {/* Past / finished: what was done, read-only */}
+                {!canEdit && (
+                  <span className={`block text-xs truncate mb-2 ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
+                    {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : exercise.isCycle ? (cycleSummary(exercise) === exercise.name ? format.name : `${cycleSummary(exercise)} · ${format.name.replace("Cycle · ", "")}`) : format.name}
+                    {!isTest && basis.field && basisValue !== null ? ` · ${basis.key === "oneRM" ? "1RM " : ""}${formatWeight(basisValue, settings)}` : ""}
+                  </span>
+                )}
 
                 {missing && <MissingWeight exercise={exercise} basis={basis} format={format} owner={weightOwner} disabled={isPast} />}
 
@@ -879,7 +797,10 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                         )}
                         <li
                           data-set-status={review ? (checked ? "done" : "missed") : undefined}
-                          className={`flex items-center gap-3 ${fade ? "opacity-40" : ""} ${review ? `rounded-md px-2 -mx-2 ${checked ? "bg-success/10" : "bg-danger/10"}` : ""}`}
+                          {...(k === nextKey ? { "data-next-set": "", "data-tour": "next-set", "aria-current": "step" } : {})}
+                          className={`flex items-center gap-3 ${fade ? "opacity-40" : ""} ${review ? `rounded-md px-2 -mx-2 ${checked ? "bg-success/10" : "bg-danger/10"}` : ""} ${
+                            k === nextKey ? "rounded-md px-2 -mx-2 bg-primary/10 ring-1 ring-primary/50 font-semibold scroll-my-24" : ""
+                          }`}
                         >
                           <input
                             type="checkbox"
@@ -951,15 +872,28 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     </button>
                   ))}
 
-                {!isTest && canEdit && basis.field && !missing && (format.progression?.tip || inc > 0) && (
-                  <div className="mt-2 flex items-center justify-between gap-3 flex-wrap">
-                    {format.progression?.tip && <p className="text-xs text-gray-dark flex-1">💡 {format.progression.tip}</p>}
-                    {inc > 0 && (
-                      <button onClick={() => progress(exercise, basis, inc, basisValue, weightOwner, format)} className="text-xs text-success font-semibold inline-flex items-center gap-1 hover:underline">
-                        <TrendingUp className="w-3.5 h-3.5" /> Hit it? +{inc} to {weightWord(basis)}
-                      </button>
-                    )}
+                {!isTest && canEdit && basis.field && !missing && inc > 0 && (
+                  <div className="mt-2 flex justify-end">
+                    <button onClick={() => progress(exercise, basis, inc, basisValue, weightOwner, format)} className="text-xs text-success font-semibold inline-flex items-center gap-1 hover:underline">
+                      <TrendingUp className="w-3.5 h-3.5" /> Hit it? +{inc} to {weightWord(basis)}
+                    </button>
                   </div>
+                )}
+
+                {/* Today / upcoming: edit the exercise without leaving the workout */}
+                {canEdit && !exercise.isCycle && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingFormatId(String(format?.id ?? ""));
+                      setEditingId(exercise.id);
+                    }}
+                    className="btn btn-sm btn-secondary w-full mt-3 inline-flex items-center gap-1.5"
+                    aria-label={`Edit ${exercise.name}`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit exercise
+                  </button>
                 )}
                 </div>
                 )}

@@ -76,15 +76,21 @@ describe("home page", () => {
     expect(screen.queryByRole("button", { name: /^Start$/ })).toBeNull();
   });
 
-  it("day view: no warm-up sets, format inside the card, and no progress bar on a finished day", async () => {
+  it("day view: no warm-up sets, Edit / Update weight in the card, and no progress bar on a finished day", async () => {
     renderAt("/schedule?view=daily");
     const card = (await screen.findByRole("heading", { name: "Leg Extension", level: 5 }, { timeout: 4000 })).closest("section");
     const rows = within(card).getAllByRole("listitem").map((li) => li.textContent);
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatch(/200 lbs × 6-8/);
-    expect(within(card).getByText(/^Reverse Pyramid · 200 lbs$/)).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Hide sets for Leg Extension" }));
-    expect(within(card).queryByText(/^Reverse Pyramid/)).toBeNull(); // folded: just the name
+    // Today: no format / rest text, no tip, no Update weight; Edit exercise at the bottom
+    expect(within(card).queryByText(/Reverse Pyramid/)).toBeNull();
+    expect(within(card).queryByText(/rest \d/i)).toBeNull();
+    expect(within(card).queryByText(/💡/)).toBeNull();
+    expect(within(card).queryByRole("button", { name: /Update weight/ })).toBeNull();
+    const buttons = within(card).getAllByRole("button");
+    expect(buttons[buttons.length - 1].getAttribute("aria-label")).toBe("Edit Leg Extension");
+    // The exercise you're on can't be folded
+    expect(within(card).queryByRole("button", { name: /sets for Leg Extension/ })).toBeNull();
     expect(screen.getByRole("progressbar", { name: "Sets completed" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Previous day/ }));
     fireEvent.click(screen.getByRole("button", { name: /Previous day/ }));

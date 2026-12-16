@@ -592,15 +592,13 @@ const SettingsPage = () => {
           <Section
             id="timers"
             title="Rest timers"
-            keywords="rest timer timers vibrate vibration buzz countdown warm-up light medium heavy break"
-            description="Each exercise picks light, medium or heavy."
+            keywords="rest timer timers vibrate vibration buzz countdown light heavy break"
+            description="Each exercise picks light or heavy."
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                ["restWarmupSeconds", "1RM test ramp-up", "Between ramp-up sets on 1RM test days"],
-                ["restLightSeconds", "Light", "Accessories & isolation — curls, raises, cable work"],
-                ["restMediumSeconds", "Medium", "Compound lifts — bench, presses, rows, pull-ups"],
-                ["restHeavySeconds", "Heavy", "CNS-taxing lifts — heavy squats & deadlifts"],
+                ["restLightSeconds", "Light", "Most lifts: presses, rows, accessories"],
+                ["restHeavySeconds", "Heavy", "Heavy squats & deadlifts"],
               ].map(([key, label, help]) => (
                 <div key={key}>
                   <label htmlFor={key} className="block mb-1">

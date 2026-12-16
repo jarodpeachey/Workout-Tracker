@@ -93,7 +93,7 @@ export const setRestEnd = (endsAt, { next = null } = {}) => {
 };
 
 // Follow the shared rest timer (lib/restState), wherever it's shown: the day
-// view, the live view, or the workout bar on another page.
+// view or the workout bar on another page.
 if (IS_NATIVE) {
   const sync = (r) => setRestEnd(r && r.endsAt > Date.now() ? r.endsAt : null, { next: r?.next || null });
   onRestChange(sync);

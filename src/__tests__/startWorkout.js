@@ -1,8 +1,15 @@
 // Today's workout only starts (and sets can only be checked off) after Start.
-// This switches the day view to Standard (the list) and taps Start.
-import { screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { sandboxTable } from "../sandbox/fakeSupabase";
 
 export const startStandard = async () => {
-  fireEvent.click(await screen.findByRole("radio", { name: "Standard" }, { timeout: 4000 }));
-  fireEvent.click(screen.getByRole("button", { name: /^Start$/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Start$/ }, { timeout: 4000 }));
+  // Let the started_at save land, so it can't leak into the next test after its reset
+  // (accounts that don't save it, like the demo, just move on)
+  await waitFor(
+    () => {
+      if (!sandboxTable("schedules").some((r) => r.started_at)) throw new Error("not saved yet");
+    },
+    { timeout: 1500 }
+  ).catch(() => {});
 };

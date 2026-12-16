@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Play, X, Timer } from "lucide-react";
+import { X, Timer } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import { formatWeight } from "../lib/settings";
 import { REST_TIER_LABELS } from "../lib/rest";
 import { useRest, setRest, useWorkoutOnScreen } from "../lib/restState";
 import { playDone } from "../lib/sound";
-import { getWorkoutMode, clockSince } from "../lib/workoutMode";
+import { clockSince } from "../lib/clock";
 
 const readJSON = (k, fallback) => {
   try {
@@ -138,7 +138,6 @@ const ActiveWorkoutBar = ({ active }) => {
   const rest = useRest();
   if (!shown) return null;
   const { workout, doneCount, total, next, minutes, startedAt, settings } = active;
-  const live = getWorkoutMode() === "live";
   const nextText = next
     ? `${next.exercise.name} · ${next.set.weight !== null && next.set.weight !== undefined ? formatWeight(next.set.weight, settings) : "Bodyweight"}${next.set.reps ? ` × ${next.set.reps}` : ""}`
     : "All sets done: finish your workout";
@@ -172,17 +171,6 @@ const ActiveWorkoutBar = ({ active }) => {
             </span>
           )}
         </button>
-        {/* Live mode: straight back into the live view */}
-        {live && (
-          <button
-            type="button"
-            onClick={() => navigate("/schedule?view=daily&live=1")}
-            aria-label="Resume live workout"
-            className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-on-accent text-primary"
-          >
-            <Play className="w-4 h-4" />
-          </button>
-        )}
       </div>
     </div>
   );

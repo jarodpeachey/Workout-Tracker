@@ -13,12 +13,12 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /**
  * Full-screen rest timer shown between sets.
- * request: { id, seconds, timer: 'warmup'|'light'|'medium'|'heavy', next?: { exercise, set, detail, note, weight, barbell } }
+ * request: { id, seconds, timer: 'light'|'heavy'|'cycle', next?: { exercise, set, detail, note, weight, barbell } }
  * The running rest is mirrored to lib/restState, so it survives leaving the day view
  * (the bottom workout bar counts it down) and is picked back up when the view returns.
  * Pass a new request (new id) to start; `hidden` closes it (e.g. workout complete).
- * `compact` starts it as the small pill at the bottom of the screen (outside live view);
- * the pill can be expanded to full screen.
+ * `compact` starts it as the small pill at the bottom of the screen; the pill can be
+ * expanded to full screen (and the full screen minimized to the pill).
  * `buzz` vibrates for the last 3 seconds and at the end (no sound: it would interrupt music).
  */
 const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onOpenChange, onShowPlates }) => {
@@ -127,8 +127,8 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
     return () => document.removeEventListener("keydown", onKey);
   }, [open, minimized]);
 
-  // Tell the parent when the full-screen rest is showing (the live view waits
-  // for it to end, or be minimized, before scrolling on to the next set)
+  // Tell the parent when the full-screen rest is showing (the day view scrolls
+  // back to the next set once it closes)
   const showing = open && !hidden && !minimized;
   useEffect(() => {
     onOpenChange?.(showing);
@@ -221,7 +221,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
                   style={{ filter: "drop-shadow(0 0 8px rgb(var(--c-glow) / 0.55))" }}
                 />
               </svg>
-              <div role="timer" aria-live="polite" className="absolute inset-0 flex flex-col items-center justify-center">
+              <div role="timer" aria-live="polite" aria-label={`${tierLabel}: ${done ? "done" : `${fmt(remaining)} left`}`} className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className={`font-light tabular-nums leading-none text-[36px] ${done ? "text-success" : ""}`}>{done ? "Go" : fmt(remaining)}</span>
                 {!done && <span className="text-[11px] text-gray-dark mt-1">of {fmt(total)}</span>}
               </div>
