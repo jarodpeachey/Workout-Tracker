@@ -8,6 +8,7 @@ import { REST_TIER_LABELS } from "../lib/rest";
 import { useRest, setRest, useWorkoutOnScreen } from "../lib/restState";
 import { playDone } from "../lib/sound";
 import { clockSince } from "../lib/clock";
+import { dayWorkout } from "../lib/dayWorkout";
 
 const readJSON = (k, fallback) => {
   try {
@@ -35,8 +36,8 @@ export const useActiveWorkout = () => {
   return useMemo(() => {
     const key = getDateKey(new Date(), profileData?.timezone);
     const entry = schedule?.[key];
-    if (!entry?.workout_id || entry.completed) return null;
-    const workout = workouts.find((w) => w.id === entry.workout_id);
+    if (!entry || entry.completed) return null;
+    const workout = dayWorkout(entry, workouts); // scheduled (+ added exercises) or a custom one
     if (!workout) return null;
     const storageKey = `workout-${key}-${workout.id}`;
     const done = readJSON(storageKey, {});

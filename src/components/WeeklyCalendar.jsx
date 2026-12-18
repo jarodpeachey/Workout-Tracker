@@ -4,7 +4,8 @@ import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import WorkoutPicker from "./WorkoutPicker";
 import Modal from "./Modal";
-import { estimateWorkoutMinutes, formatDuration } from "../lib/stats";
+import { typicalWorkoutMinutes, formatDuration } from "../lib/stats";
+import { dayWorkout } from "../lib/dayWorkout";
 import { useActiveWorkout } from "./ActiveWorkoutBar";
 
 const startOfDay = (d) => {
@@ -13,8 +14,8 @@ const startOfDay = (d) => {
   return x;
 };
 
-const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
-  const { workouts, schedule, setScheduleWorkout, profileData, exercises, cycles, customFormats, settings } = useWorkout();
+const WeeklyCalendar = ({ weekDays, onStartWorkout, onOneTime }) => {
+  const { workouts, schedule, setScheduleWorkout, profileData, exercises, cycles, customFormats, settings, startedAtFor } = useWorkout();
   const [pickerDay, setPickerDay] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(null);
   const today = startOfDay(new Date());
@@ -25,7 +26,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
     const key = getDateKey(date, profileData?.timezone);
     const current = schedule[key];
     setPickerDay(null);
-    if ((current?.workout_id || null) === workoutId) return;
+    if ((current?.workout_id || null) === workoutId && !(workoutId === null && dayWorkout(current, workouts)?.custom)) return;
     // Removing today's in-progress workout loses checked-off sets: confirm first
     if (workoutId === null && startOfDay(date).getTime() === today.getTime()) {
       setConfirmRemove(key);
@@ -54,13 +55,26 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
         onClose={() => setPickerDay(null)}
         date={pickerDay}
         currentId={pickerDay ? schedule[getDateKey(pickerDay, profileData?.timezone)]?.workout_id : null}
+        custom={pickerDay ? !!dayWorkout(schedule[getDateKey(pickerDay, profileData?.timezone)], workouts)?.custom : false}
+        started={pickerDay ? !!startedAtFor(getDateKey(pickerDay, profileData?.timezone)) && !schedule[getDateKey(pickerDay, profileData?.timezone)]?.completed : false}
         onPick={pick}
+        onOneTime={
+          onOneTime &&
+          (async () => {
+            const date = pickerDay;
+            const key = getDateKey(date, profileData?.timezone);
+            setPickerDay(null);
+            // A saved workout makes way for the one-time one, then the day view opens to pick exercises
+            if (schedule[key]?.workout_id) await setScheduleWorkout(key, null, { silent: true });
+            onOneTime(weekDays.findIndex((d) => getDateKey(d, profileData?.timezone) === key));
+          })
+        }
       />
       <div className="grid grid-cols-1 md:grid-cols-7 gap-2" data-tour="week-grid">
         {weekDays.map((date, idx) => {
           const key = getDateKey(date, profileData?.timezone);
           const entry = schedule[key];
-          const workout = entry?.workout_id ? workouts.find((w) => w.id === entry.workout_id) : null;
+          const workout = dayWorkout(entry, workouts); // scheduled (+ added exercises) or a custom one
           const day = startOfDay(date);
           const isToday = day.getTime() === today.getTime();
           const isPast = day < today;
@@ -99,7 +113,7 @@ const WeeklyCalendar = ({ weekDays, onStartWorkout }) => {
                 </p>
                 {workout && !done && !isPast && (
                   <p className="text-[11px] text-gray-dark">
-                    ~{formatDuration(estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, deload: !!entry?.deload, cycles }))}
+                    ~{formatDuration(typicalWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, deload: !!entry?.deload, cycles, schedule, startedAtFor }))}
                   </p>
                 )}
                 <p className="text-xs mt-0.5">

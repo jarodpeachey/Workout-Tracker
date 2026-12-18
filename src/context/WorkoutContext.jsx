@@ -18,6 +18,7 @@ import { withDefaults } from "../lib/settings";
 import { getBig3Summary, scheduleDateOf } from "../lib/stats";
 import { getAccess } from "../lib/billing";
 import { byName } from "../lib/sort";
+import { dayWorkout } from "../lib/dayWorkout";
 import { sanitizeCycle, cycleEntry, getCyclePlan } from "../lib/cycles";
 import {
   cleanList,
@@ -105,6 +106,7 @@ export const WorkoutProvider = ({ children }) => {
     schedulesPerUser: true,
     startedAt: true, // schedules.started_at (migration 006)
     cycles: true, // public.cycles (migration 011)
+    dayExercises: true, // schedules.extra_exercises (migration 012)
   });
   const [pendingCount, setPendingCount] = useState(0); // changes saved on this device, waiting for a migration
   // Migration columns the database doesn't have yet, per table (see pendingSync)
@@ -241,6 +243,14 @@ export const WorkoutProvider = ({ children }) => {
         const prev = schedObj[r.date];
         if (!prev || (r.completed && !prev.completed) || (!prev.completed && String(r.created_at) > String(prev.created_at))) schedObj[r.date] = r;
       });
+      // Exercises added to a day: until migration 012 they're kept on this device
+      const dayExercisesColumn = !(schedRes.data || []).length || (schedRes.data || []).some((r) => r && Object.prototype.hasOwnProperty.call(r, "extra_exercises"));
+      setSchemaStatus((st) => ({ ...st, dayExercises: dayExercisesColumn }));
+      if (!dayExercisesColumn) {
+        for (const [date, ids] of Object.entries(readLocalDayExercises())) {
+          schedObj[date] = { ...(schedObj[date] || { date, workout_id: null, completed: false, deload: false }), extra_exercises: ids };
+        }
+      }
       setCustomFormats(cleanList(formatsRows, sanitizeFormatRow).map(normalizeFormat));
       setCycles(cleanList(cycleRows, sanitizeCycle));
       setLiftHistory(cleanList(historyRows, sanitizeHistory));
@@ -678,9 +688,81 @@ export const WorkoutProvider = ({ children }) => {
         .single();
     }
     if (res.error) throw res.error;
-    const row = sanitizeSchedule(res.data) || { ...res.data, date: dateKey };
+    const row = keepDayExercises(sanitizeSchedule(res.data) || { ...res.data, date: dateKey }, existing);
     setSchedule((prev) => ({ ...prev, [dateKey]: row }));
     return row;
+  };
+
+  /** A row back from the database keeps the day's added exercises when it has no column for them (before 012). */
+  const keepDayExercises = (row, before) =>
+    row && row.extra_exercises === undefined && before?.extra_exercises ? { ...row, extra_exercises: before.extra_exercises } : row;
+
+  // ---------------------------------------------------------------------------
+  // Exercises added to one day (schedules.extra_exercises, migration 012): after
+  // the scheduled workout's own, or on their own as a one-time custom workout.
+  // Until 012 runs they're kept on this device (p1k-day-exercises).
+  // ---------------------------------------------------------------------------
+  const DAY_EXERCISES_KEY = "p1k-day-exercises";
+  function readLocalDayExercises() {
+    try {
+      const all = JSON.parse(localStorage.getItem(DAY_EXERCISES_KEY) || "{}");
+      return all && typeof all === "object" ? all : {};
+    } catch {
+      return {};
+    }
+  }
+  const writeLocalDayExercises = (dateKey, ids) => {
+    try {
+      const all = readLocalDayExercises();
+      if (ids.length) all[dateKey] = ids;
+      else delete all[dateKey];
+      localStorage.setItem(DAY_EXERCISES_KEY, JSON.stringify(all));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  /** The day's workout: scheduled + added exercises, or a custom one (null = rest day). */
+  const dayWorkoutFor = useCallback((dateKey) => dayWorkout(schedule[dateKey], workouts), [schedule, workouts]);
+
+  /** Set the exercises added to a day (ids in order). An empty list on an unscheduled day makes it a rest day again. */
+  const setDayExercises = async (dateKey, ids) => {
+    const list = [...new Set(ids.map(String))];
+    const prevRow = schedule[dateKey];
+    const emptyDay = !list.length && !prevRow?.workout_id && !prevRow?.completed;
+    setSchedule((prev) => {
+      const copy = { ...prev };
+      if (emptyDay) delete copy[dateKey];
+      else copy[dateKey] = { ...(prev[dateKey] || { date: dateKey, workout_id: null, completed: false, deload: false }), extra_exercises: list };
+      return copy;
+    });
+    const local = () => writeLocalDayExercises(dateKey, list);
+    if (!schemaStatus.dayExercises) return local();
+    try {
+      if (emptyDay) {
+        if (prevRow?.id) {
+          const { error } = await supabase.from("schedules").delete().match(scheduleMatch(dateKey));
+          if (error) throw error;
+        }
+      } else if (prevRow?.id) {
+        const { error } = await supabase.from("schedules").update({ extra_exercises: list }).match(scheduleMatch(dateKey));
+        if (error) throw error;
+      } else {
+        await upsertScheduleRow(dateKey, { workout_id: null, completed: false, completed_at: null, extra_exercises: list });
+      }
+      writeLocalDayExercises(dateKey, []);
+    } catch (err) {
+      if (isMissingSchemaError(err) || /workout_id|not-null|null value/i.test(String(err?.message || ""))) {
+        // Migration 012 hasn't run: keep them on this device
+        setSchemaStatus((st) => ({ ...st, dayExercises: false }));
+        local();
+        // The failed upsert may have replaced the row: put the list back
+        setSchedule((prev) => (emptyDay ? prev : { ...prev, [dateKey]: { ...(prev[dateKey] || { date: dateKey, workout_id: null, completed: false }), extra_exercises: list } }));
+      } else {
+        console.error("setDayExercises", err);
+        toast.error("Couldn't save the change");
+      }
+    }
   };
 
   /** Match a day's row by its real id when we have it (legacy rows have no `date`). */
@@ -749,7 +831,7 @@ export const WorkoutProvider = ({ children }) => {
       setSchedule((prev) => ({ ...prev, [dateKey]: before }));
       return null;
     }
-    const row = sanitizeSchedule(data) || { ...before, deload };
+    const row = keepDayExercises(sanitizeSchedule(data) || { ...before, deload }, before);
     setSchedule((prev) => ({ ...prev, [dateKey]: row }));
     return row;
   };
@@ -764,6 +846,7 @@ export const WorkoutProvider = ({ children }) => {
         delete copy[dateKey];
         return copy;
       });
+      writeLocalDayExercises(dateKey, []);
       if (prevRow?.workout_id) {
         try {
           localStorage.removeItem(`workout-${dateKey}-${prevRow.workout_id}`);
@@ -970,6 +1053,8 @@ export const WorkoutProvider = ({ children }) => {
         setDeload,
         startedAtFor,
         markWorkoutStarted,
+        dayWorkoutFor,
+        setDayExercises,
         saveSession,
         // formats
         addFormat,

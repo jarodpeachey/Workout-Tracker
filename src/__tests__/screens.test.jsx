@@ -268,15 +268,12 @@ describe("signed-out screens", () => {
     fireEvent.click(within(fly).getByRole("button", { name: "Show sets for Chest Fly" }));
     expect(within(fly).getAllByRole("checkbox").length).toBeGreaterThan(0);
     expect(within(fly).queryAllByRole("button", { name: /show plates/ })).toHaveLength(0);
-    // Changing the 1RM recalculates every set
-    const bench = screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section");
-    const lastSet = () => within(screen.getByRole("heading", { name: "Bench Press", level: 5 }).closest("section")).getAllByRole("listitem").pop().textContent;
-    const before = lastSet();
-    fireEvent.click(within(bench).getByRole("button", { name: /Hit it\?/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Update 1RM" });
-    fireEvent.change(within(sheet).getByRole("spinbutton"), { target: { value: "245" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: /Save/ }));
-    await waitFor(() => expect(lastSet()).not.toBe(before));
+    // Set complete checks off the highlighted set
+    const done = () => document.querySelectorAll('input[type="checkbox"]:checked').length;
+    const before = done();
+    fireEvent.click(screen.getByRole("button", { name: /^Set complete:/ }));
+    await waitFor(() => expect(done()).toBe(before + 1));
+    expect(screen.queryByRole("button", { name: /Hit it\?/ })).toBeNull();
   });
   it("sign in shows a friendly error for a wrong account", async () => {
     renderAt("/login");

@@ -107,11 +107,10 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
   it("update the basis weight from the workout and the plan follows", async () => {
     renderAt("/schedule?view=daily");
     const legExt = await openExercise("Leg Extension");
-    fireEvent.click(within(legExt).getByRole("button", { name: /Hit it\?/ })); // opens the weight sheet
-    const input = await screen.findByLabelText(/^Reverse Pyramid Weight \(/);
-    fireEvent.change(input, { target: { value: "220" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Reverse Pyramid Weight" }));
-    await waitFor(() => expect(within(legExt).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(/220 lbs × 6-8/));
+    fireEvent.click(within(legExt).getByRole("button", { name: "Edit Leg Extension" }));
+    const sheet = await screen.findByRole("dialog", { name: "Edit exercise" });
+    fireEvent.change(within(sheet).getByLabelText(/^Reverse Pyramid Weight \(/), { target: { value: "220" } }); // autosaves
+    await waitFor(() => expect(within(legExt).getAllByRole("listitem").map((li) => li.textContent).join("|")).toMatch(/220 lbs × 6-8/), { timeout: 4000 });
   });
 
   it("workouts page shows per-workout bench overrides", async () => {

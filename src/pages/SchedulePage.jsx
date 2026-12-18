@@ -7,6 +7,7 @@ import { getDateKey } from "../utils/timezoneUtils";
 import WeeklyCalendar from "../components/WeeklyCalendar";
 import DailyCalendar from "../components/DailyCalendar";
 import Modal from "../components/Modal";
+import { isWorkoutDay } from "../lib/dayWorkout";
 
 // View the past 5 weeks, plan up to 5 weeks ahead
 const MIN_OFFSET = -5;
@@ -32,6 +33,7 @@ const SchedulePage = () => {
   const [weekOffset, setWeekOffset] = useState(0);
   const [dayIndex, setDayIndex] = useState(todayIndex());
   const [confirmRepeat, setConfirmRepeat] = useState(false);
+  const [openOneTime, setOpenOneTime] = useState(false);
   const view = params.get("view") === "daily" ? "daily" : "weekly";
   const setView = (v) => setParams({ view: v });
 
@@ -46,7 +48,7 @@ const SchedulePage = () => {
     month: weekDays[0].getMonth() === weekDays[6].getMonth() ? undefined : "short",
     day: "numeric",
   })}`;
-  const weekHasWorkouts = weekDays.some((d) => schedule[keyOf(d)]?.workout_id);
+  const weekHasWorkouts = weekDays.some((d) => isWorkoutDay(schedule[keyOf(d)]));
   // Never copy past the last plannable week
   const repeatWeeks = Math.max(0, Math.min(REPEAT_WEEKS, MAX_OFFSET - weekOffset));
 
@@ -144,6 +146,11 @@ const SchedulePage = () => {
                 setDayIndex(i);
                 setView("daily");
               }}
+              onOneTime={(i) => {
+                setDayIndex(i);
+                setOpenOneTime(true);
+                setView("daily");
+              }}
             />
             {weekHasWorkouts && weekOffset >= 0 && repeatWeeks > 0 && (
               <button onClick={() => setConfirmRepeat(true)} className="mt-4 text-sm text-primary inline-flex items-center gap-2 hover:underline">
@@ -152,7 +159,7 @@ const SchedulePage = () => {
             )}
           </>
         ) : (
-          <DailyCalendar weekDays={weekDays} currentDayIndex={dayIndex} onDayChange={changeDay} />
+          <DailyCalendar weekDays={weekDays} currentDayIndex={dayIndex} onDayChange={changeDay} openOneTime={openOneTime} onOneTimeOpened={() => setOpenOneTime(false)} />
         )}
       </div>
     </div>

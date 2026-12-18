@@ -102,17 +102,10 @@ describe.skipIf(!hasSeed)("working out (real account)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Heavy rest" })).toBeNull());
   }, 30000);
 
-  it("the weight (Hit it?) and Edit exercise work mid-workout", async () => {
+  it("no Hit it?; Edit exercise works mid-workout", async () => {
     renderAt("/schedule?view=daily");
     await startStandard();
-    const squat = (await screen.findByRole("heading", { name: "Squat", level: 5 })).closest("section");
-    fireEvent.click(within(squat).getByRole("button", { name: /Hit it\?/ }));
-    const input = await screen.findByLabelText(/^1RM/);
-    fireEvent.change(input, { target: { value: "255" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save 1RM" }));
-    await waitFor(() => expect(Number(sandboxTable("exercises").find((e) => e.name === "Squat").oneRM)).toBe(255), { timeout: 4000 });
-    await waitFor(() => expect(nextSet().textContent).toMatch(/230 lbs × 3/));
-
+    expect(screen.queryByRole("button", { name: /Hit it\?/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit Squat" }));
     const sheet = await screen.findByRole("dialog", { name: "Edit exercise" });
     expect(within(sheet).getByRole("heading", { name: "Squat", level: 4 })).toBeTruthy();
@@ -123,7 +116,7 @@ describe.skipIf(!hasSeed)("working out (real account)", () => {
   it("shows the time estimate and Edit exercise in the day view", async () => {
     renderAt("/schedule?view=daily");
     expect(await screen.findByText(/0\/\d+ sets · ~\d/, {}, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getByText(/done ≈/)).toBeTruthy();
+    expect(screen.queryByText(/done ≈|left/)).toBeNull();
     await openExercise("Leg Extension");
     expect(screen.getByRole("button", { name: "Edit Leg Extension" })).toBeTruthy();
   });

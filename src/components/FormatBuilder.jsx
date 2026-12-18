@@ -4,9 +4,10 @@ import { Plus, X, Copy } from "lucide-react";
 import Sheet from "./Sheet";
 import SortableList from "./SortableList";
 import PlanPreview from "./PlanPreview";
+import RepsInput from "./RepsInput";
 import { useWorkout } from "../context/WorkoutContext";
 import { BASES, SET_KINDS, FORMAT_TEMPLATES, BUILT_IN_FORMATS, validateFormat, buildPlan, getTopSetIndex, summarizeFormat, toNumber } from "../lib/formats";
-import { unitLabel, formatWeight } from "../lib/settings";
+import { formatWeight } from "../lib/settings";
 import { findBig3Exercise } from "../lib/stats";
 
 // Each set in the editor carries a temporary _key so it can be dragged; it's stripped before saving.
@@ -153,10 +154,7 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
               <div {...itemProps} className="flex items-center gap-2 flex-wrap sm:flex-nowrap border border-gray-light rounded-md p-2 bg-white">
                 {handle}
                 <span className="text-sm text-gray-dark w-8">#{i + 1}</span>
-                <label className="sr-only" htmlFor={`set-${i}-reps`}>
-                  Reps
-                </label>
-                <input id={`set-${i}-reps`} value={set.reps ?? ""} onChange={(e) => setSet(i, { reps: e.target.value })} placeholder="reps" className="w-20 input-sm" />
+                <RepsInput id={`set-${i}-reps`} label={`Set ${i + 1} reps`} value={set.reps ?? ""} onChange={(v) => setSet(i, { reps: v })} />
                 {draft.basis !== "none" && (
                   <>
                     <span className="text-gray-dark text-sm">@</span>
@@ -196,34 +194,6 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
           >
             <Plus className="w-4 h-4" /> Add set
           </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="sm:col-span-2">
-            <label htmlFor="fmt-tip" className="block mb-1">
-              Progression rule <span className="text-gray-dark font-normal">(shown during the workout)</span>
-            </label>
-            <input
-              id="fmt-tip"
-              value={draft.progression.tip}
-              onChange={(e) => setDraft({ ...draft, progression: { ...draft.progression, tip: e.target.value } })}
-              placeholder="e.g. Hit 5 reps on every set? Add 5 lbs."
-              className="w-full"
-            />
-          </div>
-          <div>
-            <label htmlFor="fmt-inc" className="block mb-1">
-              Increase by ({unitLabel(settings)})
-            </label>
-            <input
-              id="fmt-inc"
-              type="number"
-              inputMode="decimal"
-              value={draft.progression.increment}
-              onChange={(e) => setDraft({ ...draft, progression: { ...draft.progression, increment: Number(e.target.value) } })}
-              className="w-full"
-            />
-          </div>
         </div>
 
         {draft.basis !== "none" && (

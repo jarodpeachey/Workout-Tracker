@@ -4,15 +4,15 @@ import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
 import WorkoutEditor from "./WorkoutEditor";
 import { findFormat, getExerciseFormatId, getWorkoutOverrideId, isOneRMTestWorkout } from "../lib/formats";
-import { estimateWorkoutMinutes, formatDuration } from "../lib/stats";
+import { typicalWorkoutMinutes, formatDuration } from "../lib/stats";
 
 const CustomWorkoutCard = ({ workout }) => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [editing, setEditing] = useState(false);
-  const { exercises, cycles, findEntry, customFormats, settings, deleteWorkout, addWorkout, getPlan } = useWorkout();
+  const { exercises, cycles, findEntry, customFormats, settings, deleteWorkout, addWorkout, getPlan, schedule, startedAtFor } = useWorkout();
 
   const items = (workout.exerciseIds || []).map((id) => findEntry(id)).filter(Boolean);
-  const minutes = estimateWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, cycles });
+  const minutes = typicalWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, cycles, schedule, startedAtFor });
 
   const duplicate = () =>
     addWorkout({

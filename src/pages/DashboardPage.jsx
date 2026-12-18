@@ -4,7 +4,8 @@ import { Play, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, D
 import { useTour, useSetupProgress } from "../components/tour/TourProvider";
 import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
-import { getConsistencyStats, getWeekStrip, SHOW_COMPLETION_STATS, estimateWorkoutMinutes, formatDuration } from "../lib/stats";
+import { getConsistencyStats, getWeekStrip, SHOW_COMPLETION_STATS, typicalWorkoutMinutes, formatDuration } from "../lib/stats";
+import { dayWorkout } from "../lib/dayWorkout";
 import { isOneRMTestWorkout } from "../lib/formats";
 import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
@@ -32,16 +33,16 @@ const StatTile = ({ icon: Icon, label, value, sub }) => (
 const DashboardPage = () => {
   const active = useActiveWorkout(); // a workout already under way today
   const navigate = useNavigate();
-  const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser, cycles, findEntry } = useWorkout();
+  const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser, cycles, findEntry, startedAtFor } = useWorkout();
 
   const todayKey = getTodayLocalDate(profileData?.timezone);
   const today = schedule[todayKey];
-  const todayWorkout = today?.workout_id ? workouts.find((w) => w.id === today.workout_id) : null;
+  const todayWorkout = dayWorkout(today, workouts); // scheduled (+ added exercises) or a custom one
   const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
   const week = useMemo(() => getWeekStrip(schedule, workouts), [schedule, workouts]);
   const nextUp = week.find((d) => !d.isToday && d.date > new Date() && d.workout);
   const minutes = todayWorkout
-    ? estimateWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding, settings, cycles })
+    ? typicalWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding, settings, cycles, schedule, startedAtFor })
     : 0;
   const name = authUser?.email?.split("@")[0];
 

@@ -180,19 +180,19 @@ const Meter = () => {
 // Why it's simple: the three ideas the whole app is built on
 const PRINCIPLES = [
   ["Nothing to work out at the rack", "Enter your maxes once. Every warm-up, working set and back-off is calculated for you and rounded to weights you can load."],
-  ["One thing on screen at a time", "Live mode shows the set you're on, big. Rest takes over the screen, then tells you exactly what's next."],
+  ["Just the next set", "Your next set is highlighted and one button checks it off. Rest takes over the screen, then tells you exactly what's next."],
   ["The goal never leaves the page", "Your Big 3 total sits at the top of every screen, counting up to 1,000. Every session is a step toward it."],
 ];
 
 const SHOWCASE = [
   {
-    eyebrow: [Timer, "Live workout"],
+    eyebrow: [Timer, "The workout"],
     title: "Just the next set.",
-    copy: "Start a workout and everything else gets out of the way. The set you're on is big and clear, finished exercises fold away, and one button moves you forward.",
+    copy: "Tap Start and everything else gets out of the way. The set you're on is highlighted, finished exercises fold away, and one button moves you forward.",
     bullets: ["Light and heavy rest timers", "A buzz for the last 3 seconds, so your music keeps playing", "“Up next” with the weight, so you can load the bar while you rest"],
     visual: (
       <div className="relative mx-auto w-[300px] sm:w-[360px] h-[560px] sm:h-[640px]">
-        <Phone src={shotLive} alt="Live workout: the current set shown large" className="absolute left-0 top-0 w-[220px] sm:w-[250px]" />
+        <Phone src={shotLive} alt="A workout under way: the next set highlighted, with Set complete" className="absolute left-0 top-0 w-[220px] sm:w-[250px]" />
         <Phone src={shotRest} alt="Rest timer with the next set's weight" className="absolute right-0 top-[90px] sm:top-[110px] w-[190px] sm:w-[220px]" />
       </div>
     ),
@@ -335,10 +335,10 @@ const LandingPage = () => {
             </p>
           </div>
 
-          {/* The app: home screen and the live view */}
+          {/* The app: home screen and a workout under way */}
           <div className="reveal relative mx-auto w-[310px] sm:w-[380px] h-[560px] sm:h-[660px]" data-reveal style={{ "--delay": "120ms" }}>
             <Phone src={shotDashboard} alt="Project 1,000 home screen: today's workout and the 1,000 lb club total" className="absolute left-0 top-0 w-[230px] sm:w-[270px]" />
-            <Phone src={shotLive} alt="Live workout: one set at a time" className="absolute right-0 top-[120px] sm:top-[140px] w-[190px] sm:w-[220px]" />
+            <Phone src={shotLive} alt="A workout under way: the next set highlighted" className="absolute right-0 top-[120px] sm:top-[140px] w-[190px] sm:w-[220px]" />
           </div>
         </div>
       </section>
@@ -474,7 +474,7 @@ const LandingPage = () => {
           {[
             ["Add your lifts", "Pick exercises from the library and enter your maxes. Not sure? Estimate; you'll test them soon."],
             ["Build your week", "Group exercises into workouts and put them on your training days, or start from a program."],
-            ["Train", "Open today, go live, tick off sets. Beat a max and every set after it follows."],
+            ["Train", "Open today, tap Start, tick off sets. Beat a max and every set after it follows."],
           ].map(([title, copy], i) => (
             <li key={title} className="reveal p-6 md:p-7" data-reveal style={{ "--delay": `${i * 100}ms` }}>
               <p className="font-mono text-sm text-primary">Step {i + 1}</p>
@@ -526,7 +526,7 @@ const LandingPage = () => {
         <ul className="reveal mt-8 max-w-4xl mx-auto grid sm:grid-cols-2 gap-x-8 text-[15px]" data-reveal aria-label="Included in every plan">
           {[
             "Every set calculated from your maxes",
-            "Live workout mode with smart rest timers",
+            "Next-set highlight with smart rest timers",
             "Reverse Pyramid, UFpwrLifter, straight sets + your own formats",
             "80+ exercise library and ready-made programs",
             "Weekly schedule, deloads and 1RM test days",

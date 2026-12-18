@@ -120,6 +120,10 @@ export const sanitizeSchedule = (row) => {
     workout_id: row.workout_id ? String(row.workout_id) : null,
     completed: asBool(row.completed),
     deload: asBool(row.deload),
+    // Exercises added to this day (migration 012); left off when the column doesn't exist yet
+    ...(row.extra_exercises !== undefined
+      ? { extra_exercises: (Array.isArray(parseJSON(row.extra_exercises, [])) ? parseJSON(row.extra_exercises, []) : []).filter((x) => x !== null && x !== undefined && x !== "").map(String) }
+      : {}),
   };
 };
 
