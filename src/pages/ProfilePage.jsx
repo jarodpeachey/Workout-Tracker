@@ -9,6 +9,7 @@ import { formatWeight } from "../lib/settings";
 import { getExerciseCategory, getExerciseMuscles } from "../lib/exerciseLibrary";
 import { toNumber, BASES } from "../lib/formats";
 import Sparkline from "../components/Sparkline";
+import { isWorkoutDay, dayWorkout } from "../lib/dayWorkout";
 import HistoryChart from "../components/HistoryChart";
 
 const Tile = ({ icon: Icon, label, value, sub }) => (
@@ -54,7 +55,7 @@ const ProfilePage = () => {
   const completed = useMemo(
     () =>
       Object.values(schedule)
-        .filter((r) => r?.completed && r.workout_id)
+        .filter((r) => r?.completed && isWorkoutDay(r))
         .sort((a, b) => (scheduleDateOf(a) < scheduleDateOf(b) ? 1 : -1)),
     [schedule]
   );
@@ -209,7 +210,7 @@ const ProfilePage = () => {
           <ul className="divide-y divide-gray-light">
             {(showAll ? completed : completed.slice(0, 15)).map((r) => {
               const date = scheduleDateOf(r);
-              const w = workouts.find((x) => x.id === r.workout_id);
+              const w = dayWorkout(r, workouts);
               const s = sessions[date];
               const took = workoutDurationMinutes(r, r.started_at || startedAtFor?.(date));
               return (

@@ -1,6 +1,7 @@
 import { estimateOneRM, toNumber, getPlanFor, BASES } from "./formats.js";
 import { restAfterSet } from "./rest.js";
 import { getCyclePlan } from "./cycles.js";
+import { isWorkoutDay, dayWorkout } from "./dayWorkout.js";
 
 /** Workout-completion stats (completed count, streaks, completion %) are hidden in the UI for now. Flip to bring them back. */
 export const SHOW_COMPLETION_STATS = false;
@@ -98,7 +99,7 @@ export const scheduleDateOf = (row) => row?.date || row?.id;
 /** Training consistency stats from the schedule map ({ [dateKey]: row }). */
 export const getConsistencyStats = (schedule, today = new Date()) => {
   const todayKey = toKey(today);
-  const rows = Object.values(schedule || {}).filter((r) => r && r.workout_id);
+  const rows = Object.values(schedule || {}).filter(isWorkoutDay); // custom workouts count too
   const past = rows.filter((r) => scheduleDateOf(r) <= todayKey);
   const completed = past.filter((r) => r.completed);
   // A day still in progress today shouldn't count as missed
@@ -157,7 +158,7 @@ export const getWeekStrip = (schedule, workouts, today = new Date()) => {
     d.setDate(monday.getDate() + i);
     const key = toKey(d);
     const row = schedule?.[key];
-    const workout = row?.workout_id ? workouts.find((w) => w.id === row.workout_id) : null;
+    const workout = dayWorkout(row, workouts);
     let status = "rest";
     if (workout) {
       if (row.completed) status = "done";
@@ -213,6 +214,26 @@ export const estimateWorkoutMinutes = (workout, exercises, ctx = {}) => {
   }
   const seconds = estimateSecondsForItems(items, ctx.settings || {});
   return seconds ? Math.max(5, Math.round(seconds / 60 / 5) * 5) : 0;
+};
+
+/**
+ * How long a workout usually takes, in minutes (rounded to 5): the average of the
+ * times it actually took (Start -> Finish). A workout not done yet, or a one-time
+ * custom one, uses the set-and-rest estimate plus 30% for warm-ups and rests that run long.
+ * ctx: as estimateWorkoutMinutes, plus { schedule, startedAtFor }.
+ */
+export const typicalWorkoutMinutes = (workout, exercises, ctx = {}) => {
+  if (!workout) return 0;
+  const { schedule = {}, startedAtFor = () => null } = ctx;
+  if (!workout.custom) {
+    const took = Object.entries(schedule)
+      .filter(([, r]) => r?.workout_id && r.workout_id === workout.id)
+      .map(([key, r]) => workoutDurationMinutes(r, r?.started_at || startedAtFor(key)))
+      .filter(Boolean);
+    if (took.length) return Math.max(5, Math.round(took.reduce((a, b) => a + b, 0) / took.length / 5) * 5);
+  }
+  const estimate = estimateWorkoutMinutes(workout, exercises, ctx);
+  return estimate ? Math.max(5, Math.round((estimate * 1.3) / 5) * 5) : 0;
 };
 
 /** "1h 05m" / "45 min" */
@@ -320,7 +341,7 @@ export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], ex
   const keep = (kind) => includeWarmups || kind !== "warmup";
 
   for (const row of Object.values(schedule || {})) {
-    if (!row?.completed || !row.workout_id) continue;
+    if (!row?.completed || !isWorkoutDay(row)) continue;
     const key = scheduleDateOf(row);
     if (!key || key > todayKey || (fromKey && key < fromKey)) continue;
     const session = sessions[key];
@@ -332,7 +353,7 @@ export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], ex
       }
       continue;
     }
-    const workout = workouts.find((w) => w.id === row.workout_id);
+    const workout = dayWorkout(row, workouts);
     if (!workout) continue;
     workoutCount++;
     estimated++;

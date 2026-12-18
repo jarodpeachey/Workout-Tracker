@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ChevronLeft, ChevronRight, CheckCircle2, TrendingUp, Moon, Target, Undo2, Play, Pencil, Clock, ChevronDown, XCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle2, Moon, Target, Undo2, Play, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
-import { SET_KINDS, roundTo, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel, weightWord } from "../lib/formats";
+import { SET_KINDS, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import Modal from "./Modal";
 import Sheet from "./Sheet";
@@ -18,7 +18,8 @@ import SortableList from "./SortableList";
 import { useTour } from "./tour/TourProvider";
 import { restAfterSet, isFullRestAfterWarmup } from "../lib/rest";
 import { setLabel, cycleSummary } from "../lib/cycles";
-import { estimateSecondsForItems, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
+import { typicalWorkoutMinutes, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
+import ExercisePicker from "./ExercisePicker";
 import { hapticTap, keepScreenOn } from "../lib/native";
 import { clockSince, setText } from "../lib/clock";
 
@@ -88,7 +89,7 @@ const ElapsedClock = ({ since }) => {
   return <span className="tabular-nums">{clockSince(since, now)}</span>;
 };
 
-const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = false }) => {
+const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = false, openOneTime = false, onOneTimeOpened }) => {
   const {
     workouts,
     exercises,
@@ -105,13 +106,19 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     startedAtFor,
     markWorkoutStarted,
     findEntry,
+    dayWorkoutFor,
+    setDayExercises,
+    cycles,
+    customFormats,
   } = useWorkout();
 
   const date = weekDays[currentDayIndex];
   const key = getDateKey(date, profileData?.timezone);
   const entry = schedule[key];
-  const workoutId = entry?.workout_id || null;
-  const workout = workouts.find((w) => w.id === workoutId) || null;
+  const workoutId = entry?.workout_id || null; // the saved workout (null on a custom day)
+  // The day's workout: the scheduled one plus exercises added for today, or a one-time custom one
+  const workout = dayWorkoutFor(key);
+  const extraIds = workout?.extraIds || [];
   const isCompleted = !!entry?.completed;
   const isDeload = !!entry?.deload;
   const today = startOfDay(new Date());
@@ -123,7 +130,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const started = !!startedAt;
   // A finished workout looks the same today as it will on later days: subtle green / red, no glow
   const review = isPast || isCompleted;
-  const storageKey = `workout-${key}-${workoutId}`;
+  const storageKey = `workout-${key}-${workout?.id ?? workoutId}`;
 
   const [completedSets, setCompletedSets] = useState({});
   const [prIncrements, setPrIncrements] = useState({});
@@ -173,7 +180,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     setMoreAttempts(readJSON(`${storageKey}-1rm-more`, {}));
     setTested({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, workoutId, isCompleted]);
+  }, [storageKey, isCompleted]);
 
   // Per-exercise progress
   const exProgress = (it) => {
@@ -229,7 +236,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   // move on to the next exercise (or change day or workout).
   const [openCards, setOpenCards] = useState({});
   const currentExId = isCompleted || isPast ? null : items.find((it) => exProgress(it).status !== "complete")?.exercise.id ?? null;
-  useEffect(() => setOpenCards({}), [key, workoutId, currentExId]);
+  useEffect(() => setOpenCards({}), [storageKey, currentExId]);
   const isCardOpen = (id) => id === currentExId || !!openCards[id];
   const toggleCard = (id) => id !== currentExId && setOpenCards((o) => ({ ...o, [id]: !isCardOpen(id) }));
 
@@ -370,7 +377,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     if (result) {
       saveSession(
         key,
-        workout,
+        workout.custom ? { ...workout, id: null } : workout, // a custom workout isn't a saved one
         items.flatMap(({ exercise, format, plan }) => {
           const sets = plan.map((s, i) => ({ reps: s.reps, weight: s.weight, kind: s.kind, done: !!completedSets[`${exercise.id}-${i}`], memberId: s.memberId }));
           // A cycle is saved as each of its exercises, so history and set counts see them
@@ -422,11 +429,6 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     }
   };
 
-  const progress = (exercise, basis, increment, current, owner = null, format = null) => {
-    const value = roundTo(Number(current) + increment, settings.rounding);
-    setRmModal({ exercise, basis, value: String(value), test: false, owner, format });
-  };
-
   // Today's workout in progress is on screen: the bottom workout bar steps aside
   const workoutShown = !!workout && isToday && !isCompleted;
   // Keep the screen on while today's workout is under way
@@ -443,13 +445,30 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
   const dayLabel = date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
-  // Time left, from the real sets + the user's rest timers
-  const secondsLeft = useMemo(
-    () => estimateSecondsForItems(items, settings, (exId, i) => !!completedSets[`${exId}-${i}`]),
-    [items, settings, completedSets]
+  // How long this workout usually takes (its average; new and custom ones: sets + rest, +30%)
+  const usualMinutes = useMemo(
+    () => (workout ? typicalWorkoutMinutes(workout, exercises, { customFormats, rounding: settings.rounding, settings, deload: isDeload, cycles, schedule, startedAtFor }) : 0),
+    [workout, exercises, customFormats, settings, isDeload, cycles, schedule, startedAtFor]
   );
-  const minutesLeft = Math.round(secondsLeft / 60);
-  const finishAt = minutesLeft ? new Date(Date.now() + secondsLeft * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
+
+  // Adding exercises to this day only (or a one-time custom workout on a rest day)
+  const [adding, setAdding] = useState(false);
+  const pickable = useMemo(() => [...exercises, ...cycles.filter((c) => c.members.length >= 2)], [exercises, cycles]);
+  const addExercise = (entryToAdd) => setDayExercises(key, [...extraIds, entryToAdd.id]);
+  const removeExercise = (id) => {
+    if (items.some((it) => it.exercise.id === id && it.plan.some((_, i) => completedSets[`${id}-${i}`]))) {
+      toast("Un-check its sets first");
+      return;
+    }
+    setDayExercises(key, extraIds.filter((x) => x !== id));
+  };
+  const customDay = !workout || workout.custom;
+  // Opened from the week view's "One-time workout"
+  useEffect(() => {
+    if (!openOneTime) return;
+    setAdding(true);
+    onOneTimeOpened?.();
+  }, [openOneTime]);
 
   // The set you're on: highlighted, and kept in view as you check sets off
   const nextUp = isToday && started && !locked ? nextOpenSet(completedSets) : null;
@@ -478,9 +497,17 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         onClose={() => setShowPicker(false)}
         date={date}
         currentId={workoutId}
+        custom={!!workout?.custom}
+        started={started && !isCompleted}
         onPick={(id) => {
           setShowPicker(false);
-          if (id !== workoutId) setScheduleWorkout(key, id);
+          if (id !== workoutId || (id === null && workout?.custom)) setScheduleWorkout(key, id);
+        }}
+        onOneTime={async () => {
+          setShowPicker(false);
+          // A saved workout makes way for the one-time one
+          if (workoutId) await setScheduleWorkout(key, null, { silent: true });
+          setAdding(true);
         }}
       />
       <Modal
@@ -519,6 +546,37 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       >
         {editingId && exercises.find((e) => e.id === editingId) && <ExerciseCard key={`${editingId}-${editingFormatId}`} exercise={exercises.find((e) => e.id === editingId)} defaultExpanded initialFormatId={editingFormatId} />}
       </Sheet>
+      <Sheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={customDay ? "Custom workout" : "Add exercises"}
+        footer={
+          <button type="button" className="btn w-full" onClick={() => setAdding(false)}>
+            Done
+          </button>
+        }
+      >
+        <p className="text-sm text-gray-dark mb-3">
+          {customDay ? "A one-time set of exercises for this day. It isn't saved as a workout." : "For this day only. Your saved workout doesn't change."}
+        </p>
+        {extraIds.length > 0 && (
+          <ul className="mb-4 divide-y divide-gray-light border border-gray-light rounded-md" aria-label="Added exercises">
+            {extraIds.map((id) => {
+              const e = findEntry(id);
+              if (!e) return null;
+              return (
+                <li key={id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <span className="truncate">{e.name}</span>
+                  <button type="button" onClick={() => removeExercise(id)} aria-label={`Remove ${e.name}`} className="p-1 rounded-full hover:bg-gray-light text-gray-dark">
+                    <X className="w-4 h-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <ExercisePicker entries={pickable} excludeIds={workout?.exerciseIds || []} onPick={addExercise} placeholder={cycles.length ? "Find an exercise or cycle to add" : undefined} />
+      </Sheet>
       <Sheet open={plateFor !== null} onClose={() => setPlateFor(null)} title={plateFor !== null ? `Load ${formatWeight(plateFor, settings)}` : ""}>
         {plateFor !== null && <PlateCalculator weight={plateFor} />}
       </Sheet>
@@ -550,9 +608,17 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           <Moon className="w-8 h-8 mx-auto text-gray-dark mb-2" />
           <p className="font-semibold">Rest day</p>
           {!isPast && (
-            <button onClick={() => setShowPicker(true)} className="btn btn-sm mt-4">
-              {workouts.length ? "Add a workout" : "Create a workout"}
-            </button>
+            <>
+              <button onClick={() => setShowPicker(true)} className="btn btn-sm mt-4">
+                {workouts.length ? "Add a workout" : "Create a workout"}
+              </button>
+              <div className="mt-8 pt-6 border-t border-gray-light">
+                <p className="text-sm text-gray-dark">Want a custom workout {isToday ? "today" : "this day"}? Create a one-time set of exercises.</p>
+                <button onClick={() => setAdding(true)} className="btn btn-sm btn-secondary mt-3 inline-flex items-center gap-1.5">
+                  <Plus className="w-4 h-4" /> Custom workout
+                </button>
+              </div>
+            </>
           )}
         </div>
       ) : (
@@ -578,8 +644,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 ) : null}
                 {tookMinutes ? ` · Took ${formatDuration(tookMinutes)}` : ""}
                 {isDeload ? ` · Deload (−${deloadPercent(settings.deloadPct)}%)` : ""}
-                {minutesLeft > 0 && !isCompleted ? ` · ~${formatDuration(minutesLeft)}${isToday && doneSets > 0 ? " left" : ""}` : ""}
-                {finishAt && isToday && !isCompleted ? ` · done ≈ ${finishAt}` : ""}
+                {usualMinutes > 0 && !isCompleted ? ` · ~${formatDuration(usualMinutes)}` : ""}
               </p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
@@ -655,14 +720,13 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             locked={isPast || isCompleted ? items.map((it) => it.exercise.id) : doneExIds}
           >
           {(itemId, { itemProps, handle, locked: pinned }) => {
-            const { exercise, weightOwner, format, baseFormat, source, basis, basisValue, plan, topSetIndex } = items.find((it) => it.exercise.id === itemId);
+            const { exercise, weightOwner, format, source, basis, basisValue, plan, topSetIndex } = items.find((it) => it.exercise.id === itemId);
             const isTest = source === "test";
             const missing = basis.field && basisValue === null;
             const warmupsDone = isTest && plan.slice(0, format.attemptIndex).every((_, i) => completedSets[`${exercise.id}-${i}`]);
             const attempt = isTest ? attemptWeight(exercise) : null;
             const testedValue = tested[exercise.id];
             const canEdit = !isPast && !isCompleted;
-            const inc = Number(baseFormat?.progression?.increment) || 0;
             const prog = exProgress({ exercise, plan, source });
             const status = prog.status === "complete" ? "complete" : isPast && !isCompleted ? "missed" : prog.status;
             const open = isCardOpen(exercise.id);
@@ -872,12 +936,12 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     </button>
                   ))}
 
-                {!isTest && canEdit && basis.field && !missing && inc > 0 && (
-                  <div className="mt-2 flex justify-end">
-                    <button onClick={() => progress(exercise, basis, inc, basisValue, weightOwner, format)} className="text-xs text-success font-semibold inline-flex items-center gap-1 hover:underline">
-                      <TrendingUp className="w-3.5 h-3.5" /> Hit it? +{inc} to {weightWord(basis)}
-                    </button>
-                  </div>
+                {/* The set you're on is in this exercise: check it off from here */}
+                {nextUp && nextUp.it.exercise.id === exercise.id && (
+                  <button type="button" onClick={() => toggleSet(exercise.id, nextUp.j)} className="btn btn-sm w-full mt-3 inline-flex items-center gap-1.5" aria-label={`Set complete: ${setLabel(nextUp.set, nextUp.j)} of ${exercise.name}`}>
+                    <Check className="w-4 h-4" />
+                    Set complete
+                  </button>
                 )}
 
                 {/* Today / upcoming: edit the exercise without leaving the workout */}
@@ -888,7 +952,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                       setEditingFormatId(String(format?.id ?? ""));
                       setEditingId(exercise.id);
                     }}
-                    className="btn btn-sm btn-secondary w-full mt-3 inline-flex items-center gap-1.5"
+                    className={`btn btn-sm btn-secondary w-full ${nextUp && nextUp.it.exercise.id === exercise.id ? "mt-2" : "mt-3"} inline-flex items-center gap-1.5`}
                     aria-label={`Edit ${exercise.name}`}
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -901,6 +965,15 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             );
           }}
           </SortableList>
+
+          {/* Add an exercise to this day only (even mid-workout) */}
+          {!isPast && !isCompleted && (
+            <div>
+              <button type="button" onClick={() => setAdding(true)} className="btn btn-sm btn-secondary inline-flex items-center gap-1.5">
+                <Plus className="w-4 h-4" /> Add exercise
+              </button>
+            </div>
+          )}
 
           {!locked && doneSets > 0 && doneSets < totalSets && (
             <button onClick={() => setShowComplete(true)} className="btn btn-secondary w-full">

@@ -227,10 +227,10 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
               </div>
             </div>
             <div className="flex-1 grid gap-2 short:grid-cols-2 short:w-full">
-              <button onClick={() => adjust(15)} className="control-lg rounded-xl border border-gray text-sm hover:bg-gray-light" aria-label="15 seconds more">
+              <button onClick={() => adjust(15)} className="btn btn-secondary control-lg w-full text-sm" aria-label="15 seconds more">
                 +15s
               </button>
-              <button onClick={() => adjust(-15)} className="control-lg rounded-xl border border-gray text-sm hover:bg-gray-light" aria-label="15 seconds less">
+              <button onClick={() => adjust(-15)} className="btn btn-secondary control-lg w-full text-sm" aria-label="15 seconds less">
                 −15s
               </button>
             </div>

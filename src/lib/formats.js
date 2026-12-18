@@ -943,8 +943,8 @@ export const validateFormat = (format) => {
     if (format.basis !== "none" && (!Number.isFinite(pct) || pct <= 0 || pct > 150)) {
       return `Set ${i + 1}: percentage must be between 1 and 150.`;
     }
-    if (set.reps !== null && set.reps !== "" && !/^\d{1,3}(\s*-\s*\d{1,3})?\+?$/.test(String(set.reps).trim())) {
-      return `Set ${i + 1}: reps should look like 5, 8-10 or 5+.`;
+    if (set.reps !== null && set.reps !== "" && !/^(\d{1,3}(\s*-\s*\d{1,3})?\+?|AMRAP)$/i.test(String(set.reps).trim())) {
+      return `Set ${i + 1}: reps should look like 5, 8-10, 5+ or AMRAP.`;
     }
   }
   return null;

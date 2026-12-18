@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Plus, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
+import RepsInput from "./RepsInput";
 import {
   formatsUsedBy,
   getSetOverrides,
@@ -274,12 +275,13 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                     )}
                   </td>
                   <td className="py-1.5 pr-2">
-                    <input
-                      aria-label={`Set ${n + 1} reps`}
+                    <RepsInput
+                      stacked
+                      label={`Set ${n + 1} reps`}
                       value={row.reps ?? ""}
                       placeholder={String(ref.reps ?? "")}
-                      onChange={(e) => edit(i, { reps: e.target.value })}
-                      className={`w-[4.25rem] sm:w-20 input-sm px-2 ${repsChanged ? "border-primary" : ""}`}
+                      onChange={(v) => edit(i, { reps: v })}
+                      inputClassName={`w-[4.25rem] sm:w-20 input-sm px-2 ${repsChanged ? "border-primary" : ""}`}
                     />
                   </td>
                   {basis.field && (
@@ -341,7 +343,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                     </span>
                   </td>
                   <td className="py-1.5 pr-2">
-                    <input aria-label={`Set ${n + 1} reps`} value={x.reps ?? ""} onChange={(e) => editExtra(k, { reps: e.target.value })} className="w-[4.25rem] sm:w-20 input-sm px-2 border-primary" />
+                    <RepsInput stacked label={`Set ${n + 1} reps`} value={x.reps ?? ""} placeholder="" onChange={(v) => editExtra(k, { reps: v })} inputClassName="w-[4.25rem] sm:w-20 input-sm px-2 border-primary" />
                   </td>
                   {basis.field && (
                     <td className="py-1.5 pr-2">

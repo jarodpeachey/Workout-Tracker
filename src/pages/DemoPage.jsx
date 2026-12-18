@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Play, Timer, GripVertical, Scale, Calculator, RotateCcw, ArrowRight, PartyPopper } from "lucide-react";
+import { Play, Timer, GripVertical, Pencil, Calculator, RotateCcw, ArrowRight, PartyPopper, Plus } from "lucide-react";
 import logo from "../logo-2.png";
 import { WorkoutOverride } from "../context/WorkoutContext";
 import DailyCalendar from "../components/DailyCalendar";
@@ -8,9 +8,10 @@ import { getPlanFor, toNumber } from "../lib/formats";
 import { withDefaults } from "../lib/settings";
 import { getDateKey } from "../utils/timezoneUtils";
 import { usePageMeta } from "../lib/seo";
+import { dayWorkout } from "../lib/dayWorkout";
 
 /*
- * Public demo: the REAL day view (DailyCalendar, live mode, rest timer, plate
+ * Public demo: the REAL day view (DailyCalendar, rest timer, plate
  * calculator, drag to reorder, Update weight) running on an in-memory Push day.
  * WorkoutOverride swaps the data layer for this page only; nothing is saved
  * to an account. Checked sets live in this browser like they do in the app.
@@ -29,11 +30,12 @@ const WORKOUT = { id: WORKOUT_ID, name: "Push Day", exerciseIds: ["demo-bench", 
 const NUMERIC = new Set(["oneRM", "sixRM", "threeRM", "same_weight_value"]);
 
 const TRY = [
-  [Timer, "Complete a set", "A rest timer takes over, customizable for heavy and light workouts."],
-  [Play, "Go live", "Start live workout for the one-set-at-a-time view."],
+  [Play, "Start", "The workout timer starts and your next set is highlighted."],
+  [Timer, "Complete a set", "A rest timer takes over, showing what's next. Light or heavy rest, your call."],
   [GripVertical, "Re-order the exercises", "Rearrange exercises for today. Finished ones lock to the top."],
   [Calculator, "Click on the weight", "See exactly how many plates to load."],
-  [Scale, "Update the weight", "Change a max and every set recalculates."],
+  [Pencil, "Edit an exercise", "Change a max and every set recalculates."],
+  [Plus, "Add an exercise", "Add one for today only; the saved workout doesn't change."],
 ];
 
 const DemoPage = () => {
@@ -66,6 +68,8 @@ const DemoPage = () => {
       cycles: [],
       findEntry: (id) => exercises.find((e) => e.id === id) || null,
       schedule,
+      dayWorkoutFor: (key) => dayWorkout(schedule[key], [WORKOUT]),
+      setDayExercises: async (key, ids) => setSchedule((s) => ({ ...s, [key]: { ...(s[key] || { id: key, date: key, workout_id: null, completed: false, deload: false }), extra_exercises: ids } })),
       settings,
       profileData: null,
       customFormats: [],
@@ -80,7 +84,7 @@ const DemoPage = () => {
         setExercises((list) => list.map((e) => (e.id === id ? { ...e, ...parsed } : e)));
         return true;
       },
-      // The live view's "Edit exercise" opens the same exercise card as the app
+      // "Edit exercise" opens the same exercise card as the app
       setExerciseFormat: async (id, formatId) => {
         setExercises((list) => list.map((e) => (e.id === id ? { ...e, format_id: formatId, type: formatId } : e)));
         return true;
