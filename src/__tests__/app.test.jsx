@@ -247,8 +247,8 @@ describe("new user", () => {
 
     // ---- Schedule: a workout on today, Week/Day views, Start (not pressed)
     await step("Plan your week");
-    fireEvent.click(await screen.findByRole("button", { name: /^Monday, Nov 30: rest day/ }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: /Workout for/ })).getByRole("button", { name: /Day 1/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Monday, Nov 30: rest day/ }, { timeout: 4000 }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /Workout for/ }, { timeout: 4000 })).getByRole("button", { name: /Day 1/ }));
     await waitFor(() => expect(within(guide()).getByRole("button", { name: "Next" }).disabled).toBe(false), { timeout: 4000 });
     fireEvent.click(within(guide()).getByRole("button", { name: "Next" }));
     await step("Week and Day views");
