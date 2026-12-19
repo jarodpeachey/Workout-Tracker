@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { ChevronLeft, ChevronRight, CheckCircle2, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
@@ -256,7 +256,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   // move on to the next exercise (or change day or workout).
   const [openCards, setOpenCards] = useState({});
   const currentExId = isCompleted || isPast ? null : items.find((it) => exProgress(it).status !== "complete")?.exercise.id ?? null;
-  useEffect(() => setOpenCards({}), [storageKey, currentExId]);
+  useLayoutEffect(() => setOpenCards({}), [storageKey, currentExId]); // before paint, so a quick tap is never undone
   const isCardOpen = (id) => id === currentExId || !!openCards[id];
   const toggleCard = (id) => id !== currentExId && setOpenCards((o) => ({ ...o, [id]: !isCardOpen(id) }));
 
