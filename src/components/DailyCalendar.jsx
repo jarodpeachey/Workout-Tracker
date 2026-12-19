@@ -466,7 +466,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   // Today's workout in progress is on screen: the bottom workout bar steps aside
   const workoutShown = !!workout && isToday && !isCompleted;
   // Keep the screen on while today's workout is under way
-  const keepAwake = workoutShown && started;
+  const keepAwake = workoutShown && started && !paused;
   useEffect(() => (keepAwake ? keepScreenOn() : undefined), [keepAwake]);
   useEffect(() => {
     if (!workoutShown) return undefined;
