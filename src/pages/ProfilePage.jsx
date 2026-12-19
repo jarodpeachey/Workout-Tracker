@@ -26,7 +26,7 @@ const TopGroups = ({ data, rangeLabel }) => {
           <li key={cat} className="grid grid-cols-[6.5rem_1fr_2.5rem] items-center gap-2 text-sm">
             <span className="truncate">{cat}</span>
             <span className="h-2 rounded-full bg-gray-light overflow-hidden" aria-hidden>
-              <span className="block h-full rounded-full" style={{ width: `${(n / ranked[0][1]) * 100}%`, background: colorOf(cat) }} />
+              <span className="grow-x block h-full rounded-full" style={{ width: `${(n / ranked[0][1]) * 100}%`, background: colorOf(cat) }} />
             </span>
             <strong className="tabular-nums text-right">{Math.round(n)}</strong>
           </li>

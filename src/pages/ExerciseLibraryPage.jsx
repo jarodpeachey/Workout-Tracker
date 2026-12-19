@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, X, Trophy, Plus, Sparkles, Weight, Timer, ArrowRight, Play } from "lucide-react";
 import logo from "../logo-2.png";
+import Glide from "../components/motion/Glide";
 import { CATEGORIES, EXERCISE_LIBRARY, searchLibrary } from "../lib/exerciseLibrary";
 import { BUILT_IN_FORMATS } from "../lib/formats";
 import { guessBarbell } from "../lib/barbell";
@@ -134,7 +135,7 @@ const ExerciseLibraryPage = ({ inApp = false }) => {
             </button>
           )}
         </div>
-        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" role="group" aria-label="Muscle group">
+        <Glide className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" role="group" aria-label="Muscle group">
           <Chip on={!category} onClick={() => setCategory(null)}>
             All
           </Chip>
@@ -143,8 +144,8 @@ const ExerciseLibraryPage = ({ inApp = false }) => {
               {c}
             </Chip>
           ))}
-        </div>
-        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" role="group" aria-label="Equipment">
+        </Glide>
+        <Glide className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" role="group" aria-label="Equipment">
           <Chip on={!equipment} onClick={() => setEquipment(null)}>
             Any equipment
           </Chip>
@@ -153,7 +154,7 @@ const ExerciseLibraryPage = ({ inApp = false }) => {
               {q}
             </Chip>
           ))}
-        </div>
+        </Glide>
         <p className="text-sm text-gray-dark" role="status" aria-live="polite">
           {results.length} exercise{results.length === 1 ? "" : "s"}
         </p>

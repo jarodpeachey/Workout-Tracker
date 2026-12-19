@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import Collapse from "../motion/Collapse";
 
 /**
  * A home-page card with a title row that folds the rest away.
@@ -37,11 +38,11 @@ const CollapsibleCard = ({ id, title, icon: Icon, iconClassName = "text-primary"
           <ChevronDown aria-hidden className={`w-5 h-5 text-gray-dark shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
       </h3>
-      {open && (
-        <div id={bodyId} className="mt-4">
+      <Collapse open={open}>
+        <div id={bodyId} className="pt-4">
           {children}
         </div>
-      )}
+      </Collapse>
     </section>
   );
 };

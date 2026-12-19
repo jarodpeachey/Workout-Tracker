@@ -1,5 +1,6 @@
 import React from "react";
 import { Timer } from "lucide-react";
+import Glide from "./motion/Glide";
 import { useWorkout } from "../context/WorkoutContext";
 import { REST_TIMERS, TIMER_ORDER, getRestTimer, defaultRestTimerFor, restSecondsFromSettings } from "../lib/rest";
 
@@ -14,7 +15,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
   if (compact) {
     return (
       <div>
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-gray" role="radiogroup" aria-label="Rest timer">
+        <Glide className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-gray" role="radiogroup" aria-label="Rest timer">
           {TIMER_ORDER.map((key) => {
             const on = current === key;
             return (
@@ -24,15 +25,14 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
                 role="radio"
                 aria-checked={on}
                 onClick={() => onChange(key)}
-                className={`rounded-btn py-1.5 text-sm leading-tight ${on ? "text-on-accent font-semibold" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
-                style={on ? { background: "var(--brand-gradient)" } : undefined}
+                className={`rounded-btn py-1.5 text-sm leading-tight ${on ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
               >
                 {REST_TIMERS[key].label}
                 <span className={`block text-[11px] tabular-nums ${on ? "opacity-90" : ""}`}>{fmt(secs[key])}</span>
               </button>
             );
           })}
-        </div>
+        </Glide>
         <p className="text-xs text-gray-dark mt-1.5">
           {REST_TIMERS[current]?.help}
           {current === suggested ? " · suggested" : ` · suggested: ${REST_TIMERS[suggested]?.label.toLowerCase()}`}.

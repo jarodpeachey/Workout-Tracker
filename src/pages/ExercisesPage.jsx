@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import AddExerciseSheet from "../components/AddExerciseSheet";
 import ExerciseList from "../components/ExerciseList";
 import CycleList from "../components/Cycles";
+import Glide from "../components/motion/Glide";
 import { useWorkout } from "../context/WorkoutContext";
 
 const ExercisesPage = () => {
@@ -64,7 +65,7 @@ const ExercisesPage = () => {
           </button>
         )}
       </div>
-      <div className="flex w-full sm:w-auto sm:inline-flex rounded-md border border-gray bg-white p-1 mb-3" role="tablist" aria-label="Exercises or cycles">
+      <Glide className="flex w-full sm:w-auto sm:inline-flex rounded-md border border-gray bg-white p-1 mb-3" role="tablist" aria-label="Exercises or cycles">
         {[
           ["exercises", "Exercises"],
           ["cycles", "Cycles"],
@@ -79,7 +80,8 @@ const ExercisesPage = () => {
             {label}
           </button>
         ))}
-      </div>
+      </Glide>
+      <div key={tab} className="rise-in">
       {tab === "cycles" ? (
       <>
       <p className="text-gray-dark mb-5">Exercises done back to back, round after round.</p>
@@ -97,6 +99,7 @@ const ExercisesPage = () => {
       <ExerciseList onAdd={openAdd} />
       </>
       )}
+      </div>
     </div>
   );
 };

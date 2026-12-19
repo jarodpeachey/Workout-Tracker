@@ -1,9 +1,12 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { usePresence, useHeld } from "../lib/motion";
 
 /** A centered panel on every screen size, rendered at <body> (see Modal). */
-const Sheet = ({ open, onClose, title, children, footer, wide = false }) => {
+const Sheet = ({ open, onClose, wide = false, ...content }) => {
+  const status = usePresence(open);
+  const { title, children, footer } = useHeld(open, content);
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose?.();
@@ -16,9 +19,9 @@ const Sheet = ({ open, onClose, title, children, footer, wide = false }) => {
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (status === "closed") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 backdrop-blur-[2px]" style={{ background: "rgba(0,0,0,0.6)" }} onClick={onClose}>
+    <div data-state={status} aria-hidden={status === "closing" || undefined} className="overlay fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 backdrop-blur-[2px]" style={{ background: "rgba(0,0,0,0.6)" }} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

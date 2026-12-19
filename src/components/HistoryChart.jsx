@@ -85,7 +85,7 @@ const HistoryChart = ({ points, format = (v) => v, color = "rgb(var(--c-primary)
         <text x={W - pad.r} y={H - 6} fontSize="11" fill="var(--text-muted)" textAnchor="end">
           {fmtDate(tMax)}
         </text>
-        <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <path key={d} className="draw-line" pathLength="1" d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {hover !== null && <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--grid)" strokeWidth="1" />}
         {/* value jumps: 8px dots with a 2px surface ring so they stand off the line */}
         {values.map((v, i) =>

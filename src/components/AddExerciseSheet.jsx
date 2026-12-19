@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, Check, Plus, ChevronLeft } from "lucide-react";
 import Sheet from "./Sheet";
+import Glide from "./motion/Glide";
 import FormatSelect from "./FormatSelect";
 import WeightInput from "./WeightInput";
 import RestTimerPicker from "./RestTimerPicker";
@@ -118,7 +119,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
               className="w-full pl-9"
             />
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-2 mb-2 -mx-1 px-1" role="tablist" aria-label="Categories">
+          <Glide className="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-2 -mx-1 px-1" role="tablist" aria-label="Categories">
             {[null, ...CATEGORIES].map((c) => (
               <button
                 key={c || "all"}
@@ -130,7 +131,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
                 {c || "All"}
               </button>
             ))}
-          </div>
+          </Glide>
 
           {query.trim() && !exact && (
             <button
@@ -144,7 +145,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
             </button>
           )}
 
-          <ul className="divide-y divide-gray-light">
+          <ul key={category || "all"} className="rise-in divide-y divide-gray-light">
             {results.map((item) => {
               const added = isAlreadyAdded(item, exercises);
               return (

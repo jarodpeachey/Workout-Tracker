@@ -5,6 +5,7 @@ import { useWorkout } from "../../context/WorkoutContext";
 import { trackedWeights } from "../../lib/progress";
 import { formatWeight } from "../../lib/settings";
 import HistoryChart from "../HistoryChart";
+import Glide from "../motion/Glide";
 import ExerciseSearch from "./ExerciseSearch";
 import { Stat, changeColor, signed } from "./ProgressParts";
 
@@ -78,7 +79,7 @@ const ExerciseProgress = ({ charted, limit = null }) => {
     <div className="space-y-4">
       <ExerciseSearch exercises={exercises} value={exercise.id} onPick={pickExercise} />
       {tracked.length > 1 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label={`${exercise.name} variations`}>
+        <Glide key={exercise.id} className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label={`${exercise.name} variations`}>
           {tracked.map((t) => (
             <button
               key={t.key}
@@ -86,13 +87,14 @@ const ExerciseProgress = ({ charted, limit = null }) => {
               role="tab"
               aria-selected={t === selected}
               onClick={() => pickPlan(t.key)}
-              className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${t === selected ? "chip-active" : "border-gray bg-white hover:bg-gray-light"}`}
+              className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${t === selected ? "chip-active" : "border-gray hover:bg-gray-light"}`}
             >
               {t.label}
             </button>
           ))}
-        </div>
+        </Glide>
       )}
+      <div key={`${exercise.id}-${selected?.key}`} className="rise-in space-y-4">
       {!selected ? (
         <p className="text-sm text-gray-dark">{exercise.name} uses your bodyweight, so there's no weight to chart.</p>
       ) : !selected.current && !selected.points.length ? (
@@ -132,6 +134,7 @@ const ExerciseProgress = ({ charted, limit = null }) => {
           </div>
         </>
       )}
+      </div>
     </div>
   );
 };
