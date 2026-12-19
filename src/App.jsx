@@ -10,6 +10,7 @@ import Header from "./components/Header";
 import DatabaseNotice from "./components/DatabaseNotice";
 import Navigation from "./components/Navigation";
 import { useActiveWorkout, useWorkoutBarShown } from "./components/ActiveWorkoutBar";
+import PausedWorkoutCard from "./components/PausedWorkoutCard";
 import ScrollToTop from "./components/ScrollToTop";
 import { TourProvider } from "./components/tour/TourProvider";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -18,6 +19,7 @@ import WorkoutsPage from "./pages/WorkoutsPage";
 import ExercisesPage from "./pages/ExercisesPage";
 import SchedulePage from "./pages/SchedulePage";
 import ProfilePage from "./pages/ProfilePage";
+import { ExerciseProgressPage, Big3Page, SetsPage, TimePage, HistoryPage } from "./pages/progress";
 import DashboardPage from "./pages/DashboardPage";
 import SettingsPage from "./pages/SettingsPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -78,6 +80,11 @@ const AppShell = () => {
               <Route path="/exercises" element={<ExercisesPage />} />
               <Route path="/exercises/library" element={<ExerciseLibraryPage inApp />} />
               <Route path="/stats" element={<ProfilePage />} />
+              <Route path="/stats/exercise" element={<ExerciseProgressPage />} />
+              <Route path="/stats/big3" element={<Big3Page />} />
+              <Route path="/stats/sets" element={<SetsPage />} />
+              <Route path="/stats/time" element={<TimePage />} />
+              <Route path="/stats/history" element={<HistoryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/formats" element={<SettingsPage />} />
               <Route path="/settings/1rm-history" element={<OneRMHistoryPage />} />
@@ -89,6 +96,7 @@ const AppShell = () => {
         )}
       </main>
       <Navigation active={active} />
+      {!paywalled && <PausedWorkoutCard active={active} />}
     </div>
     </TourProvider>
   );

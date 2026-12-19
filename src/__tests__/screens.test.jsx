@@ -38,13 +38,16 @@ afterEach(() => {
 describe.skipIf(!hasSeed)("signed-in screens", () => {
   it("progress page: table, chart and workout log", async () => {
     renderAt("/stats");
-    expect(await screen.findByRole("heading", { name: "Exercise progress" }, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Workout log" })).toBeTruthy();
-    // Squat tracks its 1RM (its format's basis); Leg Extension tracks its 6RM
+    for (const name of ["Exercise progress", "Big 3", "Sets by muscle group", "Time training", "Workout history"]) {
+      expect(await screen.findByRole("heading", { name }, { timeout: 4000 })).toBeTruthy();
+    }
+    cleanup();
+    renderAt("/stats/exercise");
+    await screen.findByRole("heading", { name: "All exercises" }, { timeout: 4000 });
     const table = screen.getByRole("table");
     expect(within(table).getByText("Squat").closest("tr").textContent).toMatch(/1RM/);
-    // Progress tracks 1RMs only: Leg Extension (6RM only) isn't listed
-    expect(within(table).queryByText("Leg Extension")).toBeNull();
+    // Every exercise with a weight is listed, with or without a 1RM
+    expect(within(table).getByText("Leg Extension").closest("tr").textContent).not.toMatch(/1RM/);
     expect(within(table).getByText("Bench Press").closest("tr").textContent).toMatch(/1RM/);
     expect(document.body.textContent).not.toMatch(CRASH);
   });

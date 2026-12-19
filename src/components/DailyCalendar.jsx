@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ChevronLeft, ChevronRight, CheckCircle2, Moon, Target, Undo2, Play, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle2, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import { SET_KINDS, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel } from "../lib/formats";
@@ -21,6 +21,8 @@ import { setLabel, cycleSummary } from "../lib/cycles";
 import { typicalWorkoutMinutes, formatDuration, big3ExerciseIds, workoutDurationMinutes } from "../lib/stats";
 import ExercisePicker from "./ExercisePicker";
 import { clockSince, setText } from "../lib/clock";
+import { buildPerformed, doneFromPerformed, sessionSets } from "../lib/session";
+import { elapsedSeconds } from "../lib/workoutTimer";
 
 let restSeq = 0;
 
@@ -78,14 +80,14 @@ const MissingWeight = ({ exercise, basis, format, owner, disabled }) => {
   );
 };
 
-/** Time since the workout started, ticking every second. */
-const ElapsedClock = ({ since }) => {
+/** Time since the workout started, ticking every second (stopped at `until` while paused). */
+const ElapsedClock = ({ since, until }) => {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  return <span className="tabular-nums">{clockSince(since, now)}</span>;
+  return <span className="tabular-nums">{clockSince(since, until ?? now)}</span>;
 };
 
 const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = false, openOneTime = false, onOneTimeOpened }) => {
@@ -104,6 +106,11 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     updateSettings,
     startedAtFor,
     markWorkoutStarted,
+    timerFor,
+    pauseWorkout,
+    resumeWorkout,
+    noteSetDone,
+    sessions,
     findEntry,
     dayWorkoutFor,
     setDayExercises,
@@ -127,6 +134,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const locked = isPast || isCompleted || isFuture;
   const startedAt = startedAtFor?.(key) || null;
   const started = !!startedAt;
+  const timer = timerFor?.(key) || { startedAt, pausedAt: null, auto: false };
+  const paused = isToday && !isCompleted && !!timer.pausedAt;
+  const session = sessions?.[key];
   // A finished workout looks the same today as it will on later days: subtle green / red, no glow
   const review = isPast || isCompleted;
   const storageKey = `workout-${key}-${workout?.id ?? workoutId}`;
@@ -169,17 +179,27 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
   useEffect(() => {
     if (isCompleted && workout) {
-      const all = {};
-      baseItems.forEach(({ exercise, plan }) => plan.forEach((_, i) => (all[`${exercise.id}-${i}`] = true)));
-      setCompletedSets(all);
+      // Finished: what was checked off (days from before sets were saved: all of it)
+      setCompletedSets(doneFromPerformed(baseItems, session?.performed, true));
     } else {
-      setCompletedSets(readJSON(storageKey, {}));
+      // Checked off on this device, else what was saved from another one
+      let saved = readJSON(storageKey, null);
+      if (!saved && session && String(session.workout_id || "custom") === String(workout?.id)) {
+        saved = doneFromPerformed(baseItems, session.performed);
+        if (isToday) writeJSON(storageKey, saved);
+      }
+      setCompletedSets(saved || {});
     }
     setPrIncrements(readJSON(`${storageKey}-1rm`, {}));
     setMoreAttempts(readJSON(`${storageKey}-1rm-more`, {}));
     setTested({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey, isCompleted]);
+  }, [storageKey, isCompleted, isCompleted && session]);
+
+  /** Save what's checked off so far: sets count even if the workout is never finished. */
+  const track = (done, times = readJSON(`${storageKey}-times`, {})) =>
+    // a custom workout isn't a saved one
+    saveSession(key, workout.custom ? { ...workout, id: null } : workout, buildPerformed(items, done, times));
 
   // Per-exercise progress
   const exProgress = (it) => {
@@ -275,6 +295,17 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     const next = { ...completedSets, [k]: !completedSets[k] };
     setCompletedSets(next);
     writeJSON(storageKey, next);
+    const times = { ...readJSON(`${storageKey}-times`, {}) };
+    if (next[k]) {
+      times[k] = { at: new Date().toISOString(), t: elapsedSeconds(timer) };
+      // Back at it: a paused workout carries on, and the 15 minutes start over
+      if (paused) {
+        resumeWorkout(key);
+        toast("Workout resumed");
+      } else noteSetDone?.(key);
+    } else delete times[k];
+    writeJSON(`${storageKey}-times`, times);
+    track(next, times);
     const done = items.reduce((n, it) => n + it.plan.filter((_, j) => next[`${it.exercise.id}-${j}`]).length, 0);
     const finished = done === totalSets && totalSets > 0;
     // A 1RM test still deciding (go again, or save the new max) isn't done yet
@@ -369,35 +400,29 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     return inc && cur ? cur + inc : null;
   };
 
-  const finish = async () => {
+  /** Finish with just the sets checked off, or mark the rest done too. */
+  const finish = async (markAll = false) => {
     setBusy(true);
-    const result = await saveSchedule(key, workoutId, { completed: true, completedAt: isPast ? new Date(`${key}T18:00:00`).toISOString() : new Date().toISOString() });
+    const before = completedSets;
+    const done = { ...completedSets };
+    if (markAll) items.forEach(({ exercise, plan }) => plan.forEach((_, i) => (done[`${exercise.id}-${i}`] = true)));
+    track(done);
+    const result = await saveSchedule(key, workoutId, { completed: true, completedAt: isPast ? new Date(`${key}T18:00:00`).toISOString() : new Date(paused ? timer.pausedAt : Date.now()).toISOString() });
     if (result) {
-      saveSession(
-        key,
-        workout.custom ? { ...workout, id: null } : workout, // a custom workout isn't a saved one
-        items.flatMap(({ exercise, format, plan }) => {
-          const sets = plan.map((s, i) => ({ reps: s.reps, weight: s.weight, kind: s.kind, done: !!completedSets[`${exercise.id}-${i}`], memberId: s.memberId }));
-          // A cycle is saved as each of its exercises, so history and set counts see them
-          if (exercise.isCycle)
-            return exercise.members.map((m) => ({
-              exercise_id: m.exercise.id,
-              name: m.exercise.name,
-              format: `Cycle: ${exercise.name}`,
-              cycle_id: exercise.id,
-              sets: sets.filter((s) => s.memberId === String(m.exercise.id)).map(({ memberId, ...s }) => s),
-            }));
-          return [{ exercise_id: exercise.id, name: exercise.name, format: format.name, sets: sets.map(({ memberId, ...s }) => s) }];
-        })
-      );
-      toast.success("Workout complete 💪");
+      if (markAll) writeJSON(storageKey, done);
+      toast.success(markAll || !unfinished ? "Workout complete 💪" : `Workout saved: ${doneSets}/${totalSets} sets`);
     } else {
+      if (markAll) track(before);
       toast.error("Couldn't save — check your connection");
     }
     setBusy(false);
     setShowComplete(false);
     setRestRequest(null);
   };
+
+  // Sets still to do (a saved 1RM test doesn't need its leftover attempts)
+  const unfinished = !!nextOpenSet(completedSets);
+  const testPending = items.some((it) => it.source === "test" && tested[it.exercise.id] === undefined);
 
   const undoComplete = async () => {
     const result = await saveSchedule(key, workoutId, { completed: false });
@@ -426,6 +451,15 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       if (testItems.every((it) => next[it.exercise.id] !== undefined) && othersDone) setShowComplete(true);
     }
   };
+
+  // Sets checked off before they were saved one by one (or while offline): save them now
+  useEffect(() => {
+    if (!isToday || isCompleted || !workout || !items.length) return;
+    const saved = readJSON(storageKey, {});
+    const n = items.reduce((sum, it) => sum + it.plan.filter((_, i) => saved[`${it.exercise.id}-${i}`]).length, 0);
+    if (n > 0 && n !== sessionSets(session).done) track(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey, isToday]);
 
   // Today's workout in progress is on screen: the bottom workout bar steps aside
   const workoutShown = !!workout && isToday && !isCompleted;
@@ -481,7 +515,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     <>
       <RestScreen
         request={restRequest}
-        hidden={isCompleted || showComplete}
+        hidden={isCompleted || showComplete || paused}
         buzz={buzzOn}
         onShowPlates={setPlateFor}
         // Rest over (or skipped): back to the set you're on
@@ -508,11 +542,19 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       <Modal
         isOpen={showComplete}
         onClose={() => setShowComplete(false)}
-        onConfirm={finish}
-        title={isPast ? "Log this workout as done?" : "Done with your workout?"}
-        message={isPast ? "We'll count it toward your streak." : "Nice work. It'll be saved to your history."}
-        confirmText={busy ? "Saving…" : "Finish workout"}
-        cancelText="Not yet"
+        onConfirm={() => finish(false)}
+        title={unfinished ? "Finish early?" : isPast ? "Log this workout as done?" : "Done with your workout?"}
+        message={
+          unfinished
+            ? `You've done ${doneSets} of ${totalSets} sets. Finish with just those, or mark the rest complete too.`
+            : isPast
+            ? "We'll count it toward your streak."
+            : "Nice work. It'll be saved to your history."
+        }
+        confirmText={busy ? "Saving…" : unfinished ? "Finish incomplete" : "Finish workout"}
+        extraText={unfinished ? "Mark all sets complete" : undefined}
+        onExtra={() => finish(true)}
+        cancelText={unfinished ? "Keep going" : "Not yet"}
         confirmDisabled={busy}
       />
       <Sheet open={!!rmModal} onClose={() => setRmModal(null)} title={rmModal ? `Update ${rmLabel(rmModal)}` : ""}>
@@ -562,7 +604,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               return (
                 <li key={id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <span className="truncate">{e.name}</span>
-                  <button type="button" onClick={() => removeExercise(id)} aria-label={`Remove ${e.name}`} className="p-1 rounded-full hover:bg-gray-light text-gray-dark">
+                  <button type="button" onClick={() => removeExercise(id)} aria-label={`Remove ${e.name}`} className="p-1 rounded-btn hover:bg-gray-light text-gray-dark">
                     <X className="w-4 h-4" />
                   </button>
                 </li>
@@ -581,7 +623,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         <button
           onClick={() => onDayChange(currentDayIndex - 1)}
           aria-label="Previous day"
-          className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light"
+          className="btn btn-sm btn-secondary !px-3 disabled:opacity-30"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -592,7 +634,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         <button
           onClick={() => onDayChange(currentDayIndex + 1)}
           aria-label="Next day"
-          className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light"
+          className="btn btn-sm btn-secondary !px-3 disabled:opacity-30"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -634,7 +676,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 {started && isToday && !isCompleted ? (
                   <>
                     {" · "}
-                    <Clock className="w-3.5 h-3.5 inline -mt-0.5" aria-hidden /> <ElapsedClock since={startedAt} />
+                    <Clock className="w-3.5 h-3.5 inline -mt-0.5" aria-hidden /> <ElapsedClock since={startedAt} until={paused ? timer.pausedAt : null} />
+                    {paused ? " · Paused" : ""}
                   </>
                 ) : null}
                 {tookMinutes ? ` · Took ${formatDuration(tookMinutes)}` : ""}
@@ -646,7 +689,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               {isCompleted ? (
                 <>
                   <span className="text-success font-semibold inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-5 h-5" /> Complete
+                    <CheckCircle2 className="w-5 h-5" /> {doneSets < totalSets ? "Finished" : "Complete"}
                   </span>
                   {!isPast && (
                     <button onClick={undoComplete} className="text-xs text-gray-dark inline-flex items-center gap-1 hover:text-black">
@@ -654,6 +697,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     </button>
                   )}
                 </>
+              ) : isPast && doneSets > 0 ? (
+                <span className="text-gray-dark font-semibold">Not finished</span>
               ) : isPast ? (
                 <span className="text-danger font-semibold inline-flex items-center gap-1">
                   <XCircle className="w-5 h-5" /> Missed
@@ -678,6 +723,22 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             >
               <Play className="w-4 h-4" /> Start
             </button>
+          )}
+          {/* ...and the same button pauses and resumes it */}
+          {isToday && !isCompleted && started && (
+            <div>
+              <button
+                onClick={() => {
+                  if (paused) return resumeWorkout(key);
+                  setRestRequest(null);
+                  pauseWorkout(key);
+                }}
+                className={`btn w-full flex items-center justify-center gap-2 ${paused ? "" : "btn-secondary"}`}
+              >
+                {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />} {paused ? "Resume workout" : "Pause workout"}
+              </button>
+              {paused && timer.auto && <p className="text-xs text-gray-dark mt-2 text-center">Paused after 15 minutes without a set. 5 minutes were taken off.</p>}
+            </div>
           )}
           {isToday && !started && !isCompleted && <p className="text-xs text-gray-dark -mt-3 text-center">Tap Start to begin. The workout timer starts then.</p>}
 
@@ -793,7 +854,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                       aria-expanded={open}
                       aria-controls={bodyId}
                       aria-label={`${open ? "Hide" : "Show"} sets for ${exercise.name}`}
-                      className={`p-1 -mr-1 rounded-full shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"}`}
+                      className={`p-1 -mr-1 rounded-btn shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"}`}
                     >
                       <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${solid ? "text-white/75" : "text-gray-dark"} ${open ? "rotate-180" : ""}`} />
                     </button>
@@ -970,9 +1031,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             </div>
           )}
 
-          {!locked && doneSets > 0 && doneSets < totalSets && (
+          {!locked && doneSets > 0 && (unfinished || !testPending) && (
             <button onClick={() => setShowComplete(true)} className="btn btn-secondary w-full">
-              Finish early
+              {unfinished ? "Finish early" : "Finish workout"}
             </button>
           )}
         </div>

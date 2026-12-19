@@ -2,6 +2,7 @@ import { estimateOneRM, toNumber, getPlanFor, BASES } from "./formats.js";
 import { restAfterSet } from "./rest.js";
 import { getCyclePlan } from "./cycles.js";
 import { isWorkoutDay, dayWorkout } from "./dayWorkout.js";
+import { isTrained, sessionMinutes, sessionSets } from "./session.js";
 
 /** Workout-completion stats (completed count, streaks, completion %) are hidden in the UI for now. Flip to bring them back. */
 export const SHOW_COMPLETION_STATS = false;
@@ -97,25 +98,27 @@ const toKey = (d) => {
 export const scheduleDateOf = (row) => row?.date || row?.id;
 
 /** Training consistency stats from the schedule map ({ [dateKey]: row }). */
-export const getConsistencyStats = (schedule, today = new Date()) => {
+export const getConsistencyStats = (schedule, today = new Date(), sessions = {}) => {
   const todayKey = toKey(today);
   const rows = Object.values(schedule || {}).filter(isWorkoutDay); // custom workouts count too
   const past = rows.filter((r) => scheduleDateOf(r) <= todayKey);
-  const completed = past.filter((r) => r.completed);
+  // Trained = finished, or some sets checked off
+  const trained = (r) => isTrained(r, sessions[scheduleDateOf(r)]);
+  const completed = past.filter(trained);
   // A day still in progress today shouldn't count as missed
-  const settled = past.filter((r) => r.completed || scheduleDateOf(r) < todayKey);
+  const settled = past.filter((r) => trained(r) || scheduleDateOf(r) < todayKey);
 
   const d30 = new Date(today);
   d30.setDate(d30.getDate() - 30);
   const key30 = toKey(d30);
   const last30 = settled.filter((r) => scheduleDateOf(r) > key30);
-  const last30Done = last30.filter((r) => r.completed).length;
+  const last30Done = last30.filter(trained).length;
 
   // Streak: consecutive scheduled workouts completed, newest first (rest days don't break it)
   const sorted = [...settled].sort((a, b) => (scheduleDateOf(a) < scheduleDateOf(b) ? 1 : -1));
   let streak = 0;
   for (const r of sorted) {
-    if (r.completed) streak++;
+    if (trained(r)) streak++;
     else break;
   }
 
@@ -148,7 +151,7 @@ export const getConsistencyStats = (schedule, today = new Date()) => {
 };
 
 /** The 7 days of the week containing `today`, with schedule status for each. */
-export const getWeekStrip = (schedule, workouts, today = new Date()) => {
+export const getWeekStrip = (schedule, workouts, today = new Date(), sessions = {}) => {
   const monday = new Date(today);
   const day = monday.getDay();
   monday.setDate(monday.getDate() - (day === 0 ? 6 : day - 1));
@@ -161,8 +164,9 @@ export const getWeekStrip = (schedule, workouts, today = new Date()) => {
     const workout = dayWorkout(row, workouts);
     let status = "rest";
     if (workout) {
-      if (row.completed) status = "done";
-      else if (key < todayKey) status = "missed";
+      const sets = sessionSets(sessions[key]);
+      if (row.completed) status = sets.done < sets.total ? "partial" : "done"; // marked done with sets left
+      else if (key < todayKey) status = isTrained(row, sessions[key]) ? "partial" : "missed"; // some sets done, never finished
       else if (key === todayKey) status = "today";
       else status = "planned";
     }
@@ -270,8 +274,11 @@ export const workoutDurationMinutes = (row, startedAt = row?.started_at) => {
   return Number.isFinite(m) && m >= 1 && m <= 360 ? Math.round(m) : null;
 };
 
+/** Minutes trained on a day: Start -> Finish, or up to the last set when it was never finished. */
+export const trainedMinutes = (row, startedAt, session) => (row?.completed ? workoutDurationMinutes(row, startedAt) : sessionMinutes(session));
+
 /** Time training in a range: { total, count, average, longest } in minutes. */
-export const timeTrainingStats = ({ schedule = {}, startedAtFor = () => null, range = "all", today = new Date() }) => {
+export const timeTrainingStats = ({ schedule = {}, sessions = {}, startedAtFor = () => null, range = "all", today = new Date() }) => {
   const days = SET_RANGES.find(([k]) => k === range)?.[2] ?? null;
   const todayKey = toKey(today);
   let fromKey = null;
@@ -285,7 +292,7 @@ export const timeTrainingStats = ({ schedule = {}, startedAtFor = () => null, ra
   let longest = 0;
   for (const [key, row] of Object.entries(schedule)) {
     if (key > todayKey || (fromKey && key < fromKey)) continue;
-    const m = workoutDurationMinutes(row, row?.started_at || startedAtFor(key));
+    const m = trainedMinutes(row, row?.started_at || startedAtFor(key), sessions[key]);
     if (!m) continue;
     total += m;
     count += 1;
@@ -302,7 +309,7 @@ export const SET_RANGES = [
 ];
 
 /**
- * Count completed sets per exercise category across completed workouts.
+ * Count completed sets per exercise category, whether or not the workout was finished.
  * A workout's saved session (what was actually ticked off) is used when there is
  * one; workouts finished before sessions were saved are counted from their
  * workout plan instead (reported as `estimated`).
@@ -341,8 +348,8 @@ export const countSetsByCategory = ({ schedule, sessions = {}, workouts = [], ex
   const keep = (kind) => includeWarmups || kind !== "warmup";
 
   for (const row of Object.values(schedule || {})) {
-    if (!row?.completed || !isWorkoutDay(row)) continue;
     const key = scheduleDateOf(row);
+    if (!isWorkoutDay(row) || !isTrained(row, sessions[key])) continue;
     if (!key || key > todayKey || (fromKey && key < fromKey)) continue;
     const session = sessions[key];
     if (session && Array.isArray(session.performed)) {

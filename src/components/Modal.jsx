@@ -9,6 +9,8 @@ const Modal = ({
   message,
   confirmText = "Confirm",
   cancelText = "Cancel",
+  extraText, // A second choice, between confirm and cancel
+  onExtra,
   variant = "primary", // "primary" or "danger"
   danger = false,
   children, // Allow custom content
@@ -26,6 +28,9 @@ const Modal = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || undefined}
         className="card max-w-md w-full p-6 text-center max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
@@ -44,6 +49,11 @@ const Modal = ({
           >
             {confirmText}
           </button>
+          {extraText && (
+            <button onClick={onExtra} disabled={confirmDisabled} className="btn btn-secondary">
+              {extraText}
+            </button>
+          )}
           {cancelText && (
             <button onClick={onClose} className="btn btn-secondary">
               {cancelText}

@@ -102,9 +102,14 @@ let schema = { missingTables: [], missingColumns: {}, noUserDateConstraint: fals
  *                   column, rest_timer may not be "medium")
  * on = "pre005"  -> 001-004 applied, 005 not yet (no insert/update policies
  *                   on lift_history: inserts are refused, updates match 0 rows)
+ * on = "pre013"  -> 001-012 applied, 013 not yet (variation weights aren't logged)
  * on = false     -> fully migrated
  */
 export const simulateLegacySchema = (on = true) => {
+  if (on === "pre013") {
+    schema = { missingTables: [], missingColumns: {}, noUserDateConstraint: false, noPlanHistory: true };
+    return;
+  }
   if (on === "pre005") {
     schema = { missingTables: [], missingColumns: {}, noUserDateConstraint: false, noHistoryWrites: true };
     return;
@@ -171,6 +176,14 @@ const afterExerciseWrite = (row, prev) => {
         recorded_at: new Date().toISOString(),
       });
     }
+  }
+  if (schema.noPlanHistory) return;
+  // Migration 013: each variation's own weight
+  const before = prev?.set_overrides?._vdata || {};
+  for (const [id, d] of Object.entries(row.set_overrides?._vdata || {})) {
+    const value = num(d?.weight);
+    if (!(value > 0) || num(before[id]?.weight) === value) continue;
+    db.tables.lift_history.push({ id: uuid(), user_id: row.user_id, exercise_id: row.id, field: `plan:${id}`, value, recorded_at: new Date().toISOString() });
   }
 };
 

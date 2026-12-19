@@ -65,7 +65,7 @@ describe("home page", () => {
     expect(within(progress).queryByText(/Bench \+ Squat \+ Deadlift/)).toBeNull();
     expect(within(progress).getByRole("link", { name: /^Bench: .*See its progress/ }).getAttribute("href")).toBe("/stats?exercise=b");
     fireEvent.click(within(progress).getByRole("link", { name: /^Bench: / }));
-    expect((await screen.findByRole("combobox", { name: "Choose exercise" }, { timeout: 4000 })).value).toBe("b");
+    expect((await screen.findByRole("combobox", { name: "Choose exercise" }, { timeout: 4000 })).value).toBe("Bench Press");
   });
 
   it("the week view says Resume once today's workout is under way", async () => {

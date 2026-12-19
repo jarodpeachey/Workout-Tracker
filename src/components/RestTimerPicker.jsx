@@ -24,7 +24,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
                 role="radio"
                 aria-checked={on}
                 onClick={() => onChange(key)}
-                className={`rounded-md py-1.5 text-sm leading-tight ${on ? "text-on-accent font-semibold" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+                className={`rounded-btn py-1.5 text-sm leading-tight ${on ? "text-on-accent font-semibold" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
                 style={on ? { background: "var(--brand-gradient)" } : undefined}
               >
                 {REST_TIMERS[key].label}
@@ -55,7 +55,7 @@ const RestTimerPicker = ({ exercise, value, onChange, compact = false }) => {
               role="radio"
               aria-checked={current === key}
               onClick={() => onChange(key)}
-              className={`rounded-md border px-2 py-2 text-left ${current === key ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
+              className={`rounded-btn border px-2 py-2 text-left ${current === key ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
             >
               <span className="font-semibold text-sm block">
                 {t.label} · {fmt(secs[key])}

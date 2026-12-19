@@ -25,7 +25,7 @@ const WorkoutPicker = ({ open, onClose, date, currentId, custom = false, started
       type="button"
       onClick={onClick}
       aria-pressed={selected === id}
-      className={`w-full flex items-center justify-between px-3 py-3 rounded-md border text-left ${
+      className={`w-full flex items-center justify-between px-3 py-3 rounded-btn border text-left ${
         selected === id ? "border-primary bg-primary/5" : "border-gray hover:bg-gray-light"
       }`}
     >

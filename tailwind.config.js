@@ -72,6 +72,7 @@ export default {
       },
       borderRadius: {
         none: "0",
+        btn: "var(--radius-btn, 6px)", // every button
         sm: "var(--radius-sm, 4px)",
         md: "var(--radius-md, 6px)",
         lg: "var(--radius-lg, 10px)",

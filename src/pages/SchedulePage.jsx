@@ -113,7 +113,7 @@ const SchedulePage = () => {
                 }
                 setView(v);
               }}
-              className={`px-4 py-1.5 rounded text-sm capitalize ${view === v ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+              className={`px-4 py-1.5 rounded-btn text-sm capitalize ${view === v ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
             >
               {v === "daily" ? "Day" : "Week"}
             </button>
@@ -125,7 +125,7 @@ const SchedulePage = () => {
         {view === "weekly" ? (
           <>
             <div className="flex justify-between items-center mb-4">
-              <button onClick={() => changeWeek(-1)} disabled={weekOffset <= MIN_OFFSET} aria-label="Previous week" className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light">
+              <button onClick={() => changeWeek(-1)} disabled={weekOffset <= MIN_OFFSET} aria-label="Previous week" className="btn btn-sm btn-secondary !px-3 disabled:opacity-30">
                 <ChevronLeft className="w-5 h-5" />
               </button>
               <div className="text-center">
@@ -136,7 +136,7 @@ const SchedulePage = () => {
                   </button>
                 )}
               </div>
-              <button onClick={() => changeWeek(1)} disabled={weekOffset >= MAX_OFFSET} aria-label="Next week" className="p-2 rounded-md border border-gray disabled:opacity-30 hover:bg-gray-light">
+              <button onClick={() => changeWeek(1)} disabled={weekOffset >= MAX_OFFSET} aria-label="Next week" className="btn btn-sm btn-secondary !px-3 disabled:opacity-30">
                 <ChevronRight className="w-5 h-5" />
               </button>
             </div>

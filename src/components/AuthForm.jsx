@@ -93,7 +93,7 @@ const AuthForm = () => {
                     ["signin", "Sign in"],
                     ["signup", "Create account"],
                   ].map(([m, label]) => (
-                    <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`py-2 rounded text-sm font-medium ${mode === m ? "text-on-accent shadow-md" : "text-gray-dark hover:text-black"}`}
+                    <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`py-2 rounded-btn text-sm font-medium ${mode === m ? "text-on-accent shadow-md" : "text-gray-dark hover:text-black"}`}
                       style={mode === m ? { background: "var(--brand-gradient)" } : undefined}>
                       {label}
                     </button>

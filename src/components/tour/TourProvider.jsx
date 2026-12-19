@@ -280,7 +280,7 @@ const TourLayer = ({ step, index, total, rect, helpers, onNext, onGo, onSkip }) 
             {step.section ? `${step.section} · ` : ""}
             {index + 1} of {total}
           </p>
-          <button type="button" onClick={onSkip} aria-label="Close guide" className="p-1 -mr-1 -mt-1 rounded hover:bg-gray-light text-gray-dark">
+          <button type="button" onClick={onSkip} aria-label="Close guide" className="p-1 -mr-1 -mt-1 rounded-btn hover:bg-gray-light text-gray-dark">
             <X className="w-4 h-4" />
           </button>
         </div>

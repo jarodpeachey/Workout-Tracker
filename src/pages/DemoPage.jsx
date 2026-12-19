@@ -9,6 +9,7 @@ import { withDefaults } from "../lib/settings";
 import { getDateKey } from "../utils/timezoneUtils";
 import { usePageMeta } from "../lib/seo";
 import { dayWorkout } from "../lib/dayWorkout";
+import { timerState, shiftedStart } from "../lib/workoutTimer";
 
 /*
  * Public demo: the REAL day view (DailyCalendar, rest timer, plate
@@ -48,6 +49,8 @@ const DemoPage = () => {
   const [schedule, setSchedule] = useState(() => ({ [todayKey]: { id: todayKey, date: todayKey, workout_id: WORKOUT_ID, completed: false, deload: false } }));
   const [run, setRun] = useState(0); // bump to reset the day view
   const [startedAt, setStartedAt] = useState(null);
+  const [clock, setClock] = useState({}); // { pausedAt, activityAt }
+  const [sessions, setSessions] = useState({});
 
   const saveSchedule = useCallback(
     async (key, workoutId, patch = {}) => {
@@ -76,7 +79,8 @@ const DemoPage = () => {
       getPlan: (exercise, { workout = null, deload = false } = {}) =>
         getPlanFor(exercise, { workout, customFormats: [], rounding: settings.rounding, deload, deloadPct: settings.deloadPct, testConfig: settings.oneRMTest, defaultWarmups: settings.defaultWarmups, warmupScheme: settings.warmupScheme }),
       saveSchedule,
-      saveSession: async () => {},
+      sessions,
+      saveSession: async (key, workout, performed) => setSessions((s) => ({ ...s, [key]: { workout_id: workout?.id, performed } })),
       setDeload: async (key, deload) => setSchedule((s) => ({ ...s, [key]: { ...s[key], deload } })),
       setScheduleWorkout: async (key, workoutId) => setSchedule((s) => ({ ...s, [key]: { ...(s[key] || { id: key, date: key }), workout_id: workoutId, completed: false } })),
       updateExerciseFields: async (id, patch) => {
@@ -91,6 +95,15 @@ const DemoPage = () => {
       },
       deleteExercise: async (id) => setExercises((list) => list.filter((e) => e.id !== id)),
       startedAtFor: () => startedAt,
+      timerFor: () => timerState(startedAt, clock),
+      pauseWorkout: () => setClock({ pausedAt: Date.now() }),
+      resumeWorkout: async () => {
+        const timer = timerState(startedAt, clock);
+        if (!timer.pausedAt) return;
+        setStartedAt(shiftedStart(timer));
+        setClock({ activityAt: Date.now() });
+      },
+      noteSetDone: () => setClock({ activityAt: Date.now() }),
       markWorkoutStarted: async () => setStartedAt((s) => s || new Date().toISOString()),
       schemaStatus: { formats: true, settings: true, schedulesPerUser: true },
       updateSettings: async (patch) => {
@@ -98,7 +111,7 @@ const DemoPage = () => {
         return true;
       },
     }),
-    [exercises, schedule, settings, saveSchedule, startedAt]
+    [exercises, schedule, settings, saveSchedule, startedAt, clock, sessions]
   );
 
   const reset = () => {
@@ -112,6 +125,8 @@ const DemoPage = () => {
     setExercises(startingExercises());
     setSettings(withDefaults({}));
     setStartedAt(null);
+    setClock({});
+    setSessions({});
     setSchedule({ [todayKey]: { id: todayKey, date: todayKey, workout_id: WORKOUT_ID, completed: false, deload: false } });
     setRun((n) => n + 1);
   };

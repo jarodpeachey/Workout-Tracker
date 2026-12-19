@@ -25,7 +25,7 @@ const readJSON = (k, fallback) => {
  * Re-reads on every route change and every 30 seconds.
  */
 export const useActiveWorkout = () => {
-  const { schedule, workouts, exercises, findEntry, profileData, getPlan, startedAtFor, settings } = useWorkout();
+  const { schedule, workouts, exercises, findEntry, profileData, getPlan, timerFor, settings } = useWorkout();
   const location = useLocation();
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -41,7 +41,7 @@ export const useActiveWorkout = () => {
     if (!workout) return null;
     const storageKey = `workout-${key}-${workout.id}`;
     const done = readJSON(storageKey, {});
-    const startedAt = startedAtFor?.(key);
+    const { startedAt = null, pausedAt = null, auto = false } = timerFor?.(key) || {};
     if (!startedAt && !Object.values(done).some(Boolean)) return null;
 
     // Same order as the day view (a saved reorder, else the workout's)
@@ -64,10 +64,10 @@ export const useActiveWorkout = () => {
         else if (!next) next = { exercise: set.memberExercise || exercise, set, i };
       });
     }
-    const minutes = startedAt ? Math.max(0, Math.round((Date.now() - new Date(startedAt).getTime()) / 60000)) : null;
-    return { key, workout, total, doneCount, next, minutes, startedAt, settings };
+    const minutes = startedAt ? Math.max(0, Math.round(((pausedAt ?? Date.now()) - new Date(startedAt).getTime()) / 60000)) : null;
+    return { key, workout, total, doneCount, next, minutes, startedAt, pausedAt, autoPaused: auto, settings };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schedule, workouts, exercises, findEntry, getPlan, startedAtFor, profileData?.timezone, location.pathname, tick]);
+  }, [schedule, workouts, exercises, findEntry, getPlan, timerFor, profileData?.timezone, location.pathname, tick]);
 };
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -99,7 +99,7 @@ const RestRow = ({ rest, buzz }) => {
         <Timer className="w-4 h-4 text-on-accent/80 shrink-0" aria-hidden />
         <span className="text-[11px] uppercase tracking-[0.14em] text-on-accent/80">{label}</span>
         <span className={`ml-auto font-mono tabular-nums text-base ${done ? "font-semibold" : ""}`}>{done ? "Go" : clock(left)}</span>
-        <button type="button" onClick={() => setRest(null)} aria-label="Dismiss rest timer" className="p-1 -mr-1 rounded-full hover:bg-on-accent/15 text-on-accent/80">
+        <button type="button" onClick={() => setRest(null)} aria-label="Dismiss rest timer" className="p-1 -mr-1 rounded-btn hover:bg-on-accent/15 text-on-accent/80">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -110,14 +110,14 @@ const RestRow = ({ rest, buzz }) => {
   );
 };
 
-/** Workout clock: time since Start, every second. */
-const WorkoutClock = ({ since }) => {
+/** Workout clock: time since Start, every second (stopped at `until` while paused). */
+const WorkoutClock = ({ since, until }) => {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  return <span className="font-mono tabular-nums">{clockSince(since, now)}</span>;
+  return <span className="font-mono tabular-nums">{clockSince(since, until ?? now)}</span>;
 };
 
 const elapsed = (m) => (m === null ? null : m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`);
@@ -138,7 +138,7 @@ const ActiveWorkoutBar = ({ active }) => {
   const shown = useWorkoutBarShown(active);
   const rest = useRest();
   if (!shown) return null;
-  const { workout, doneCount, total, next, minutes, startedAt, settings } = active;
+  const { workout, doneCount, total, next, minutes, startedAt, pausedAt, settings } = active;
   const nextText = next
     ? `${next.exercise.name} · ${next.set.weight !== null && next.set.weight !== undefined ? formatWeight(next.set.weight, settings) : "Bodyweight"}${next.set.reps ? ` × ${next.set.reps}` : ""}`
     : "All sets done: finish your workout";
@@ -150,11 +150,11 @@ const ActiveWorkoutBar = ({ active }) => {
           type="button"
           onClick={() => navigate("/schedule?view=daily")}
           className="min-w-0 flex-1 flex items-center gap-3 text-left"
-          aria-label={`Workout in progress: ${workout.name}, ${doneCount} of ${total} sets${minutes !== null ? `, ${elapsed(minutes)}` : ""}. Next: ${nextText}. Open workout`}
+          aria-label={`Workout ${pausedAt ? "paused" : "in progress"}: ${workout.name}, ${doneCount} of ${total} sets${minutes !== null ? `, ${elapsed(minutes)}` : ""}. Next: ${nextText}. Open workout`}
         >
           <span className="relative flex w-2.5 h-2.5 shrink-0" aria-hidden>
-            <span className="absolute inset-0 rounded-full bg-on-accent opacity-60 animate-ping" />
-            <span className="relative w-2.5 h-2.5 rounded-full bg-on-accent" />
+            {!pausedAt && <span className="absolute inset-0 rounded-full bg-on-accent opacity-60 animate-ping" />}
+            <span className={`relative w-2.5 h-2.5 rounded-full bg-on-accent ${pausedAt ? "opacity-60" : ""}`} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold truncate">
@@ -164,11 +164,11 @@ const ActiveWorkoutBar = ({ active }) => {
                 · {doneCount}/{total} sets
               </span>
             </span>
-            <span className="block text-xs text-on-accent/80 truncate">Next: {nextText}</span>
+            <span className="block text-xs text-on-accent/80 truncate">{pausedAt ? "Paused" : `Next: ${nextText}`}</span>
           </span>
           {startedAt && (
             <span className="shrink-0 text-base font-semibold" aria-hidden>
-              <WorkoutClock since={startedAt} />
+              <WorkoutClock since={startedAt} until={pausedAt} />
             </span>
           )}
         </button>

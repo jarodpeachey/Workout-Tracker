@@ -1,6 +1,17 @@
 import React, { useMemo, useState } from "react";
-import { CATEGORIES, SUBCATEGORIES } from "../lib/exerciseLibrary";
-import { SET_RANGES } from "../lib/stats";
+import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles } from "../lib/exerciseLibrary";
+import { SET_RANGES, countSetsByCategory } from "../lib/stats";
+import { useWorkout } from "../context/WorkoutContext";
+import { RangePicker } from "./progress/ProgressParts";
+
+/** Completed sets per muscle group in a range: the data for this chart. */
+export const useSetsByCategory = (range, includeWarmups = false) => {
+  const { schedule, sessions, workouts, exercises, cycles, getPlan } = useWorkout();
+  return useMemo(
+    () => countSetsByCategory({ schedule, sessions, workouts, exercises, cycles, getPlan, categoryOf: getExerciseCategory, musclesOf: getExerciseMuscles, range, includeWarmups }),
+    [schedule, sessions, workouts, exercises, cycles, getPlan, range, includeWarmups]
+  );
+};
 
 /**
  * Completed sets per muscle group, as a donut + ranked list.
@@ -11,7 +22,7 @@ import { SET_RANGES } from "../lib/stats";
  * nor texture is ever the only cue.
  */
 const ORDER = [...CATEGORIES, "Other"];
-const colorOf = (cat) => {
+export const colorOf = (cat) => {
   const i = CATEGORIES.indexOf(cat);
   return i >= 0 ? `var(--cat-${i + 1})` : "var(--cat-other)";
 };
@@ -114,23 +125,10 @@ const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarm
     <section className="card" aria-labelledby="sets-by-cat">
       <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
         <div>
-          <h3 id="sets-by-cat">Sets by muscle group</h3>
-          <p className="text-sm text-gray-dark">Completed sets in finished workouts · {rangeLabel}</p>
+          <h3 id="sets-by-cat">Completed sets</h3>
+          <p className="text-sm text-gray-dark">{rangeLabel}</p>
         </div>
-        <div className="flex rounded-md border border-gray bg-white p-1" role="radiogroup" aria-label="Time range">
-          {SET_RANGES.map(([key, label]) => (
-            <button
-              key={key}
-              role="radio"
-              aria-checked={range === key}
-              onClick={() => onRange(key)}
-              className={`px-3 py-1 text-sm rounded ${range === key ? "text-on-accent font-semibold" : "text-gray-dark hover:text-black"}`}
-              style={range === key ? { background: "var(--brand-gradient)" } : undefined}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <RangePicker range={range} onRange={onRange} />
       </div>
 
       <label className="flex items-center gap-2 text-sm text-gray-dark cursor-pointer w-fit mb-4">

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 /**
  * Single-series line chart over time with crosshair + tooltip.
@@ -6,11 +6,27 @@ import React, { useState } from "react";
  * card title names it.
  */
 const HistoryChart = ({ points, format = (v) => v, color = "rgb(var(--c-primary))", height = 200, label = "History" }) => {
-  const [hover, setHover] = useState(null);
+  const [hovered, setHover] = useState(null);
+  // Switching to a shorter line can leave the readout past its end
+  const hover = hovered !== null && hovered < (points?.length || 0) ? hovered : null;
+  // Drawn at its real width, so labels keep their size on a phone
+  const box = useRef(null);
+  const [width, setWidth] = useState(600);
+  const drawn = points?.length > 1;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const measure = () => el.clientWidth && setWidth(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [drawn]);
   if (!points?.length) return <p className="text-sm text-gray-dark">No history yet.</p>;
   if (points.length === 1) return <p className="text-sm text-gray-dark">One entry so far ({format(points[0].value)}).</p>;
 
-  const W = 600;
+  const W = width;
   const H = height;
   const pad = { l: 44, r: 12, t: 12, b: 26 };
   const times = points.map((p) => new Date(p.at).getTime());
@@ -45,10 +61,10 @@ const HistoryChart = ({ points, format = (v) => v, color = "rgb(var(--c-primary)
   };
 
   return (
-    <div className="relative">
+    <div className="relative" ref={box}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto touch-none"
+        className="w-full h-auto touch-pan-y"
         role="img"
         aria-label={`${label}: from ${format(values[0])} on ${fmtDate(times[0])} to ${format(values[values.length - 1])} on ${fmtDate(times[times.length - 1])}`}
         onMouseMove={onMove}

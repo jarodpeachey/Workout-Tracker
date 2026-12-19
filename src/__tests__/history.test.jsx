@@ -135,8 +135,8 @@ describe.skipIf(!hasSeed)("1RM history page", () => {
 
 describe.skipIf(!hasSeed)("sets by muscle group (Progress page)", () => {
   it("shows a breakdown that follows the time range, with names, counts and shares", async () => {
-    renderAt("/stats");
-    const card = (await screen.findByRole("heading", { name: "Sets by muscle group" }, { timeout: 4000 })).closest("section");
+    renderAt("/stats/sets");
+    const card = (await screen.findByRole("heading", { name: "Completed sets" }, { timeout: 4000 })).closest("section");
     const range = within(card).getByRole("radiogroup", { name: "Time range" });
     expect(within(range).getByRole("radio", { name: "Month" }).getAttribute("aria-checked")).toBe("true");
 

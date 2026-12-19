@@ -132,7 +132,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                       <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider rounded-full px-1.5 py-0.5 border border-primary bg-primary/10 text-primary inline-flex items-center gap-1">
                         <Repeat className="w-3 h-3" /> Cycle
                       </span>
-                      <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded hover:bg-gray-light text-danger">
+                      <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded-btn hover:bg-gray-light text-danger">
                         <X className="w-4 h-4" />
                       </button>
                     </div>
@@ -182,13 +182,13 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
                       aria-pressed={isTest}
                       aria-label={`1RM test for ${ex.name}`}
                       title={testable ? "Ramp up to a new max attempt for this exercise" : whyNoOneRMTest(override || own, ex)}
-                      className={`shrink-0 text-[10px] font-semibold uppercase tracking-wider rounded-full px-1.5 py-0.5 border inline-flex items-center gap-1 disabled:opacity-30 ${
+                      className={`shrink-0 text-[10px] font-semibold uppercase tracking-wider rounded-btn px-1.5 py-0.5 border inline-flex items-center gap-1 disabled:opacity-30 ${
                         isTest ? "border-primary bg-primary/10 text-primary" : "border-gray text-gray-dark hover:bg-gray-light"
                       }`}
                     >
                       <Target className="w-3 h-3" /> 1RM
                     </button>
-                    <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded hover:bg-gray-light text-danger">
+                    <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded-btn hover:bg-gray-light text-danger">
                       <X className="w-4 h-4" />
                     </button>
                   </div>

@@ -162,10 +162,10 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
       >
         <span className="text-[10px] uppercase tracking-[0.14em] text-gray-dark whitespace-nowrap">{tierLabel}</span>
         <span className={`font-mono text-lg tabular-nums ${done ? "text-success" : ""}`}>{done ? "Go" : fmt(remaining)}</span>
-        <button aria-label="Expand rest timer" onClick={() => setMinimized(false)} className="p-2 rounded-full hover:bg-gray-light">
+        <button aria-label="Expand rest timer" onClick={() => setMinimized(false)} className="p-2 rounded-btn hover:bg-gray-light">
           <Maximize2 className="w-4 h-4" />
         </button>
-        <button aria-label="Dismiss rest timer" onClick={skip} className="p-2 rounded-full hover:bg-gray-light">
+        <button aria-label="Dismiss rest timer" onClick={skip} className="p-2 rounded-btn hover:bg-gray-light">
           <X className="w-4 h-4" />
         </button>
       </div>,
@@ -191,7 +191,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
         <div className="px-5 pt-4 pb-4 short:border-r short:border-gray-light short:flex short:flex-col short:justify-center">
           <div className="flex items-center justify-between -mr-2">
             <span className="text-[11px] uppercase tracking-[0.18em] text-gray-dark">{tierLabel}</span>
-            <button aria-label="Minimize rest timer" onClick={() => setMinimized(true)} className="p-2 rounded-full hover:bg-gray-light text-gray-dark">
+            <button aria-label="Minimize rest timer" onClick={() => setMinimized(true)} className="p-2 rounded-btn hover:bg-gray-light text-gray-dark">
               <Minimize2 className="w-4 h-4" />
             </button>
           </div>
@@ -226,10 +226,10 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
               </div>
             </div>
             <div className="flex-1 grid gap-2 short:grid-cols-2 short:w-full">
-              <button onClick={() => adjust(15)} className="btn btn-secondary control-lg w-full text-sm" aria-label="15 seconds more">
+              <button onClick={() => adjust(15)} className="btn btn-secondary w-full" aria-label="15 seconds more">
                 +15s
               </button>
-              <button onClick={() => adjust(-15)} className="btn btn-secondary control-lg w-full text-sm" aria-label="15 seconds less">
+              <button onClick={() => adjust(-15)} className="btn btn-secondary w-full" aria-label="15 seconds less">
                 −15s
               </button>
             </div>
@@ -258,7 +258,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
                 <button
                   type="button"
                   onClick={() => onShowPlates(next.weight)}
-                  className="mt-3 text-xs rounded-full border border-gray px-3 py-1.5 hover:bg-gray-light inline-flex items-center gap-1.5"
+                  className="btn btn-sm btn-secondary mt-3 inline-flex items-center gap-1.5"
                 >
                   <Weight className="w-3.5 h-3.5" /> View plates
                 </button>
@@ -267,7 +267,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
           ) : (
             <p className="flex-1 text-sm text-gray-dark">Catch your breath.</p>
           )}
-          <button onClick={skip} className="btn control-lg w-full rounded-xl mt-4 flex items-center justify-center gap-1.5">
+          <button onClick={skip} className="btn w-full mt-4 flex items-center justify-center gap-1.5">
             <SkipForward className="w-4 h-4" /> {done ? "Close" : "Skip rest"}
           </button>
         </div>

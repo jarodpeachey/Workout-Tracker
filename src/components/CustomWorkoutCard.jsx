@@ -52,13 +52,13 @@ const CustomWorkoutCard = ({ workout }) => {
           </p>
         </div>
         <div className="flex gap-1">
-          <button onClick={() => setEditing(true)} aria-label={`Edit ${workout.name}`} className="p-2 rounded-md hover:bg-gray-light">
+          <button onClick={() => setEditing(true)} aria-label={`Edit ${workout.name}`} className="p-2 rounded-btn hover:bg-gray-light">
             <Pencil className="w-4 h-4" />
           </button>
-          <button onClick={duplicate} aria-label={`Duplicate ${workout.name}`} className="p-2 rounded-md hover:bg-gray-light">
+          <button onClick={duplicate} aria-label={`Duplicate ${workout.name}`} className="p-2 rounded-btn hover:bg-gray-light">
             <Copy className="w-4 h-4" />
           </button>
-          <button onClick={() => setShowDeleteModal(true)} aria-label={`Delete ${workout.name}`} className="p-2 rounded-md hover:bg-gray-light text-danger">
+          <button onClick={() => setShowDeleteModal(true)} aria-label={`Delete ${workout.name}`} className="p-2 rounded-btn hover:bg-gray-light text-danger">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>

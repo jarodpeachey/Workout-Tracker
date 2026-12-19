@@ -40,7 +40,7 @@ const Header = () => {
             onClick={() => setConfirmSignOut(true)}
             aria-label="Sign out"
             title="Sign out"
-            className="p-2 rounded-md hover:bg-gray-light flex items-center gap-1.5"
+            className="p-2 rounded-btn hover:bg-gray-light flex items-center gap-1.5"
           >
             <LogOut className="w-5 h-5" />
             <span className="hidden sm:inline text-sm">Sign out</span>

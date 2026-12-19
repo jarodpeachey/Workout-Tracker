@@ -28,7 +28,7 @@ const Sheet = ({ open, onClose, title, children, footer, wide = false }) => {
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-light">
           <h3 className="text-lg">{title}</h3>
-          <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 rounded-md hover:bg-gray-light">
+          <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 rounded-btn hover:bg-gray-light">
             <X className="w-5 h-5" />
           </button>
         </div>
