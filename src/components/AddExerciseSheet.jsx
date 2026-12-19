@@ -125,7 +125,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
                 role="tab"
                 aria-selected={category === c}
                 onClick={() => setCategory(c)}
-                className={`px-3 py-1 rounded-full text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
+                className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
               >
                 {c || "All"}
               </button>
@@ -135,7 +135,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
           {query.trim() && !exact && (
             <button
               onClick={() => startDraft(null, query.trim().replace(/\b\w/g, (m) => m.toUpperCase()))}
-              className="w-full flex items-center gap-3 px-3 py-3 rounded-md border-2 border-dashed border-primary text-left mb-2 hover:bg-primary/5"
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-btn border-2 border-dashed border-primary text-left mb-2 hover:bg-primary/5"
             >
               <Plus className="w-4 h-4 text-primary" />
               <span>
@@ -149,7 +149,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
               const added = isAlreadyAdded(item, exercises);
               return (
                 <li key={item.key}>
-                  <button onClick={() => startDraft(item)} data-tour={`lib-${item.name}`} className="w-full flex items-center justify-between gap-3 px-1 py-3 text-left hover:bg-gray-light rounded-md">
+                  <button onClick={() => startDraft(item)} data-tour={`lib-${item.name}`} className="w-full flex items-center justify-between gap-3 px-1 py-3 text-left hover:bg-gray-light rounded-btn">
                     <span>
                       <span className="font-medium">{item.name}</span>
                       <span className="block text-xs text-gray-dark">

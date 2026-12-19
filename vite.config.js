@@ -79,6 +79,7 @@ export default defineConfig(async ({ mode, command }) => ({
     },
   },
   test: {
+    testTimeout: 15000, // some run a whole workout
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.js'],

@@ -77,6 +77,11 @@ describe.skipIf(!hasSeed)("working out (real account)", () => {
     // A finished card can still be reopened
     fireEvent.click(within(squat).getByRole("button", { name: "Show sets for Squat" }));
     expect(within(squat).getAllByRole("checkbox").every((b) => b.checked)).toBe(true);
+    // Saved as they're checked off, without finishing (also: let it land before the next test's reset)
+    await waitFor(() => {
+      const saved = sandboxTable("workout_sessions").find((s) => s.id.endsWith("_2026-11-30"))?.performed.find((p) => p.name === "Squat");
+      expect(saved.sets.every((s) => s.done)).toBe(true);
+    });
   });
 
   it("Home opens the day; Start starts it and highlights the next set; checking it off starts the rest timer", async () => {

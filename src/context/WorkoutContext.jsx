@@ -20,6 +20,10 @@ import { getAccess } from "../lib/billing";
 import { byName } from "../lib/sort";
 import { resetPurchasesUser } from "../lib/iap";
 import { dayWorkout } from "../lib/dayWorkout";
+import { lastSetAt, sessionSets } from "../lib/session";
+import { timerState, shiftedStart, readTimer, writeTimer } from "../lib/workoutTimer";
+import { getDateKey } from "../utils/timezoneUtils";
+import { planWeightChanges, readDevicePlanHistory, saveDevicePlanHistory, mergePlanHistory } from "../lib/planHistory";
 import { sanitizeCycle, cycleEntry, getCyclePlan } from "../lib/cycles";
 import {
   cleanList,
@@ -95,6 +99,7 @@ export const WorkoutProvider = ({ children }) => {
   const [customFormats, setCustomFormats] = useState([]);
   const [cycles, setCycles] = useState([]);
   const [liftHistory, setLiftHistory] = useState([]);
+  const [sessions, setSessions] = useState({}); // date -> what was checked off that day (lib/session.js)
   const [subscription, setSubscription] = useState(null);
   const [schemaStatus, setSchemaStatus] = useState({
     formats: true,
@@ -213,7 +218,7 @@ export const WorkoutProvider = ({ children }) => {
 
       // Load everything before rendering, so workouts never flash their
       // default format before custom formats arrive.
-      const [exRes, wkRes, schedRes, formatsRows, historyRows, subRows, cycleRows] = await Promise.all([
+      const [exRes, wkRes, schedRes, formatsRows, historyRows, subRows, cycleRows, sessionRows] = await Promise.all([
         supabase.from("exercises").select("*").eq("user_id", uid),
         supabase.from("workouts").select("*").eq("user_id", uid),
         supabase.from("schedules").select("*").eq("user_id", uid),
@@ -221,6 +226,7 @@ export const WorkoutProvider = ({ children }) => {
         loadOptional("lift_history", supabase.from("lift_history").select("*").eq("user_id", uid), "history"),
         loadOptional("subscriptions", supabase.from("subscriptions").select("*").eq("user_id", uid), "subscriptions"),
         loadOptional("cycles", supabase.from("cycles").select("*").eq("user_id", uid), "cycles"),
+        loadOptional("workout_sessions", supabase.from("workout_sessions").select("*").eq("user_id", uid), "sessions"),
       ]);
       if (exRes.error || wkRes.error || schedRes.error) throw exRes.error || wkRes.error || schedRes.error;
 
@@ -254,10 +260,12 @@ export const WorkoutProvider = ({ children }) => {
       }
       setCustomFormats(cleanList(formatsRows, sanitizeFormatRow).map(normalizeFormat));
       setCycles(cleanList(cycleRows, sanitizeCycle));
-      setLiftHistory(cleanList(historyRows, sanitizeHistory));
+      setLiftHistory(cleanList(mergePlanHistory(historyRows || [], readDevicePlanHistory(uid)), sanitizeHistory));
       setSubscription(subRows[0] || null);
       setExercises(exRows);
       setWorkouts(wkRows);
+      // Session ids are <user>_<date>
+      setSessions(Object.fromEntries((sessionRows || []).map((r) => [String(r.id).split("_").pop(), r])));
       setSchedule(schedObj);
       setExercisesLoading(false);
       setWorkoutsLoading(false);
@@ -281,6 +289,7 @@ export const WorkoutProvider = ({ children }) => {
       setExercises([]);
       setWorkouts([]);
       setSchedule({});
+      setSessions({});
       setCustomFormats([]);
       setLiftHistory([]);
       setSubscription(null);
@@ -348,6 +357,11 @@ export const WorkoutProvider = ({ children }) => {
         value,
         recorded_at: new Date().toISOString(),
       });
+    }
+    // Variations keep their weight in set_overrides
+    if ("set_overrides" in patch) {
+      const plans = planWeightChanges(exercise?.set_overrides, patch.set_overrides, { exerciseId: exercise.id, userId });
+      entries.push(...saveDevicePlanHistory(userId, plans, liftHistory));
     }
     if (entries.length) setLiftHistory((h) => [...h, ...entries]);
   };
@@ -438,7 +452,6 @@ export const WorkoutProvider = ({ children }) => {
     for (const f of Object.keys(parsed)) if (NUMERIC_FIELDS.has(f)) parsed[f] = toNumber(parsed[f]);
     const before = exercisesRef.current.find((e) => e.id === id);
     setExercises((prev) => prev.map((e) => (e.id === id ? sanitizeExercise({ ...e, ...parsed }) : e)));
-    recordHistoryLocally(before || { id }, parsed);
     const { error } = await writeRow("exercises", { id, payload: parsed });
     if (error) {
       console.error("updateExercise", error);
@@ -446,6 +459,7 @@ export const WorkoutProvider = ({ children }) => {
       if (before) setExercises((prev) => prev.map((e) => (e.id === id ? before : e)));
       return false;
     }
+    recordHistoryLocally(before || { id }, parsed);
     if (!silent) toast.success("Exercise updated");
     return true;
   };
@@ -458,7 +472,7 @@ export const WorkoutProvider = ({ children }) => {
   // ---------------------------------------------------------------------------
   const refreshHistory = async () => {
     const { data, error } = await supabase.from("lift_history").select("*").eq("user_id", requireUserId());
-    if (!error) setLiftHistory(cleanList(data || [], sanitizeHistory));
+    if (!error) setLiftHistory(cleanList(mergePlanHistory(data || [], readDevicePlanHistory(requireUserId())), sanitizeHistory));
   };
   const historyError = (error) => {
     console.error("liftHistory", error);
@@ -732,6 +746,7 @@ export const WorkoutProvider = ({ children }) => {
     const list = [...new Set(ids.map(String))];
     const prevRow = schedule[dateKey];
     const emptyDay = !list.length && !prevRow?.workout_id && !prevRow?.completed;
+    if (emptyDay) forgetTiming(dateKey);
     setSchedule((prev) => {
       const copy = { ...prev };
       if (emptyDay) delete copy[dateKey];
@@ -809,7 +824,11 @@ export const WorkoutProvider = ({ children }) => {
   const markWorkoutStarted = async (dateKey) => {
     const row = schedule[dateKey];
     if (!row || row.completed || startedAtFor(dateKey)) return;
-    const at = new Date().toISOString();
+    saveTimer(dateKey, null);
+    await saveStartedAt(dateKey, new Date().toISOString());
+  };
+
+  const saveStartedAt = async (dateKey, at) => {
     try {
       localStorage.setItem(startedKey(dateKey), at);
     } catch {
@@ -820,9 +839,71 @@ export const WorkoutProvider = ({ children }) => {
     const { error } = await supabase.from("schedules").update({ started_at: at }).match(scheduleMatch(dateKey));
     if (error) {
       if (isMissingSchemaError(error)) setSchemaStatus((st) => ({ ...st, startedAt: false }));
-      else console.error("markWorkoutStarted", error);
+      else console.error("saveStartedAt", error);
     }
   };
+
+  // Pausing (rules in lib/workoutTimer.js). Whether it's paused is kept on this device.
+  const [timers, setTimers] = useState({}); // date -> { pausedAt, activityAt }
+  const [timerTick, setTimerTick] = useState(0);
+  const [pauseSeen, setPauseSeen] = useState(null); // the pause whose "Workout paused" card was dealt with
+  const saveTimer = (dateKey, value) => {
+    writeTimer(dateKey, value);
+    setTimers((prev) => ({ ...prev, [dateKey]: value || {} }));
+  };
+  /** A day's workout timer: { startedAt, pausedAt, auto, idleAt }. */
+  const timerFor = useCallback(
+    (dateKey) => timerState(startedAtFor(dateKey), timers[dateKey] ?? readTimer(dateKey), lastSetAt(sessions[dateKey])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [startedAtFor, timers, sessions, timerTick]
+  );
+  const pauseWorkout = (dateKey) => {
+    const timer = timerFor(dateKey);
+    if (!timer.startedAt || timer.pausedAt) return;
+    const now = Date.now();
+    setPauseSeen(now); // you just did this: no card about it until you're back
+    saveTimer(dateKey, { pausedAt: now });
+  };
+  const resumeWorkout = async (dateKey) => {
+    const timer = timerFor(dateKey);
+    if (!timer.pausedAt) return;
+    saveTimer(dateKey, { activityAt: Date.now() });
+    await saveStartedAt(dateKey, shiftedStart(timer));
+  };
+  /** A set was checked off: the 15 minutes start over. */
+  const noteSetDone = (dateKey) => saveTimer(dateKey, { activityAt: Date.now() });
+  /** The day's workout was taken off: its clock goes too. */
+  const forgetTiming = (dateKey) => {
+    saveTimer(dateKey, null);
+    try {
+      localStorage.removeItem(startedKey(dateKey));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  // Re-check when today's timer is due to pause itself, and when the app comes back into view
+  const todayKey = getDateKey(new Date(), profileData?.timezone);
+  const idleAt = schedule[todayKey] && !schedule[todayKey].completed ? timerFor(todayKey).idleAt : null;
+  useEffect(() => {
+    if (!idleAt) return undefined;
+    const t = setTimeout(() => setTimerTick((n) => n + 1), Math.max(0, idleAt - Date.now()) + 50);
+    return () => clearTimeout(t);
+  }, [idleAt, timerTick]);
+  useEffect(() => {
+    let hiddenAt = null;
+    const onChange = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        return;
+      }
+      setTimerTick((n) => n + 1);
+      // Opened again after a while: mention a paused workout again
+      if (hiddenAt && Date.now() - hiddenAt > 60000) setPauseSeen(null);
+      hiddenAt = null;
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
 
   const setDeload = async (dateKey, deload) => {
     const before = schedule[dateKey];
@@ -849,10 +930,12 @@ export const WorkoutProvider = ({ children }) => {
         return copy;
       });
       writeLocalDayExercises(dateKey, []);
-      if (prevRow?.workout_id) {
+      forgetTiming(dateKey);
+      dropSession(dateKey);
+      if (prevRow) {
+        const k = `workout-${dateKey}-${prevRow.workout_id || "custom"}`;
         try {
-          localStorage.removeItem(`workout-${dateKey}-${prevRow.workout_id}`);
-          localStorage.removeItem(`workout-${dateKey}-${prevRow.workout_id}-1rm`);
+          [k, `${k}-times`, `${k}-1rm`].forEach((x) => localStorage.removeItem(x));
         } catch {
           /* ignore */
         }
@@ -865,6 +948,8 @@ export const WorkoutProvider = ({ children }) => {
       else if (!silent) toast.success(`Workout removed from ${label}`);
       return;
     }
+    // The sets saved so far belong to the workout it replaces
+    if (prevRow && !prevRow.completed && (prevRow.workout_id || null) !== workoutId) dropSession(dateKey);
     try {
       await upsertScheduleRow(dateKey, { workout_id: workoutId, completed: false, completed_at: null });
       if (!silent) toast.success(`Workout ${prevRow ? "updated" : "added"} on ${label}`);
@@ -876,7 +961,10 @@ export const WorkoutProvider = ({ children }) => {
 
   const clearSchedule = (dateKey) => setScheduleWorkout(dateKey, null);
 
-  /** Snapshot of what was lifted, saved when a day is completed (powers history). */
+  /**
+   * Snapshot of what was lifted, saved as each set is checked off and again at
+   * Finish (powers history and stats, finished or not). No sets done = no session.
+   */
   const saveSession = async (dateKey, workout, performed) => {
     if (!userId) return;
     const row = {
@@ -886,8 +974,36 @@ export const WorkoutProvider = ({ children }) => {
       date: new Date(`${dateKey}T12:00:00`).toISOString(),
       performed,
     };
-    const { error } = await supabase.from("workout_sessions").upsert([row], { onConflict: "id" });
-    if (error && !isMissingSchemaError(error)) console.error("saveSession", error);
+    if (!sessionSets(row).done) return dropSession(dateKey);
+    setSessions((prev) => ({ ...prev, [dateKey]: row }));
+    return writeSession(dateKey, row);
+  };
+
+  const dropSession = (dateKey) => {
+    if (!sessions[dateKey] && !sessionWrites.current[dateKey]) return undefined;
+    setSessions((prev) => {
+      const { [dateKey]: gone, ...rest } = prev;
+      return rest;
+    });
+    return writeSession(dateKey, null);
+  };
+
+  // One write at a time per day, always ending on the latest (sets can be checked off faster than they save)
+  const sessionWrites = useRef({});
+  const writeSession = (dateKey, row) => {
+    const queue = (sessionWrites.current[dateKey] ||= { running: null });
+    queue.next = { row };
+    queue.running ||= (async () => {
+      while (queue.next) {
+        const { row: value } = queue.next;
+        queue.next = null;
+        const table = supabase.from("workout_sessions");
+        const { error } = value ? await table.upsert([value], { onConflict: "id" }) : await table.delete().match({ id: `${userId}_${dateKey}`, user_id: userId });
+        if (error && !isMissingSchemaError(error)) console.error("saveSession", error);
+      }
+      queue.running = null;
+    })();
+    return queue.running;
   };
 
   // ---------------------------------------------------------------------------
@@ -1054,6 +1170,13 @@ export const WorkoutProvider = ({ children }) => {
         setScheduleWorkout,
         setDeload,
         startedAtFor,
+        timerFor,
+        pauseWorkout,
+        resumeWorkout,
+        noteSetDone,
+        pauseSeen,
+        setPauseSeen,
+        sessions,
         markWorkoutStarted,
         dayWorkoutFor,
         setDayExercises,

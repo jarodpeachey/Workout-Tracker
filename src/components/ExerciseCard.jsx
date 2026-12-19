@@ -257,7 +257,7 @@ const MusclePicker = ({ exercise }) => {
             type="button"
             aria-pressed={muscles.includes(m)}
             onClick={() => toggle(m)}
-            className={`rounded-full border px-3 py-1 text-sm ${muscles.includes(m) ? "chip-active font-semibold" : "border-gray text-gray-dark hover:bg-gray-light"}`}
+            className={`rounded-btn border px-3 py-1 text-sm ${muscles.includes(m) ? "chip-active font-semibold" : "border-gray text-gray-dark hover:bg-gray-light"}`}
           >
             {m}
           </button>
@@ -521,7 +521,7 @@ const VariationsPicker = ({ exercise, onAdd, onMadeDefault }) => {
                 disabled={isDefault}
                 aria-label={isDefault ? `${f?.name} is the default` : `Make ${f?.name || "this format"} the default`}
                 title={isDefault ? "Default format" : "Make default"}
-                className={`p-1 rounded-full ${isDefault ? "" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+                className={`p-1 rounded-btn ${isDefault ? "" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
               >
                 <Star className={`w-3.5 h-3.5 ${isDefault ? "fill-current" : ""}`} aria-hidden />
               </button>
@@ -533,7 +533,7 @@ const VariationsPicker = ({ exercise, onAdd, onMadeDefault }) => {
                   type="button"
                   onClick={() => setConfirming(id)}
                   aria-label={`Remove variation ${f?.name || id}`}
-                  className="p-1 rounded-full text-gray-dark hover:text-black hover:bg-gray-light"
+                  className="p-1 rounded-btn text-gray-dark hover:text-black hover:bg-gray-light"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -652,14 +652,14 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                         role="radio"
                         aria-checked={on}
                         onClick={() => setEditingId(String(f.id))}
-                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm ${on ? "chip-active font-semibold" : "border-gray text-gray-dark hover:bg-gray-light"}`}
+                        className={`inline-flex items-center gap-1 rounded-btn border px-3 py-1 text-sm ${on ? "chip-active font-semibold" : "border-gray text-gray-dark hover:bg-gray-light"}`}
                       >
                         {i === 0 && <Star className="w-3 h-3 fill-current" aria-label="Default" />}
                         {f.id === ONE_RM_TEST_FORMAT.id ? "1RM test days" : f.name}
                       </button>
                     );
                   })}
-                  <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-gray px-3 py-1 text-sm text-gray-dark hover:bg-gray-light">
+                  <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-btn border border-dashed border-gray px-3 py-1 text-sm text-gray-dark hover:bg-gray-light">
                     <Plus className="w-3.5 h-3.5" /> Add
                   </button>
                 </div>
@@ -677,7 +677,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                     role="tab"
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
-                    className={`py-1.5 rounded-md text-sm ${tab === key ? "bg-white shadow-sm font-semibold" : "text-gray-dark hover:text-black"}`}
+                    className={`py-1.5 rounded-btn text-sm ${tab === key ? "bg-white shadow-sm font-semibold" : "text-gray-dark hover:text-black"}`}
                   >
                     {label}
                   </button>
@@ -782,7 +782,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                       type="button"
                       onClick={() => setShowDeleteModal(true)}
                       aria-label={`Delete ${exercise.name}`}
-                      className="inline-flex items-center gap-2 text-sm text-danger rounded-md border border-danger/40 px-3 h-[var(--control-h)] sm:h-[var(--control-h-desktop)] hover:bg-danger/10"
+                      className="btn btn-sm btn-secondary"
                     >
                       <Trash2 className="w-4 h-4" /> Delete exercise
                     </button>

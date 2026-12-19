@@ -321,7 +321,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                   )}
                   <td className="py-1.5 pl-1 text-right">
                     {removable && (
-                      <button type="button" onClick={() => removeSet(i)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-full hover:bg-gray-light text-gray-dark align-middle">
+                      <button type="button" onClick={() => removeSet(i)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-btn hover:bg-gray-light text-gray-dark align-middle">
                         <X className="w-4 h-4" />
                       </button>
                     )}
@@ -378,7 +378,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                   )}
                   <td className="py-1.5 pl-1 text-right">
                     {workingLeft > 1 && (
-                      <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-full hover:bg-gray-light text-gray-dark align-middle">
+                      <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-btn hover:bg-gray-light text-gray-dark align-middle">
                         <X className="w-4 h-4" />
                       </button>
                     )}

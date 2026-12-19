@@ -43,7 +43,7 @@ const TokenRow = ({ token: t, draft, saved, onChange }) => {
           onClick={() => onChange(t.key, undefined)}
           disabled={!set}
           aria-label={`Reset ${t.label}`}
-          className="p-1.5 rounded-md hover:bg-gray-light text-gray-dark disabled:opacity-20"
+          className="p-1.5 rounded-btn hover:bg-gray-light text-gray-dark disabled:opacity-20"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>

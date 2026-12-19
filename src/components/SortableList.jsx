@@ -25,7 +25,7 @@ export const DragHandle = ({ label, disabled, handleRef, ...props }) => (
     aria-label={label}
     disabled={disabled}
     onClick={(e) => e.stopPropagation()}
-    className={`p-1.5 -ml-1.5 rounded shrink-0 touch-none ${disabled ? "opacity-25 cursor-default" : "text-gray-dark hover:bg-gray-light cursor-grab active:cursor-grabbing"}`}
+    className={`p-1.5 -ml-1.5 rounded-btn shrink-0 touch-none ${disabled ? "opacity-25 cursor-default" : "text-gray-dark hover:bg-gray-light cursor-grab active:cursor-grabbing"}`}
     {...props}
   >
     <GripVertical className="w-4 h-4" aria-hidden />

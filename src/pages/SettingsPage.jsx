@@ -80,7 +80,7 @@ const AccentSection = ({ design }) => {
   const swatch = (hex, name) => {
     const on = accent === hex;
     return (
-      <button key={name} type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={() => pick(hex)} className={`relative w-9 h-9 rounded-md border grid place-items-center ${on ? ring : "border-gray"}`} style={{ background: look(hex) }}>
+      <button key={name} type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={() => pick(hex)} className={`relative w-9 h-9 rounded-btn border grid place-items-center ${on ? ring : "border-gray"}`} style={{ background: look(hex) }}>
         {on && <Check className="w-4 h-4" style={{ color: "#fff", filter: "drop-shadow(0 0 2px rgb(0 0 0 / .6))" }} aria-hidden />}
       </button>
     );
@@ -130,7 +130,7 @@ const DesignSection = () => {
                   setDesign(id);
                   applyDesign(id);
                 }}
-                className={`relative rounded-lg border p-2 text-left transition ${on ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
+                className={`relative rounded-btn border p-2 text-left transition ${on ? "border-primary bg-primary/10" : "border-gray hover:bg-gray-light"}`}
               >
                 <span className="relative block h-12 rounded-md overflow-hidden" style={DESIGN_SWATCH[id]} aria-hidden>
                   {id === "retro" && (
@@ -255,10 +255,10 @@ export const FormatsSection = () => {
                   </p>
                 </div>
                 <div className="flex shrink-0">
-                  <button aria-label={`Edit ${f.name}`} onClick={() => setEditing(f)} className="p-2 hover:bg-gray-light rounded-md">
+                  <button aria-label={`Edit ${f.name}`} onClick={() => setEditing(f)} className="p-2 hover:bg-gray-light rounded-btn">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button aria-label={`Delete ${f.name}`} onClick={() => setDeleting(f)} className="p-2 hover:bg-gray-light rounded-md text-danger">
+                  <button aria-label={`Delete ${f.name}`} onClick={() => setDeleting(f)} className="p-2 hover:bg-gray-light rounded-btn text-danger">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -285,7 +285,7 @@ export const FormatsSection = () => {
                 aria-label={`Customize ${f.name}`}
                 title="Copy and customize"
                 onClick={() => setEditing({ ...f, template: true })}
-                className="p-2 hover:bg-gray-light rounded-md shrink-0"
+                className="p-2 hover:bg-gray-light rounded-btn shrink-0"
               >
                 <Copy className="w-4 h-4" />
               </button>
@@ -442,7 +442,7 @@ const SettingsPage = () => {
           className="w-full pl-9 pr-9 shadow-md"
         />
         {query && (
-          <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-gray-light text-gray-dark">
+          <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-btn hover:bg-gray-light text-gray-dark">
             <X className="w-4 h-4" />
           </button>
         )}
@@ -475,7 +475,7 @@ const SettingsPage = () => {
                 aria-controls={`settings-panel-${id}`}
                 tabIndex={tab === id ? 0 : -1}
                 onClick={() => selectTab(id)}
-                className={`shrink-0 flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap text-left border transition ${
+                className={`shrink-0 flex items-center gap-2 rounded-btn px-3 py-2 text-sm whitespace-nowrap text-left border transition ${
                   on ? "chip-active font-semibold" : "border-transparent text-gray-dark hover:text-black hover:bg-gray-light"
                 }`}
               >
@@ -642,7 +642,7 @@ const SettingsPage = () => {
                     setTheme(value);
                     applyTheme(value);
                   }}
-                  className={`rounded-md border px-3 py-2 text-sm ${theme === value ? "border-primary bg-primary/10 font-semibold" : "border-gray hover:bg-gray-light"}`}
+                  className={`rounded-btn border px-3 py-2 text-sm ${theme === value ? "border-primary bg-primary/10 font-semibold" : "border-gray hover:bg-gray-light"}`}
                 >
                   {label}
                 </button>

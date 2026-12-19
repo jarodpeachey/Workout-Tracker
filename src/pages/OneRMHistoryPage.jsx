@@ -200,10 +200,10 @@ const OneRMHistoryPage = () => {
                             1RM
                           </label>
                           <input id={`edit-value-${x.id}`} type="number" inputMode="decimal" min="1" step="any" value={editing.value} onChange={(e) => setEditing({ ...editing, value: e.target.value })} className="input-sm w-24" />
-                          <button type="button" aria-label="Save entry" onClick={saveEdit} className="p-1.5 rounded hover:bg-gray-light text-success">
+                          <button type="button" aria-label="Save entry" onClick={saveEdit} className="p-1.5 rounded-btn hover:bg-gray-light text-success">
                             <Check className="w-4 h-4" />
                           </button>
-                          <button type="button" aria-label="Cancel editing" onClick={() => setEditing(null)} className="p-1.5 rounded hover:bg-gray-light">
+                          <button type="button" aria-label="Cancel editing" onClick={() => setEditing(null)} className="p-1.5 rounded-btn hover:bg-gray-light">
                             <X className="w-4 h-4" />
                           </button>
                         </>
@@ -217,10 +217,10 @@ const OneRMHistoryPage = () => {
                           <span className={`text-xs w-16 text-right tabular-nums ${delta > 0 ? "text-success" : delta < 0 ? "text-danger" : "text-gray-dark"}`}>
                             {delta === null ? "start" : delta === 0 ? "±0" : `${delta > 0 ? "+" : "−"}${formatWeight(Math.abs(delta), settings, { withUnit: false })}`}
                           </span>
-                          <button type="button" aria-label={`Edit entry from ${prettyDay(x.day)}`} onClick={() => setEditing({ id: x.id, date: x.day, value: String(x.value) })} className="p-1.5 rounded hover:bg-gray-light text-gray-dark">
+                          <button type="button" aria-label={`Edit entry from ${prettyDay(x.day)}`} onClick={() => setEditing({ id: x.id, date: x.day, value: String(x.value) })} className="p-1.5 rounded-btn hover:bg-gray-light text-gray-dark">
                             <Pencil className="w-4 h-4" />
                           </button>
-                          <button type="button" aria-label={`Delete entry from ${prettyDay(x.day)}`} onClick={() => setConfirmDelete(x)} className="p-1.5 rounded hover:bg-gray-light text-danger">
+                          <button type="button" aria-label={`Delete entry from ${prettyDay(x.day)}`} onClick={() => setConfirmDelete(x)} className="p-1.5 rounded-btn hover:bg-gray-light text-danger">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </>

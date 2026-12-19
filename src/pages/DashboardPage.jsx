@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
-import { Play, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, Dumbbell, Check, CalendarDays } from "lucide-react";
+import { Play, Pause, CircleDashed, CalendarPlus, Flame, CheckCircle2, Percent, ChevronRight, Moon, Dumbbell, Check, CalendarDays } from "lucide-react";
 import { useTour, useSetupProgress } from "../components/tour/TourProvider";
 import { useWorkout } from "../context/WorkoutContext";
 import { getTodayLocalDate } from "../utils/timezoneUtils";
 import { getConsistencyStats, getWeekStrip, SHOW_COMPLETION_STATS, typicalWorkoutMinutes, formatDuration } from "../lib/stats";
 import { dayWorkout } from "../lib/dayWorkout";
+import { clockSince } from "../lib/clock";
+import { sessionSets } from "../lib/session";
 import { isOneRMTestWorkout } from "../lib/formats";
 import Big3Overview from "../components/dashboard/Big3Overview";
 import TrialBanner from "../components/TrialBanner";
@@ -15,6 +17,7 @@ import { useActiveWorkout } from "../components/ActiveWorkoutBar";
 const STATUS_STYLE = {
   done: { dot: "bg-success", label: "Done" },
   missed: { dot: "bg-danger", label: "Missed" },
+  partial: { dot: "bg-warn", label: "Some sets done" },
   today: { dot: "bg-primary", label: "Today" },
   planned: { dot: "bg-gray-dark", label: "Planned" },
   rest: { dot: "bg-gray-light border border-gray", label: "Rest" },
@@ -33,13 +36,14 @@ const StatTile = ({ icon: Icon, label, value, sub }) => (
 const DashboardPage = () => {
   const active = useActiveWorkout(); // a workout already under way today
   const navigate = useNavigate();
-  const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser, cycles, findEntry, startedAtFor } = useWorkout();
+  const { schedule, exercises, workouts, profileData, settings, big3, customFormats, authUser, cycles, findEntry, startedAtFor, sessions, resumeWorkout } = useWorkout();
 
   const todayKey = getTodayLocalDate(profileData?.timezone);
   const today = schedule[todayKey];
   const todayWorkout = dayWorkout(today, workouts); // scheduled (+ added exercises) or a custom one
-  const stats = useMemo(() => getConsistencyStats(schedule), [schedule]);
-  const week = useMemo(() => getWeekStrip(schedule, workouts), [schedule, workouts]);
+  const todaySets = sessionSets(sessions[todayKey]);
+  const stats = useMemo(() => getConsistencyStats(schedule, new Date(), sessions), [schedule, sessions]);
+  const week = useMemo(() => getWeekStrip(schedule, workouts, new Date(), sessions), [schedule, workouts, sessions]);
   const nextUp = week.find((d) => !d.isToday && d.date > new Date() && d.workout);
   const minutes = todayWorkout
     ? typicalWorkoutMinutes(todayWorkout, exercises, { customFormats, rounding: settings.rounding, settings, cycles, schedule, startedAtFor })
@@ -97,7 +101,7 @@ const DashboardPage = () => {
               <li key={label}>
                 <button
                   onClick={() => resume(at)}
-                  className={`w-full flex items-center gap-2 rounded-md border px-3 py-2 text-left ${ok ? "border-success bg-success/5" : "border-gray hover:bg-gray-light"}`}
+                  className={`w-full flex items-center gap-2 rounded-btn border px-3 py-2 text-left ${ok ? "border-success bg-success/5" : "border-gray hover:bg-gray-light"}`}
                 >
                   <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs ${ok ? "bg-success text-on-accent" : "bg-gray-light text-gray-dark"}`}>
                     {ok ? <Check className="w-3 h-3" /> : slide}
@@ -128,13 +132,29 @@ const DashboardPage = () => {
                 {isOneRMTestWorkout(todayWorkout) ? " · includes 1RM test" : ""}
                 {today.deload ? " · Deload" : ""}
               </p>
+              {active?.pausedAt && (
+                <p className="text-sm text-primary font-semibold mt-1 flex items-center gap-1.5" data-paused>
+                  <Pause className="w-4 h-4" aria-hidden /> Paused at {clockSince(active.startedAt, active.pausedAt)} · {active.doneCount}/{active.total} sets
+                </p>
+              )}
             </div>
-            {today.completed ? (
+            {today.completed && todaySets.done < todaySets.total ? (
+              <span className="inline-flex items-center gap-2 text-warn font-semibold">
+                <CircleDashed className="w-5 h-5" aria-hidden /> {todaySets.done}/{todaySets.total} sets done
+              </span>
+            ) : today.completed ? (
               <span className="inline-flex items-center gap-2 text-success font-semibold">
                 <CheckCircle2 className="w-5 h-5" /> Completed
               </span>
             ) : (
-              <button /* the workout starts on the day view (Start); this just goes there */ onClick={() => navigate("/schedule?view=daily")} className="btn flex items-center gap-2">
+              <button
+                // The workout starts on the day view (Start); this goes there, and picks up a paused one
+                onClick={() => {
+                  if (active?.pausedAt) resumeWorkout(active.key);
+                  navigate("/schedule?view=daily");
+                }}
+                className="btn flex items-center gap-2"
+              >
                 <Play className="w-5 h-5" /> {active ? "Resume workout" : "View workout"}
               </button>
             )}
@@ -175,6 +195,8 @@ const DashboardPage = () => {
                 ? "bg-success text-white"
                 : d.status === "missed"
                 ? "bg-danger text-white"
+                : d.status === "partial"
+                ? "text-white"
                 : d.isToday
                 ? "bg-primary text-on-accent"
                 : past
@@ -185,7 +207,8 @@ const DashboardPage = () => {
                 key={d.key}
                 to="/schedule"
                 className={`flex flex-col items-center gap-1 py-1 rounded-md transition-opacity ${fill ? `${fill} hover:opacity-90` : "hover:bg-gray-light"}`}
-                title={d.workout ? `${d.workout.name} — ${d.isToday && d.status !== "done" ? "Today" : style.label}` : d.isToday ? "Today · rest day" : "Rest day"}
+                title={d.workout ? `${d.workout.name} — ${d.isToday && d.status === "today" ? "Today" : style.label}` : d.isToday ? "Today · rest day" : "Rest day"}
+                style={d.status === "partial" ? { background: "var(--partial-bg)" } : undefined}
                 aria-current={d.isToday ? "date" : undefined}
               >
                 <span className={`text-xs ${d.isToday ? "font-bold" : fill ? "" : "text-gray-dark"}`}>

@@ -176,10 +176,10 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
                   ))}
                 </select>
                 <div className="flex">
-                  <button aria-label="Duplicate set" onClick={() => setDraft((d) => ({ ...d, sets: [...d.sets.slice(0, i + 1), { ...set, _key: nk() }, ...d.sets.slice(i + 1)] }))} className="p-1.5 hover:bg-gray-light rounded">
+                  <button aria-label="Duplicate set" onClick={() => setDraft((d) => ({ ...d, sets: [...d.sets.slice(0, i + 1), { ...set, _key: nk() }, ...d.sets.slice(i + 1)] }))} className="p-1.5 hover:bg-gray-light rounded-btn">
                     <Copy className="w-4 h-4" />
                   </button>
-                  <button aria-label="Remove set" onClick={() => setDraft((d) => ({ ...d, sets: d.sets.filter((_, j) => j !== i) }))} className="p-1.5 hover:bg-gray-light rounded text-danger">
+                  <button aria-label="Remove set" onClick={() => setDraft((d) => ({ ...d, sets: d.sets.filter((_, j) => j !== i) }))} className="p-1.5 hover:bg-gray-light rounded-btn text-danger">
                     <X className="w-4 h-4" />
                   </button>
                 </div>

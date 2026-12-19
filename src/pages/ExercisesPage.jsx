@@ -74,7 +74,7 @@ const ExercisesPage = () => {
             role="tab"
             aria-selected={tab === k}
             onClick={() => showTab(k)}
-            className={`flex-1 sm:flex-none px-4 py-1.5 rounded text-sm ${tab === k ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
+            className={`flex-1 sm:flex-none px-4 py-1.5 rounded-btn text-sm ${tab === k ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
           >
             {label}
           </button>

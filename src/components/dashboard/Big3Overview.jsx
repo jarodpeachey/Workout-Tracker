@@ -16,7 +16,7 @@ export const LIFT_COLORS = {
   deadlift: { fill: "var(--lift-deadlift)", ink: "var(--lift-deadlift-ink)" },
 };
 
-const SegmentedTotal = ({ summary, settings }) => {
+export const SegmentedTotal = ({ summary, settings }) => {
   const [hover, setHover] = useState(null);
   const scale = Math.max(summary.goal, summary.total) || 1;
   const parts = summary.lifts

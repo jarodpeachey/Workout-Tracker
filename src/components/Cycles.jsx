@@ -140,7 +140,7 @@ export const CycleEditor = ({ open, onClose, cycle = null, onSaved }) => {
                           <span>reps</span>
                         </div>
                       </div>
-                      <button type="button" onClick={() => set({ members: draft.members.filter((x) => x.exercise_id !== id) })} aria-label={`Remove ${exName(id)}`} className="shrink-0 p-1 rounded hover:bg-gray-light text-danger">
+                      <button type="button" onClick={() => set({ members: draft.members.filter((x) => x.exercise_id !== id) })} aria-label={`Remove ${exName(id)}`} className="shrink-0 p-1 rounded-btn hover:bg-gray-light text-danger">
                         <X className="w-4 h-4" />
                       </button>
                     </div>
@@ -249,10 +249,10 @@ const CycleCard = ({ entry, onEdit }) => {
           {entry.members.length < 2 && <p className="text-xs text-danger mt-1">Needs at least two exercises: edit to add one.</p>}
         </div>
         <div className="flex gap-1 shrink-0">
-          <button type="button" onClick={onEdit} aria-label={`Edit ${entry.name}`} className="p-2 rounded-md hover:bg-gray-light">
+          <button type="button" onClick={onEdit} aria-label={`Edit ${entry.name}`} className="p-2 rounded-btn hover:bg-gray-light">
             <Pencil className="w-4 h-4" />
           </button>
-          <button type="button" onClick={() => setConfirming(true)} aria-label={`Delete ${entry.name}`} className="p-2 rounded-md hover:bg-gray-light text-danger">
+          <button type="button" onClick={() => setConfirming(true)} aria-label={`Delete ${entry.name}`} className="p-2 rounded-btn hover:bg-gray-light text-danger">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>

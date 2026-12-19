@@ -21,7 +21,7 @@ const Chip = ({ on, onClick, children, count }) => (
     type="button"
     onClick={onClick}
     aria-pressed={on}
-    className={`shrink-0 rounded-full border px-3 py-1.5 text-sm whitespace-nowrap transition ${on ? "chip-active font-semibold" : "border-gray text-gray-dark hover:text-black hover:bg-gray-light"}`}
+    className={`shrink-0 rounded-btn border px-3 py-1.5 text-sm whitespace-nowrap transition ${on ? "chip-active font-semibold" : "border-gray text-gray-dark hover:text-black hover:bg-gray-light"}`}
   >
     {children}
     {count !== undefined && <span className="ml-1.5 opacity-70 tabular-nums">{count}</span>}
@@ -129,7 +129,7 @@ const ExerciseLibraryPage = ({ inApp = false }) => {
             className="w-full pl-9 pr-9"
           />
           {query && (
-            <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-gray-light text-gray-dark">
+            <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-btn hover:bg-gray-light text-gray-dark">
               <X className="w-4 h-4" />
             </button>
           )}

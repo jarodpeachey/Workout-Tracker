@@ -46,7 +46,7 @@ const ExercisePicker = ({ entries, excludeIds = [], onPick, searchLabel = "Find 
               type="button"
               onClick={() => setCategory(c)}
               aria-pressed={category === c}
-              className={`px-2.5 py-0.5 rounded-full text-xs whitespace-nowrap border inline-flex items-center gap-1 ${category === c ? "chip-active" : "border-gray bg-white hover:bg-gray-light"}`}
+              className={`px-2.5 py-0.5 rounded-btn text-xs whitespace-nowrap border inline-flex items-center gap-1 ${category === c ? "chip-active" : "border-gray bg-white hover:bg-gray-light"}`}
             >
               {c === "Cycles" && <Repeat className="w-3 h-3" />}
               {c || "All"}
