@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Search, Dumbbell } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import ExerciseCard from "./ExerciseCard";
+import Glide from "./motion/Glide";
 import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
 
 const ExerciseList = ({ onAdd }) => {
@@ -53,23 +54,23 @@ const ExerciseList = ({ onAdd }) => {
               className="w-full pl-9"
             />
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <Glide className="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Filter by group">
             {[null, ...[...CATEGORIES, "Other"].filter((c) => presentCategories.has(c))].map((c) => (
               <button
                 key={c || "all"}
                 onClick={() => setCategory(c)}
                 aria-pressed={category === c}
-                className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray bg-white hover:bg-gray-light"}`}
+                className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
               >
                 {c || "All"}
               </button>
             ))}
-          </div>
+          </Glide>
         </div>
       )}
 
       {groups.map(([cat, list]) => (
-        <section key={cat || "all"} aria-labelledby={cat ? `cat-${cat}` : undefined} aria-label={cat ? undefined : "All exercises"}>
+        <section key={cat || "all"} className="rise-in" aria-labelledby={cat ? `cat-${cat}` : undefined} aria-label={cat ? undefined : "All exercises"}>
           {cat && (
             <h5 id={`cat-${cat}`} className="text-xs uppercase tracking-wider text-gray-dark mb-2 mt-2">
               {cat} <span className="font-normal">· {list.length}</span>

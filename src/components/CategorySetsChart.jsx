@@ -186,7 +186,7 @@ const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarm
                     <span className="w-2.5 h-2.5 rounded-sm" style={{ background: colorOf(s.cat) }} aria-hidden />
                     <span className="truncate font-medium">{s.cat}</span>
                     <span className="h-1.5 rounded-full bg-gray-light overflow-hidden" aria-hidden>
-                      <span className="block h-full rounded-full" style={{ width: `${(s.n / max) * 100}%`, background: colorOf(s.cat) }} />
+                      <span className="grow-x block h-full rounded-full" style={{ width: `${(s.n / max) * 100}%`, background: colorOf(s.cat) }} />
                     </span>
                     <span className="tabular-nums text-right whitespace-nowrap">
                       <strong>{s.n}</strong> <span className="text-gray-dark text-xs w-11 inline-block">{pct(s.n, total)}%</span>

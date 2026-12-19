@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ChevronLeft, ChevronRight, CheckCircle2, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
@@ -22,6 +22,8 @@ import { typicalWorkoutMinutes, formatDuration, big3ExerciseIds, workoutDuration
 import ExercisePicker from "./ExercisePicker";
 import { clockSince, setText } from "../lib/clock";
 import { buildPerformed, doneFromPerformed, sessionSets } from "../lib/session";
+import Collapse from "./motion/Collapse";
+import { motionOff, EXIT_MS } from "../lib/motion";
 import { elapsedSeconds } from "../lib/workoutTimer";
 
 let restSeq = 0;
@@ -504,11 +506,18 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const nextKey = nextUp ? `${nextUp.it.exercise.id}-${nextUp.j}` : null;
   const scrollToNext = () =>
     document.querySelector("[data-next-set]")?.scrollIntoView?.({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  const lastExId = useRef(currentExId);
   useEffect(() => {
     if (!nextKey) return undefined;
     // after the card it's in has opened
     const raf = requestAnimationFrame(scrollToNext);
-    return () => cancelAnimationFrame(raf);
+    // Moved to the next exercise: the cards are still folding, so settle once they're done
+    const folded = lastExId.current !== currentExId && !motionOff() ? setTimeout(scrollToNext, EXIT_MS + 30) : null;
+    lastExId.current = currentExId;
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(folded);
+    };
   }, [nextKey]);
 
   return (
@@ -619,7 +628,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       </Sheet>
 
       {/* Day navigation */}
-      <div className={`flex justify-between items-center mb-4 ${hideDayNav ? "hidden" : ""}`}>
+      <div data-still className={`flex justify-between items-center mb-4 ${hideDayNav ? "hidden" : ""}`}>
         <button
           onClick={() => onDayChange(currentDayIndex - 1)}
           aria-label="Previous day"
@@ -867,7 +876,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   </div>
                 )}
 
-                {open && (
+                <Collapse open={open}>
                 <div id={bodyId} className={`px-4 pt-3 pb-4 ${review ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
                 {/* Past / finished: what was done, read-only */}
                 {!canEdit && (
@@ -1016,7 +1025,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   </button>
                 )}
                 </div>
-                )}
+                </Collapse>
               </section>
             );
           }}

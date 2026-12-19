@@ -2,6 +2,7 @@ import React from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Home, Calendar, Dumbbell, ListChecks, TrendingUp, Settings } from "lucide-react";
 import ActiveWorkoutBar from "./ActiveWorkoutBar";
+import Glide from "./motion/Glide";
 import { useWorkout } from "../context/WorkoutContext";
 import logo from "../logo-2.png";
 
@@ -46,14 +47,14 @@ const Navigation = ({ active = null }) => {
         <span className="w-1.5 h-1.5 rounded-full bg-brand" aria-hidden />
       </Link>
       <ActiveWorkoutBar active={active} />
-      <div className="max-w-5xl mx-auto flex retro:lg:mx-0 retro:lg:max-w-none retro:lg:flex-col retro:lg:gap-0.5 retro:lg:p-3">
+      <Glide thumb="nav" className="max-w-5xl mx-auto flex retro:lg:mx-0 retro:lg:max-w-none retro:lg:flex-col retro:lg:gap-0.5 retro:lg:p-3">
         {ITEMS.map(({ path, label, icon: Icon, end }) => (
           <NavLink key={path} to={path} end={end} className={itemClass}>
             <Icon className="w-5 h-5 retro:lg:w-4 retro:lg:h-4" />
             <span>{label}</span>
           </NavLink>
         ))}
-      </div>
+      </Glide>
       {/* Retro desktop only: Big 3 total and Settings at the bottom of the sidebar */}
       <div className="hidden retro:lg:flex retro:lg:flex-col retro:lg:mt-auto retro:lg:p-3 retro:lg:gap-0.5 border-t border-gray">
         {big3.total > 0 && (

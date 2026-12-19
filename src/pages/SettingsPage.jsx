@@ -17,6 +17,7 @@ import OneRMTestSettings from "../components/OneRMTestSettings";
 import { THEMES, getThemePref, applyTheme, DESIGNS, getDesignPref, applyDesign, ACCENT_PRESETS, getAccentColor, applyAccentColor, modernStops } from "../lib/theme";
 import { restSecondsFromSettings } from "../lib/rest";
 import Sheet from "../components/Sheet";
+import Glide from "../components/motion/Glide";
 import Section, { SettingsSearchContext } from "../components/SettingsSection";
 import { useIsAppAdmin } from "../theme/appTheme";
 
@@ -48,7 +49,7 @@ const tabOfSection = (sectionId) => SETTINGS_TABS.find(([, , , ids]) => ids.incl
 
 // One tab's sections. While searching, every tab shows and each section filters itself.
 const SettingsTab = ({ id, active, searching, children }) => (
-  <div role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={!searching && !active} className="space-y-5">
+  <div role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={!searching && !active} className="rise-in space-y-5">
     {children}
   </div>
 );
@@ -319,7 +320,6 @@ const SettingsPage = () => {
     next.set("tab", id);
     setParams(next, { replace: true });
   };
-  // Keep the selected tab visible in the sideways-scrolling phone bar
   const navRef = useRef(null);
   // The tab bar only gets a background once it sticks under the header (before that it
   // would show as a box against the page glow)
@@ -339,12 +339,6 @@ const SettingsPage = () => {
       window.removeEventListener("resize", check);
     };
   }, []);
-  useEffect(() => {
-    const nav = navRef.current;
-    const el = document.getElementById(`settings-tab-${tab}`);
-    if (!nav || !el || nav.scrollWidth <= nav.clientWidth) return;
-    nav.scrollTo?.({ left: el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
-  }, [tab]);
   const onTabKey = (e) => {
     const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!dir) return;
@@ -464,7 +458,8 @@ const SettingsPage = () => {
       <div className="md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-6 md:items-start">
         {/* Top bar on phones (scrolls sideways), sidebar from md up. Extra room below the
             tabs so the selected one's glow isn't cut off; see-through so the page glow shows. */}
-        <nav
+        <Glide
+          as="nav"
           role="tablist"
           aria-label="Settings sections"
           aria-orientation="vertical"
@@ -493,7 +488,7 @@ const SettingsPage = () => {
               </button>
             );
           })}
-        </nav>
+        </Glide>
 
         <div className="min-w-0 space-y-5">
       {search.query && !noResults && <p className="text-xs text-gray-dark">Showing matches from every tab.</p>}

@@ -7,6 +7,8 @@ import { getDateKey } from "../utils/timezoneUtils";
 import WeeklyCalendar from "../components/WeeklyCalendar";
 import DailyCalendar from "../components/DailyCalendar";
 import Modal from "../components/Modal";
+import Glide from "../components/motion/Glide";
+import { useSlideOn } from "../lib/motion";
 import { isWorkoutDay } from "../lib/dayWorkout";
 
 // View the past 5 weeks, plan up to 5 weeks ahead
@@ -36,6 +38,8 @@ const SchedulePage = () => {
   const [openOneTime, setOpenOneTime] = useState(false);
   const view = params.get("view") === "daily" ? "daily" : "weekly";
   const setView = (v) => setParams({ view: v });
+
+  const slide = useSlideOn(weekOffset * 7 + (view === "daily" ? dayIndex : 0));
 
   const monday = mondayOf(weekOffset);
   const weekDays = Array.from({ length: 7 }, (_, i) => {
@@ -100,7 +104,7 @@ const SchedulePage = () => {
       />
       <div className="flex justify-between items-center mb-4 gap-3">
         <h2>Schedule</h2>
-        <div className="flex rounded-md border border-gray bg-white p-1" role="tablist" aria-label="Schedule view">
+        <Glide className="flex rounded-md border border-gray bg-white p-1" role="tablist" aria-label="Schedule view">
           {["weekly", "daily"].map((v) => (
             <button
               key={v}
@@ -118,13 +122,14 @@ const SchedulePage = () => {
               {v === "daily" ? "Day" : "Week"}
             </button>
           ))}
-        </div>
+        </Glide>
       </div>
 
       <div className="card" data-tour={view === "daily" ? "day-view" : undefined}>
+        <div key={view} ref={slide} className="rise-in">
         {view === "weekly" ? (
           <>
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex justify-between items-center mb-4" data-still>
               <button onClick={() => changeWeek(-1)} disabled={weekOffset <= MIN_OFFSET} aria-label="Previous week" className="btn btn-sm btn-secondary !px-3 disabled:opacity-30">
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -161,6 +166,7 @@ const SchedulePage = () => {
         ) : (
           <DailyCalendar weekDays={weekDays} currentDayIndex={dayIndex} onDayChange={changeDay} openOneTime={openOneTime} onOneTimeOpened={() => setOpenOneTime(false)} />
         )}
+        </div>
       </div>
     </div>
   );

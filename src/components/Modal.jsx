@@ -1,8 +1,16 @@
 import React from "react";
 import { createPortal } from "react-dom";
+import { usePresence, useHeld } from "../lib/motion";
 
-const Modal = ({
-  isOpen,
+/** A centered question or message. Fades out with what it was showing. */
+const Modal = ({ isOpen, ...props }) => {
+  const status = usePresence(!!isOpen);
+  const shown = useHeld(!!isOpen, props);
+  return status === "closed" ? null : <ModalCard {...shown} status={status} />;
+};
+
+const ModalCard = ({
+  status,
   onClose,
   onConfirm,
   title = "Whoops! You can't do that",
@@ -16,14 +24,14 @@ const Modal = ({
   children, // Allow custom content
   confirmDisabled = false, // Allow disabling confirm button
 }) => {
-  if (!isOpen) return null;
-
   // Portal to <body>: a parent with backdrop-filter (the glass header) would
   // otherwise trap this fixed overlay inside itself instead of the screen.
   return createPortal(
     <div
       // Layers: nav 50 · guide 55 · live view 80 · rest timer 85 · sheets 90 · modals 95
-      className="fixed inset-0 z-[95] flex items-center justify-center p-4 backdrop-blur-[2px]"
+      data-state={status}
+      aria-hidden={status === "closing" || undefined}
+      className="overlay fixed inset-0 z-[95] flex items-center justify-center p-4 backdrop-blur-[2px]"
       style={{ backgroundColor: "rgba(0, 0, 0, 0.6)" }}
       onClick={onClose}
     >

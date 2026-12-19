@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
+import './styles/motion.css';
 import peach from './theme/peach.json';
 import { applyTheme as applyPeachTheme } from './theme/peachTheme';
 import { applyDesign, getDesignPref, applyAccentColor, getAccentColor } from './lib/theme';

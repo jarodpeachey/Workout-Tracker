@@ -4,6 +4,7 @@ import { Eye, EyeOff, MailCheck } from "lucide-react";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { TRIAL_DAYS, BILLING_ENABLED } from "../lib/billing";
 import logo from "../logo-2.png";
+import Glide from "./motion/Glide";
 import { usePageMeta } from "../lib/seo";
 
 const friendly = (msg = "") => {
@@ -88,17 +89,16 @@ const AuthForm = () => {
           ) : (
             <>
               {mode !== "forgot" ? (
-                <div className="grid grid-cols-2 gap-1 p-1 bg-gray-light rounded-md mb-6" role="tablist">
+                <Glide className="grid grid-cols-2 gap-1 p-1 bg-gray-light rounded-md mb-6" role="tablist">
                   {[
                     ["signin", "Sign in"],
                     ["signup", "Create account"],
                   ].map(([m, label]) => (
-                    <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`py-2 rounded-btn text-sm font-medium ${mode === m ? "text-on-accent shadow-md" : "text-gray-dark hover:text-black"}`}
-                      style={mode === m ? { background: "var(--brand-gradient)" } : undefined}>
+                    <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`py-2 rounded-btn text-sm font-medium ${mode === m ? "chip-active" : "text-gray-dark hover:text-black"}`}>
                       {label}
                     </button>
                   ))}
-                </div>
+                </Glide>
               ) : (
                 <div className="mb-6">
                   <h3>Reset your password</h3>

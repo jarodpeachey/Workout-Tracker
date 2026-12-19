@@ -1,0 +1,91 @@
+/* =============================================================================
+   MOTION - every animation in the app uses these timings and easings.
+   Components: src/components/motion. Timers: src/lib/motion.js.
+   To change how the whole app moves, change the five values below.
+   ============================================================================= */
+:root {
+  --dur-fast: 150ms; /* color, press */
+  --dur: 260ms; /* enter, exit, fold (EXIT_MS in lib/motion.js) */
+  --dur-slow: 380ms; /* things that travel: the gliding pill */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-glide: cubic-bezier(0.3, 1.12, 0.4, 1); /* settles with a slight overshoot */
+}
+
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+@keyframes pop-out { to { opacity: 0; transform: translateY(10px) scale(0.98); } }
+@keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes fold { to { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes draw-line { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+
+/* Anything you can press or type in changes color smoothly (its own transition classes win) */
+:where(a, button, input, select, textarea, summary) {
+  transition: color var(--dur-fast), background-color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-fast);
+}
+
+/* Content arriving. `backwards` only: a leftover transform would trap fixed children */
+.rise-in { animation: rise-in var(--dur) var(--ease-out) backwards; }
+.stagger > * { animation: rise-in var(--dur) var(--ease-out) backwards; }
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(n + 5) { animation-delay: 160ms; }
+
+/* Sheets and dialogs */
+.overlay { animation: fade-in var(--dur) var(--ease-out) backwards; }
+.overlay > * { animation: pop-in var(--dur) var(--ease-out) backwards; }
+.overlay[data-state="closing"] { animation: fade-out var(--dur) var(--ease-out) forwards; pointer-events: none; }
+.overlay[data-state="closing"] > * { animation: pop-out var(--dur) var(--ease-out) forwards; }
+
+/* Folding */
+.collapse-y { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; }
+.collapse-y > * { min-height: 0; min-width: 0; }
+.collapse-y[data-state="opening"] { animation: unfold var(--dur) var(--ease-out); }
+.collapse-y[data-state="closing"] { animation: fold var(--dur) var(--ease-out) forwards; }
+.collapse-y:not([data-state="open"]) > * { overflow: hidden; }
+
+/* Charts and bars */
+.draw-line { animation: draw-line 700ms var(--ease-out) backwards; }
+.grow-x { transform-origin: left; animation: grow-x 500ms var(--ease-out) backwards; }
+.grow-y { transform-origin: bottom; animation: grow-y 500ms var(--ease-out) backwards; }
+
+/* The gliding pill (Glide). Zero-specificity position, so a sticky bar stays sticky */
+:where(.glide) { position: relative; }
+.glide { isolation: isolate; }
+.glide > :not(.glide-thumb) { position: relative; z-index: 1; transition: color var(--dur) var(--ease-out), background-color var(--dur-fast), transform var(--dur-fast); }
+.glide > button:active { transform: scale(0.96); }
+.glide-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: var(--radius-btn, 6px);
+  transition: transform var(--dur-slow) var(--ease-glide), width var(--dur-slow) var(--ease-glide), height var(--dur-slow) var(--ease-glide), opacity var(--dur-fast);
+}
+.glide[data-glide] > .glide-thumb { opacity: 1; }
+.glide-thumb-chip { background: var(--brand-gradient); box-shadow: var(--glow); }
+:where([data-design="retro"]) .glide-thumb-chip { background: rgb(var(--c-primary)); box-shadow: none; }
+.glide-thumb-soft { background: rgb(var(--c-white)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.glide-thumb-nav { z-index: 2; }
+/* The pill is the background now, so the selected button drops its own */
+.glide[data-glide] > .chip-active,
+.glide[data-glide] > .chip-soft { background: transparent; box-shadow: none; }
+.glide[data-glide] > .nav-active::before { display: none; }
+.chip-soft { background: rgb(var(--c-white)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); font-weight: 600; }
+
+/* Native fold-outs (workout history) animate where the browser can */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; overflow: hidden; transition: height var(--dur) var(--ease-out), content-visibility var(--dur) allow-discrete; }
+  details[open]::details-content { height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::details-content { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

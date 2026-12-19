@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { SET_RANGES } from "../../lib/stats";
+import Glide from "../motion/Glide";
 
 /** A group on the Progress page: title, "More" at the top right, a short preview below. */
 export const ProgressSection = ({ id, title, icon: Icon, to, children }) => (
@@ -65,7 +66,7 @@ export const useStatsRange = () => {
 };
 
 export const RangePicker = ({ range, onRange }) => (
-  <div className="flex rounded-md border border-gray bg-white p-1 w-fit max-w-full" role="radiogroup" aria-label="Time range">
+  <Glide className="flex rounded-md border border-gray bg-white p-1 w-fit max-w-full" role="radiogroup" aria-label="Time range">
     {SET_RANGES.map(([key, label]) => (
       <button
         key={key}
@@ -73,13 +74,12 @@ export const RangePicker = ({ range, onRange }) => (
         role="radio"
         aria-checked={range === key}
         onClick={() => onRange(key)}
-        className={`px-3 py-1 text-sm rounded-btn ${range === key ? "text-on-accent font-semibold" : "text-gray-dark hover:text-black"}`}
-        style={range === key ? { background: "var(--brand-gradient)" } : undefined}
+        className={`px-3 py-1 text-sm rounded-btn ${range === key ? "chip-active" : "text-gray-dark hover:text-black"}`}
       >
         {label}
       </button>
     ))}
-  </div>
+  </Glide>
 );
 
 /** Columns per week; tap one for its number. */
@@ -113,8 +113,8 @@ export const WeekBars = ({ weeks, format, height = 96 }) => {
             className="flex-1 h-full flex items-end justify-center"
           >
             <span
-              className="block w-full rounded-t-[4px]"
-              style={{ maxWidth: 28, height: w.minutes ? `${Math.max((w.minutes / max) * 100, 3)}%` : 2, background: w.minutes ? "rgb(var(--c-primary))" : "var(--grid-soft)", opacity: w === shown ? 1 : 0.55 }}
+              className="grow-y block w-full rounded-t-[4px] transition-opacity"
+              style={{ maxWidth: 28, height: w.minutes ? `${Math.max((w.minutes / max) * 100, 3)}%` : 2, background: w.minutes ? "rgb(var(--c-primary))" : "var(--grid-soft)", opacity: w === shown ? 1 : 0.55, animationDelay: `${i * 25}ms` }}
             />
           </button>
         ))}

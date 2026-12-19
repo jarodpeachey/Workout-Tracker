@@ -72,6 +72,7 @@ const AppShell = () => {
         {paywalled ? (
           <PaywallPage />
         ) : (
+          <div key={location.pathname} className="rise-in">
           <ErrorBoundary key={location.pathname}>
             <Routes>
               <Route path="/" element={<DashboardPage />} />
@@ -93,6 +94,7 @@ const AppShell = () => {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </ErrorBoundary>
+          </div>
         )}
       </main>
       <Navigation active={active} />

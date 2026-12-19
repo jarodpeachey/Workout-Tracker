@@ -8,6 +8,8 @@ import PlanPreview from "./PlanPreview";
 import RestTimerPicker from "./RestTimerPicker";
 import SetOverridesEditor from "./SetOverridesEditor";
 import Stepper from "./Stepper";
+import Glide from "./motion/Glide";
+import Collapse from "./motion/Collapse";
 import {
   BASES,
   findFormat,
@@ -634,7 +636,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
           )}
         </button>
 
-        {isExpanded && (
+        <Collapse open={isExpanded}>
           <div className="border-t border-gray-light">
             {/* Which variation the tabs below edit */}
             {formats.length > 1 && (
@@ -642,7 +644,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                 <p className="text-[11px] uppercase tracking-[0.14em] text-gray-dark font-semibold mb-1.5" id={`${exercise.id}-editing`}>
                   Editing
                 </p>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${exercise.id}-editing`}>
+                <Glide className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${exercise.id}-editing`}>
                   {formats.map((f, i) => {
                     const on = String(f.id) === String(editing?.id);
                     return (
@@ -662,13 +664,13 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                   <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-btn border border-dashed border-gray px-3 py-1 text-sm text-gray-dark hover:bg-gray-light">
                     <Plus className="w-3.5 h-3.5" /> Add
                   </button>
-                </div>
+                </Glide>
               </div>
             )}
 
             {/* Tabs: full width, equal */}
             <div className="px-4 pt-3">
-              <div className="grid grid-cols-3 gap-1 p-1 bg-gray-light rounded-lg" role="tablist" aria-label={`${exercise.name} settings`}>
+              <Glide thumb="soft" className="grid grid-cols-3 gap-1 p-1 bg-gray-light rounded-lg" role="tablist" aria-label={`${exercise.name} settings`}>
                 {TABS.map(([key, label]) => (
                   <button
                     key={key}
@@ -677,15 +679,15 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                     role="tab"
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
-                    className={`py-1.5 rounded-btn text-sm ${tab === key ? "bg-white shadow-sm font-semibold" : "text-gray-dark hover:text-black"}`}
+                    className={`py-1.5 rounded-btn text-sm ${tab === key ? "chip-soft" : "text-gray-dark hover:text-black"}`}
                   >
                     {label}
                   </button>
                 ))}
-              </div>
+              </Glide>
             </div>
 
-            <div className="px-4 pt-4 pb-5 space-y-4" role="tabpanel" aria-labelledby={tabId(tab)}>
+            <div key={`${tab}-${editing?.id}`} className="rise-in px-4 pt-4 pb-5 space-y-4" role="tabpanel" aria-labelledby={tabId(tab)}>
               {tab === "plan" && (
                 <>
                   {editingWeighted && (
@@ -791,7 +793,7 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
               )}
             </div>
           </div>
-        )}
+        </Collapse>
       </div>
     </>
   );
