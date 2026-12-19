@@ -80,7 +80,7 @@ const AppShell = () => {
               <Route path="/schedule" element={<SchedulePage />} />
               <Route path="/workouts" element={<WorkoutsPage />} />
               <Route path="/exercises" element={<ExercisesPage />} />
-              <Route path="/exercises/library" element={<ExerciseLibraryPage inApp />} />
+              <Route path="/exercises/library" element={<Navigate to="/exercises?tab=library" replace />} />
               <Route path="/stats" element={<ProfilePage />} />
               <Route path="/stats/exercise" element={<ExerciseProgressPage />} />
               <Route path="/stats/big3" element={<Big3Page />} />
