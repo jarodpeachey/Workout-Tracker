@@ -13,9 +13,10 @@ import { findFormat, BASES, getPlanFor, parseRepTarget, cleanRepTargetInput, pla
 
 /**
  * Two steps: 1) pick from the library (or type a custom name), 2) choose a
- * format and enter only the weight that format uses.
+ * format and enter only the weight that format uses. `item` (a library
+ * exercise) skips straight to step 2 for that one.
  */
-const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
+const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdded }) => {
   const { exercises, addExercise, customFormats, settings } = useWorkout();
   const [step, setStep] = useState("pick");
   const [query, setQuery] = useState("");
@@ -41,7 +42,9 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
     setQuery("");
     setCategory(null);
     setSaving(false);
-    if (initialName) {
+    if (item) {
+      startDraft(item);
+    } else if (initialName) {
       const match = matchLibraryExercise(initialName);
       startDraft(match && match.name.toLowerCase() === initialName.toLowerCase() ? match : null, initialName);
     } else {
@@ -49,7 +52,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       setStep("pick");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialName]);
+  }, [open, initialName, item]);
 
   const results = useMemo(() => searchLibrary(query, category), [query, category]);
   const exact = results.some((r) => r.name.toLowerCase() === query.trim().toLowerCase());
@@ -95,9 +98,11 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       footer={
         step === "setup" ? (
           <div className="flex gap-2">
-            <button className="btn btn-secondary flex-1" onClick={() => save(true)} disabled={saving}>
-              Save & add another
-            </button>
+            {!item && (
+              <button className="btn btn-secondary flex-1" onClick={() => save(true)} disabled={saving}>
+                Save & add another
+              </button>
+            )}
             <button className="btn flex-1" data-tour="ex-save" onClick={() => save(false)} disabled={saving || !draft?.name?.trim() || (draft?.notes !== "" && !parseRepTarget(draft?.notes))}>
               {saving ? "Saving…" : "Save"}
             </button>
@@ -173,7 +178,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", onAdded }) => {
       ) : (
         draft && (
           <div className="space-y-4">
-            {!initialName && (
+            {!initialName && !item && (
               <button onClick={() => setStep("pick")} className="text-sm text-gray-dark inline-flex items-center gap-1 hover:text-black">
                 <ChevronLeft className="w-4 h-4" /> Back to library
               </button>
