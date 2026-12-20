@@ -73,6 +73,7 @@ const DemoPage = () => {
       schedule,
       dayWorkoutFor: (key) => dayWorkout(schedule[key], [WORKOUT]),
       setDayExercises: async (key, ids) => setSchedule((s) => ({ ...s, [key]: { ...(s[key] || { id: key, date: key, workout_id: null, completed: false, deload: false }), extra_exercises: ids } })),
+      makeDayCustom: async (key, ids) => setSchedule((s) => ({ ...s, [key]: { ...(s[key] || { id: key, date: key, completed: false, deload: false }), workout_id: null, extra_exercises: ids } })),
       settings,
       profileData: null,
       customFormats: [],

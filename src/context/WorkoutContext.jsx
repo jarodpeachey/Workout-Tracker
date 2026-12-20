@@ -782,6 +782,60 @@ export const WorkoutProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Turn a scheduled day into a one-time custom workout made of `entries` (ids, or
+   * "id@formatId" to keep a variation; see lib/dayWorkout), e.g. after taking one of
+   * its exercises off. The saved workout doesn't change; the day keeps its timer,
+   * deload, checked sets, order and session. No entries left = rest day.
+   */
+  const makeDayCustom = async (dateKey, entries) => {
+    const prevRow = schedule[dateKey];
+    if (!prevRow?.workout_id) return setDayExercises(dateKey, entries);
+    const list = [...new Set(entries.map(String))];
+    if (!list.length) return setScheduleWorkout(dateKey, null, { silent: true });
+    if (!schemaStatus.dayExercises) {
+      // Before migration 012 a day can't be without its workout
+      toast.error("Couldn't change this workout");
+      return false;
+    }
+    // What this device has for the day moves to the custom workout's keys
+    const from = `workout-${dateKey}-${prevRow.workout_id}`;
+    const to = `workout-${dateKey}-custom`;
+    const move = (a, b) => {
+      try {
+        ["", "-times", "-1rm", "-1rm-more", "-order"].forEach((sfx) => {
+          const v = localStorage.getItem(a + sfx);
+          if (v === null) localStorage.removeItem(b + sfx);
+          else localStorage.setItem(b + sfx, v);
+          localStorage.removeItem(a + sfx);
+        });
+      } catch {
+        /* ignore */
+      }
+    };
+    move(from, to);
+    setSchedule((prev) => ({ ...prev, [dateKey]: { ...prev[dateKey], workout_id: null, extra_exercises: list } }));
+    const prevSession = sessions[dateKey];
+    if (prevSession && !prevRow.completed) {
+      const row = { ...prevSession, workout_id: null };
+      setSessions((prev) => ({ ...prev, [dateKey]: row }));
+      writeSession(dateKey, row);
+    }
+    const { error } = await supabase.from("schedules").update({ workout_id: null, extra_exercises: list }).match(scheduleMatch(dateKey));
+    if (error) {
+      console.error("makeDayCustom", error);
+      toast.error("Couldn't save the change");
+      move(to, from);
+      setSchedule((prev) => ({ ...prev, [dateKey]: prevRow }));
+      if (prevSession && !prevRow.completed) {
+        setSessions((prev) => ({ ...prev, [dateKey]: prevSession }));
+        writeSession(dateKey, prevSession);
+      }
+      return false;
+    }
+    return true;
+  };
+
   /** Match a day's row by its real id when we have it (legacy rows have no `date`). */
   const scheduleMatch = (dateKey) => {
     const row = schedule[dateKey];
@@ -1180,6 +1234,7 @@ export const WorkoutProvider = ({ children }) => {
         markWorkoutStarted,
         dayWorkoutFor,
         setDayExercises,
+        makeDayCustom,
         saveSession,
         // formats
         addFormat,

@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { ChevronLeft, ChevronRight, CheckCircle2, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
-import { SET_KINDS, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel } from "../lib/formats";
+import { SET_KINDS, getWorkoutOverrideId, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import Modal from "./Modal";
 import Sheet from "./Sheet";
@@ -26,6 +26,7 @@ import { buildPerformed, doneFromPerformed, sessionSets } from "../lib/session";
 import Collapse from "./motion/Collapse";
 import { motionOff, EXIT_MS } from "../lib/motion";
 import { elapsedSeconds } from "../lib/workoutTimer";
+import { extrasOf, extraEntry, entryId } from "../lib/dayWorkout";
 
 let restSeq = 0;
 
@@ -117,6 +118,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
     findEntry,
     dayWorkoutFor,
     setDayExercises,
+    makeDayCustom,
     cycles,
     customFormats,
   } = useWorkout();
@@ -490,15 +492,38 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   // Adding exercises to this day only (or a one-time custom workout on a rest day)
   const [adding, setAdding] = useState(false);
   const pickable = useMemo(() => [...exercises, ...cycles.filter((c) => c.members.length >= 2)], [exercises, cycles]);
-  const addExercise = (entryToAdd) => setDayExercises(key, [...extraIds, entryToAdd.id]);
+  const addExercise = (entryToAdd) => setDayExercises(key, [...extrasOf(entry), String(entryToAdd.id)]);
+  const dropExtra = (id) => setDayExercises(key, extrasOf(entry).filter((x) => entryId(x) !== String(id)));
   const removeExercise = (id) => {
     if (items.some((it) => it.exercise.id === id && it.plan.some((_, i) => completedSets[`${id}-${i}`]))) {
       toast("Un-check its sets first");
       return;
     }
-    setDayExercises(key, extraIds.filter((x) => x !== id));
+    dropExtra(id);
   };
   const customDay = !workout || workout.custom;
+
+  // Taking an exercise off today's workout (the X by its fold arrow). One of the
+  // scheduled workout's own makes today a one-time custom workout of the rest
+  // (each keeping its variation); the saved workout doesn't change.
+  const [removing, setRemoving] = useState(null); // exercise to confirm
+  const isAdded = (id) => extraIds.map(String).includes(String(id));
+  const lastOne = items.length <= 1;
+  const removeFromDay = async () => {
+    const exercise = removing;
+    setRemoving(null);
+    if (!exercise) return;
+    const id = String(exercise.id);
+    const name = exercise.name;
+    const left = lastOne;
+    let ok = true;
+    if (customDay || isAdded(id)) dropExtra(id);
+    else {
+      const rest = items.filter((it) => String(it.exercise.id) !== id);
+      ok = (await makeDayCustom(key, rest.map((it) => extraEntry(it.exercise.id, getWorkoutOverrideId(it.exercise, workout))))) !== false;
+    }
+    if (ok) toast.success(left ? "Removed. It's a rest day now" : `${name} removed`);
+  };
   // Opened from the week view's "One-time workout"
   useEffect(() => {
     if (!openOneTime) return;
@@ -570,6 +595,26 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
         onExtra={() => finish(true)}
         cancelText={unfinished ? "Keep going" : "Not yet"}
         confirmDisabled={busy}
+      />
+      <Modal
+        isOpen={!!removing}
+        onClose={() => setRemoving(null)}
+        onConfirm={removeFromDay}
+        title={removing ? `Remove ${removing.name}?` : ""}
+        message={
+          !removing
+            ? ""
+            : lastOne
+            ? "It's the only exercise left, so this day becomes a rest day."
+            : customDay
+            ? "It comes off this one-time custom workout."
+            : isAdded(removing.id)
+            ? "It was added for this day only. Your saved workout doesn't change."
+            : `Today becomes a one-time custom workout without it. Your saved workout, ${workout?.name}, doesn't change.`
+        }
+        confirmText="Remove"
+        cancelText="Keep it"
+        variant="danger"
       />
       <Sheet open={!!rmModal} onClose={() => setRmModal(null)} title={rmModal ? `Update ${rmLabel(rmModal)}` : ""}>
         {rmModal && (
@@ -857,6 +902,20 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     <h5 className={`text-lg leading-tight line-clamp-2 break-words ${solid ? "text-white" : ""}`}>{exercise.name}</h5>
                   </div>
                   <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0 ${STATUS.pill}`}>{STATUS.label}</span>
+                  {/* Take it off today (nothing checked off yet) */}
+                  {canEdit && !prog.done && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRemoving(exercise);
+                      }}
+                      aria-label={`Remove ${exercise.name} from this workout`}
+                      className={`p-1 rounded-btn shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"} ${exercise.id === currentExId ? "-mr-1" : ""}`}
+                    >
+                      <X aria-hidden className={`w-4 h-4 ${solid ? "text-white/75" : "text-gray-dark"}`} />
+                    </button>
+                  )}
                   {/* The exercise you're on stays open: no fold toggle */}
                   {exercise.id !== currentExId && (
                     <button
