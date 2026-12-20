@@ -5,8 +5,23 @@
 export const CUSTOM_WORKOUT_ID = "custom";
 export const CUSTOM_WORKOUT_NAME = "Custom workout";
 
-/** Exercise (and cycle) ids added to a day's row. */
+/**
+ * Entries added to a day's row, as saved: an exercise (or cycle) id, or
+ * "id@formatId" when it keeps a variation (a workout made one-time keeps the
+ * variations its exercises had in the saved workout).
+ */
 export const extrasOf = (row) => (Array.isArray(row?.extra_exercises) ? row.extra_exercises.map(String) : []);
+
+const SEP = "@";
+/** The saved entry for an exercise added to a day, with the variation it uses (if any). */
+export const extraEntry = (id, formatId) => (formatId ? `${id}${SEP}${formatId}` : String(id));
+/** The exercise id an entry is for. */
+export const entryId = (entry) => String(entry).split(SEP)[0];
+const entryFormat = (entry) => {
+  const i = String(entry).indexOf(SEP);
+  return i < 0 ? null : String(entry).slice(i + 1) || null;
+};
+const overridesOf = (entries) => Object.fromEntries(entries.filter(entryFormat).map((e) => [entryId(e), entryFormat(e)]));
 
 /** A day with a workout on it: scheduled, or a custom one. */
 export const isWorkoutDay = (row) => !!row && (!!row.workout_id || extrasOf(row).length > 0);
@@ -17,13 +32,16 @@ export const isWorkoutDay = (row) => !!row && (!!row.workout_id || extrasOf(row)
  * `extraIds` lists the added exercises (they can be taken off again).
  */
 export const dayWorkout = (row, workouts = []) => {
-  const extras = extrasOf(row);
+  const entries = extrasOf(row);
+  const extras = [...new Set(entries.map(entryId))];
   const base = row?.workout_id ? workouts.find((w) => w.id === row.workout_id) || null : null;
   if (base) {
     const own = base.exerciseIds || [];
     const added = extras.filter((id) => !own.includes(id));
-    return added.length ? { ...base, exerciseIds: [...own, ...added], extraIds: added } : base;
+    if (!added.length) return base;
+    const overrides = overridesOf(entries.filter((e) => added.includes(entryId(e))));
+    return { ...base, exerciseIds: [...own, ...added], extraIds: added, format_overrides: { ...(base.format_overrides || {}), ...overrides } };
   }
   if (!extras.length) return null;
-  return { id: CUSTOM_WORKOUT_ID, name: CUSTOM_WORKOUT_NAME, exerciseIds: extras, format_overrides: {}, custom: true, extraIds: extras };
+  return { id: CUSTOM_WORKOUT_ID, name: CUSTOM_WORKOUT_NAME, exerciseIds: extras, format_overrides: overridesOf(entries), custom: true, extraIds: extras };
 };
