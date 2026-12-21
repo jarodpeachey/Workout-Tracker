@@ -14,7 +14,6 @@ import {
   prepareFormat,
   countWarmups,
   buildPlan,
-  SET_KINDS,
   BASES,
   ONE_RM_TEST_FORMAT,
   getBasisValue,
@@ -221,7 +220,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
       {/* One table at a time: the default format, or one of the exercise's variations */}
       {formats.length > 1 && (
         <div>
-          <label htmlFor={`${exercise.id}-sets-format`} className="block mb-1 text-sm">
+          <label htmlFor={`${exercise.id}-sets-format`} className="block mb-1">
             Variation
           </label>
           <select id={`${exercise.id}-sets-format`} value={format.id} onChange={(e) => onPickFormat(e.target.value)} className="w-full">
@@ -265,18 +264,11 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
               const removable = !isTest && set.kind !== "warmup" && workingLeft > 1;
               return (
                 <tr key={i} className="border-t border-gray-light">
-                  <td className="py-1.5 pr-2 whitespace-nowrap">
-                    {n + 1}
-                    {set.kind !== "work" && (
-                      <span className="ml-1.5 text-[10px] uppercase tracking-wider text-gray-dark" title={SET_KINDS[set.kind]?.label}>
-                        <span className="sm:hidden">{SET_KINDS[set.kind]?.short}</span>
-                        <span className="hidden sm:inline">{SET_KINDS[set.kind]?.label}</span>
-                      </span>
-                    )}
+                  <td className="py-1.5 align-top pr-2 whitespace-nowrap">
+                    <span className="inline-flex items-center h-[var(--control-h)]">{n + 1}</span>
                   </td>
-                  <td className="py-1.5 pr-2">
+                  <td className="py-1.5 align-top pr-2">
                     <RepsInput
-                      stacked
                       label={`Set ${n + 1} reps`}
                       value={row.reps ?? ""}
                       placeholder={String(ref.reps ?? "")}
@@ -285,7 +277,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                     />
                   </td>
                   {basis.field && (
-                    <td className="py-1.5 pr-2">
+                    <td className="py-1.5 align-top pr-2">
                       <input
                         aria-label={`Set ${n + 1} percent`}
                         type="number"
@@ -301,7 +293,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                     </td>
                   )}
                   {basis.field && (
-                    <td className="py-1.5 text-right tabular-nums">
+                    <td className="py-1.5 align-top text-right tabular-nums">
                       <span className="inline-flex items-center gap-1 justify-end">
                         <input
                           aria-label={`Set ${n + 1} weight`}
@@ -319,9 +311,9 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                       </span>
                     </td>
                   )}
-                  <td className="py-1.5 pl-1 text-right">
+                  <td className="py-1.5 align-top pl-1 text-right">
                     {removable && (
-                      <button type="button" onClick={() => removeSet(i)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-btn hover:bg-gray-light text-gray-dark align-middle">
+                      <button type="button" onClick={() => removeSet(i)} aria-label={`Remove set ${n + 1}`} className="p-1 mt-[calc((var(--control-h)-1.5rem)/2)] rounded-btn hover:bg-gray-light text-gray-dark">
                         <X className="w-4 h-4" />
                       </button>
                     )}
@@ -335,18 +327,20 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
               const computed = preview[n]?.weight;
               return (
                 <tr key={`extra-${k}`} className="border-t border-gray-light" data-set-row="added">
-                  <td className="py-1.5 pr-2 whitespace-nowrap">
-                    {n + 1}
-                    <span className="ml-1.5 text-[10px] uppercase tracking-wider text-primary">
-                      <span className="sm:hidden">+</span>
-                      <span className="hidden sm:inline">Added</span>
+                  <td className="py-1.5 align-top pr-2 whitespace-nowrap">
+                    <span className="inline-flex items-center h-[var(--control-h)]">
+                      {n + 1}
+                      <span className="ml-1.5 text-[10px] uppercase tracking-wider text-primary">
+                        <span className="sm:hidden">+</span>
+                        <span className="hidden sm:inline">Added</span>
+                      </span>
                     </span>
                   </td>
-                  <td className="py-1.5 pr-2">
-                    <RepsInput stacked label={`Set ${n + 1} reps`} value={x.reps ?? ""} placeholder="" onChange={(v) => editExtra(k, { reps: v })} inputClassName="w-[4.25rem] sm:w-20 input-sm px-2 border-primary" />
+                  <td className="py-1.5 align-top pr-2">
+                    <RepsInput label={`Set ${n + 1} reps`} value={x.reps ?? ""} placeholder="" onChange={(v) => editExtra(k, { reps: v })} inputClassName="w-[4.25rem] sm:w-20 input-sm px-2 border-primary" />
                   </td>
                   {basis.field && (
-                    <td className="py-1.5 pr-2">
+                    <td className="py-1.5 align-top pr-2">
                       <input
                         aria-label={`Set ${n + 1} percent`}
                         type="number"
@@ -361,7 +355,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                     </td>
                   )}
                   {basis.field && (
-                  <td className="py-1.5 text-right tabular-nums whitespace-nowrap">
+                  <td className="py-1.5 align-top text-right tabular-nums whitespace-nowrap">
                       <input
                         aria-label={`Set ${n + 1} weight`}
                         type="number"
@@ -376,9 +370,9 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
                       <span className="hidden sm:inline-block text-xs text-gray-dark w-6 ml-1 text-left">{settings.units === "kg" ? "kg" : "lbs"}</span>
                   </td>
                   )}
-                  <td className="py-1.5 pl-1 text-right">
+                  <td className="py-1.5 align-top pl-1 text-right">
                     {workingLeft > 1 && (
-                      <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="p-1 rounded-btn hover:bg-gray-light text-gray-dark align-middle">
+                      <button type="button" onClick={() => removeExtra(k)} aria-label={`Remove set ${n + 1}`} className="p-1 mt-[calc((var(--control-h)-1.5rem)/2)] rounded-btn hover:bg-gray-light text-gray-dark">
                         <X className="w-4 h-4" />
                       </button>
                     )}
@@ -391,7 +385,7 @@ const FormatTweaks = ({ exercise, format: rawFormat, formats, onPickFormat, befo
       </div>
 
       {!isTest && (
-        <button type="button" onClick={addSet} className="btn btn-secondary btn-sm inline-flex items-center gap-1.5">
+        <button type="button" onClick={addSet} className="btn btn-secondary btn-sm inline-flex items-center">
           <Plus className="w-4 h-4" /> Add set
         </button>
       )}

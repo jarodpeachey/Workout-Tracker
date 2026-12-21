@@ -15,13 +15,13 @@
   },
   "radius": {
     "sm": 1,
-    "md": 2,
-    "lg": 3,
-    "xl": 3,
-    "2xl": 4,
-    "card": 4,
-    "button": 2,
-    "input": 2
+    "md": 1,
+    "lg": 1,
+    "xl": 1,
+    "2xl": 1,
+    "card": 1,
+    "button": 1,
+    "input": 1
   },
   "spacing": {
     "cardPad": 20,
@@ -37,17 +37,17 @@
     "cardOutlineLight": "rgb(18 18 17 / 0.09)"
   },
   "shadows": {
-    "card": "0 1px 0 rgb(255 255 255 / .03) inset, 0 8px 24px -12px rgb(0 0 0 / .6)",
-    "cardLight": "0 1px 2px rgb(18 18 17 / .06), 0 8px 24px -14px rgb(18 18 17 / .18)"
+    "card": "none",
+    "cardLight": "none"
   },
   "colors": {
     "dark": {
-      "page": "#121211",
-      "surface": "#1d1d1c",
-      "inset": "#161615",
-      "hover": "#262624",
-      "divider": "#2f2e2c",
-      "control": "#3e3d3a",
+      "page": "#0b0b0a",
+      "surface": "#1b1b1a",
+      "inset": "#121211",
+      "hover": "#262625",
+      "divider": "#2f2f2d",
+      "control": "#40403d",
       "text": "#f3f1ec",
       "title": "#ffffff",
       "muted": "#a3a099",
@@ -64,12 +64,12 @@
       "logoFilter": "grayscale(1) brightness(2.6)"
     },
     "light": {
-      "page": "#f4f2ed",
-      "surface": "#ffffff",
-      "inset": "#f8f7f3",
-      "hover": "#efede7",
-      "divider": "#e3e0d9",
-      "control": "#cfcbc2",
+      "page": "#fcfcfb",
+      "surface": "#efeeeb",
+      "inset": "#ffffff",
+      "hover": "#e4e3df",
+      "divider": "#d9d7d1",
+      "control": "#bfbcb4",
       "text": "#1d1d1c",
       "title": "#121211",
       "muted": "#5f5c56",

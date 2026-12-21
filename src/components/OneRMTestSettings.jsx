@@ -19,7 +19,6 @@ const OneRMTestSettings = () => {
   const sample = useMemo(() => big3.lifts.find((l) => l.exercise?.oneRM)?.exercise || exercises.find((e) => Number(e.oneRM)) || { name: "Sample", oneRM: settings.units === "kg" ? 100 : 225 }, [big3, exercises, settings.units]);
   const preview = buildPlan(buildOneRMTestFormat(draft), sample, { rounding: settings.rounding });
   const format = buildOneRMTestFormat(draft);
-  const changed = JSON.stringify(draft) !== JSON.stringify(saved);
 
   return (
     <Section
@@ -80,16 +79,15 @@ const OneRMTestSettings = () => {
       </div>
 
       <div className="bg-gray-light/60 rounded-md p-3 mt-4">
-        <p className="text-xs uppercase tracking-wider text-gray-dark mb-2">
+        <p className="subheading mb-2">
           Preview · {sample.name} (1RM {sample.oneRM})
         </p>
-        <PlanPreview plan={preview} compact topSetIndex={format.attemptIndex} />
+        <PlanPreview plan={preview} compact />
       </div>
 
       <div className="flex gap-2 mt-4">
         <button
           className="btn btn-sm"
-          disabled={!changed}
           onClick={() => updateSettings({ oneRMTest: oneRMTestConfig({ ...draft, jumps: draft.jumps.filter((j) => Number(j) > 0) }) })}
         >
           Save 1RM test

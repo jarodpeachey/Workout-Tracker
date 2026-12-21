@@ -1,10 +1,12 @@
 // The app's motion, in one place. Timings and easing live in src/styles/motion.css
 // (--dur-*, --ease-*); keep the two numbers below in step with it.
 // Pieces to build with: src/components/motion (Glide, Collapse) and the
-// .rise-in class for content that changes with a tab (give it a key).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+// .fade-swap class for content that changes with a tab (give it a key).
+import { useEffect, useRef, useState } from "react";
 
 export const EXIT_MS = 260; // --dur
+export const GOO_MS = 300; // the gliding pill's gooey trip (Glide)
+export const RETRO_GLIDE_MS = 200; // Retro: the pill's plain slide
 
 /** True when nothing should move: reduced motion is on, or there's no layout (test runs). */
 export const motionOff = () => {
@@ -40,22 +42,3 @@ export const useHeld = (open, value) => {
   return open ? value : held.current;
 };
 
-/**
- * Slides a container's content in when `value` (a day or week number) changes:
- * from the right going forward, from the left going back. Children marked
- * data-still (the arrows) stay put. Returns the container's ref.
- */
-export const useSlideOn = (value) => {
-  const ref = useRef(null);
-  const prev = useRef(value);
-  useLayoutEffect(() => {
-    const dir = Math.sign(value - prev.current);
-    prev.current = value;
-    if (!dir || motionOff()) return;
-    for (const el of ref.current?.children || []) {
-      if (el.hasAttribute("data-still")) continue;
-      el.animate?.([{ transform: `translateX(${dir * 32}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: EXIT_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
-    }
-  }, [value]);
-  return ref;
-};

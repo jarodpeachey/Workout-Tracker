@@ -4,13 +4,16 @@ import { Settings, LogOut } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
 import logo from "../logo-2.png";
+import useStuck from "../lib/useStuck";
+import SandboxSwitches from "./SandboxSwitches";
 
 const Header = () => {
-  const { big3, logout, authUser } = useWorkout();
+  const { logout, authUser } = useWorkout();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [ref, stuck] = useStuck(); // solid, borderless once the page scrolls under it
 
   return (
-    <header className="sticky top-0 z-40 bg-white/70 backdrop-blur-md border-b border-gray/70 px-4 py-2 safe-pad-top retro:lg:hidden">
+    <header ref={ref} data-stuck={stuck || undefined} className="sticky-bar sticky top-0 z-40 px-4 py-2 safe-pad-top retro:lg:hidden">
       <Modal
         isOpen={confirmSignOut}
         onClose={() => setConfirmSignOut(false)}
@@ -23,16 +26,12 @@ const Header = () => {
         confirmText="Sign out"
         cancelText="Stay signed in"
       />
-      <div className="max-w-5xl mx-auto flex justify-between items-center">
+      <div className="max-w-5xl mx-auto h-11 flex justify-between items-center">
         <Link to="/" className="flex items-center hover:opacity-70 transition-opacity" aria-label="Home">
           <img src={logo} alt="Project 1,000" className="h-9 logo-tint" />
         </Link>
         <div className="flex items-center gap-1">
-          {big3.total > 0 && (
-            <Link to="/" className="text-xs font-mono text-gray-dark px-2 py-1 rounded hover:bg-gray-light mr-1" title="Big 3 total">
-              {big3.total.toLocaleString()} / {big3.goal.toLocaleString()}
-            </Link>
-          )}
+          <SandboxSwitches />
           <Link to="/settings" aria-label="Settings" title="Settings" className="p-2 rounded-md hover:bg-gray-light">
             <Settings className="w-5 h-5" />
           </Link>

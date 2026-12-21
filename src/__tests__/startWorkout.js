@@ -2,6 +2,10 @@
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { sandboxTable } from "../sandbox/fakeSupabase";
 
+/** Settings sections fold; this opens one by its title. */
+export const openSection = async (title) =>
+  fireEvent.click(await screen.findByRole("button", { name: title, expanded: false }, { timeout: 4000 }));
+
 export const startStandard = async () => {
   fireEvent.click(await screen.findByRole("button", { name: /^Start$/ }, { timeout: 4000 }));
   // Let the started_at save land, so it can't leak into the next test after its reset

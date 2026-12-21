@@ -64,7 +64,6 @@ export const trackedWeights = (exercise, { workouts = [], customFormats = [], li
       entry({
         key: "oneRM",
         label: "1RM",
-        note: oneRMPlans.length ? `Used by ${oneRMPlans.map((f) => f.name).join(", ")}` : null,
         current: oneRM,
         starting: toNumber(exercise.starting_onerm),
         points: oneRMPoints,

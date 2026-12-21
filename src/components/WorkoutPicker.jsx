@@ -25,6 +25,7 @@ const WorkoutPicker = ({ open, onClose, date, currentId, custom = false, started
       type="button"
       onClick={onClick}
       aria-pressed={selected === id}
+      data-tour="pick-workout"
       className={`w-full flex items-center justify-between px-3 py-3 rounded-btn border text-left ${
         selected === id ? "border-primary bg-primary/5" : "border-gray hover:bg-gray-light"
       }`}
@@ -51,7 +52,7 @@ const WorkoutPicker = ({ open, onClose, date, currentId, custom = false, started
             onClick={onClick}
             disabled={disabled}
             aria-pressed={selected === id}
-            className={`btn ${selected === id ? "" : "btn-secondary"} w-full inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${onOneTime ? "" : "col-span-2"}`}
+            className={`btn ${selected === id ? "" : "btn-secondary"} w-full inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed ${onOneTime ? "" : "col-span-2"}`}
           >
             {selected === id && <Check className="w-4 h-4" />} {text}
           </button>
@@ -65,7 +66,7 @@ const WorkoutPicker = ({ open, onClose, date, currentId, custom = false, started
         </div>
       )}
       <div className="space-y-2">
-        {shown.map((w) => option(w.id, w.name, `${(w.exerciseIds || []).length} exercises${isOneRMTestWorkout(w) ? " · includes 1RM test" : ""}`))}
+        {shown.map((w) => option(w.id, w.name, `${(w.exerciseIds || []).length} exercise${(w.exerciseIds || []).length === 1 ? "" : "s"}${isOneRMTestWorkout(w) ? " · includes 1RM test" : ""}`))}
         {q && !shown.length && <p className="text-sm text-gray-dark text-center py-4">No workouts match “{query.trim()}”.</p>}
         <button type="button" onClick={() => navigate("/workouts?new=1")} className="w-full flex items-center gap-2 px-3 py-3 text-primary text-sm hover:underline">
           <Plus className="w-4 h-4" /> Create a new workout

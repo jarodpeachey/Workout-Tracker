@@ -5,6 +5,7 @@ import ActiveWorkoutBar from "./ActiveWorkoutBar";
 import Glide from "./motion/Glide";
 import { useWorkout } from "../context/WorkoutContext";
 import logo from "../logo-2.png";
+import SandboxSwitches from "./SandboxSwitches";
 
 const ITEMS = [
   { path: "/", label: "Home", icon: Home, end: true },
@@ -17,12 +18,14 @@ const ITEMS = [
 const itemClass = ({ isActive }) =>
   [
     // Glow: bottom tabs, side by side from sm up
-    "flex-1 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-2.5 sm:py-4 text-[11px] sm:text-sm transition-colors",
+    "flex-1 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-2 sm:py-3 rounded-btn retro:rounded-none text-[11px] sm:text-sm transition-colors",
     // Retro, phones: icon above label, 56px tall
     "retro:sm:flex-col retro:sm:gap-0.5 retro:py-0 retro:sm:py-0 retro:h-14 retro:sm:text-[11px]",
     // Retro, desktop: 40px sidebar rows, 16px icon + label
     "retro:lg:flex-none retro:lg:flex-row retro:lg:justify-start retro:lg:gap-3 retro:lg:h-10 retro:lg:px-3 retro:lg:text-sm retro:lg:rounded-md",
-    isActive ? "text-primary font-semibold nav-active retro:text-title retro:lg:bg-gray-light" : "text-gray-dark hover:text-black retro:lg:hover:bg-gray-light",
+    // Modern: the active page sits on the gliding accent pill (Glide), in white.
+    // Retro: no pill; an accent bar on its edge and brighter text (index.css .nav-active)
+    isActive ? "text-[#fff] font-semibold nav-active retro:text-title retro:lg:bg-gray-light" : "text-gray-dark hover:text-black retro:lg:hover:bg-gray-light",
   ].join(" ");
 
 /**
@@ -47,7 +50,8 @@ const Navigation = ({ active = null }) => {
         <span className="w-1.5 h-1.5 rounded-full bg-brand" aria-hidden />
       </Link>
       <ActiveWorkoutBar active={active} />
-      <Glide thumb="nav" className="max-w-5xl mx-auto flex retro:lg:mx-0 retro:lg:max-w-none retro:lg:flex-col retro:lg:gap-0.5 retro:lg:p-3">
+      {/* Labels go white wherever the pill passes (ink) */}
+      <Glide thumb="chip" ink className="glide-flat max-w-5xl mx-auto flex gap-1 p-1.5 retro:gap-0 retro:p-0 retro:lg:mx-0 retro:lg:max-w-none retro:lg:flex-col retro:lg:gap-0.5 retro:lg:p-3">
         {ITEMS.map(({ path, label, icon: Icon, end }) => (
           <NavLink key={path} to={path} end={end} className={itemClass}>
             <Icon className="w-5 h-5 retro:lg:w-4 retro:lg:h-4" />
@@ -65,6 +69,8 @@ const Navigation = ({ active = null }) => {
             </span>
           </p>
         )}
+        {/* Retro desktop hides the header, so the sandbox switches live here too */}
+        <SandboxSwitches className="px-1" />
         <NavLink to="/settings" className={itemClass} aria-label="Settings (sidebar)">
           <Settings className="w-4 h-4" />
           <span>Settings</span>

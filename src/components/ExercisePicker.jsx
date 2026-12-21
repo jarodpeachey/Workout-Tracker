@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Search, Plus, Repeat } from "lucide-react";
 import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
-import Glide from "./motion/Glide";
 
 const groupOf = (e) => (e.isCycle ? "Cycles" : getExerciseCategory(e));
 const cycleLine = (c) => {
@@ -40,22 +39,22 @@ const ExercisePicker = ({ entries, excludeIds = [], onPick, searchLabel = "Find 
         <input type="search" placeholder={placeholder || searchLabel} aria-label={searchLabel} value={query} onChange={(e) => setQuery(e.target.value)} className="w-full pl-9" />
       </div>
       {categories.length > 1 && (
-        <Glide className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-2" role="group" aria-label="Filter by group">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-2" role="group" aria-label="Filter by group">
           {[null, ...categories].map((c) => (
             <button
               key={c || "all"}
               type="button"
               onClick={() => setCategory(c)}
               aria-pressed={category === c}
-              className={`px-2.5 py-0.5 rounded-btn text-xs whitespace-nowrap border inline-flex items-center gap-1 ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
+              className={`chip-fade px-2.5 py-0.5 rounded-btn text-xs whitespace-nowrap border inline-flex items-center gap-1 ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
             >
               {c === "Cycles" && <Repeat className="w-3 h-3" />}
               {c || "All"}
             </button>
           ))}
-        </Glide>
+        </div>
       )}
-      <div key={category || "all"} className="rise-in max-h-64 overflow-y-auto border border-gray-light rounded-md divide-y divide-gray-light">
+      <div key={category || "all"} className="fade-swap max-h-64 overflow-y-auto border border-gray-light rounded-md divide-y divide-gray-light">
         {available.map((ex) => (
           <button key={ex.id} type="button" onClick={() => onPick(ex)} className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-gray-light">
             <span className="min-w-0 flex items-center gap-2">

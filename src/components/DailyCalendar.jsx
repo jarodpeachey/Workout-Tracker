@@ -1,10 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { ChevronLeft, ChevronRight, CheckCircle2, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle2, CircleDashed, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import { SET_KINDS, getWorkoutOverrideId, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel } from "../lib/formats";
-import { formatWeight } from "../lib/settings";
+import { formatWeight, unitLabel } from "../lib/settings";
 import Modal from "./Modal";
 import Sheet from "./Sheet";
 import WorkoutPicker from "./WorkoutPicker";
@@ -66,20 +66,29 @@ const rmLabel = (m) => (m.test || m.basis?.key === "oneRM" || !m.format ? (m.bas
 /** Inline prompt when the weight a format needs hasn't been entered yet. */
 const MissingWeight = ({ exercise, basis, format, owner, disabled }) => {
   const { updateExerciseFields } = useWorkout();
+  const { settings } = useWorkout();
   const [value, setValue] = useState("");
+  const id = `missing-${exercise.id}`;
+  const name = basis.key === "oneRM" ? "1RM" : planWeightLabel(format);
+  const save = () => updateExerciseFields(exercise.id, owner ? { set_overrides: withFormatDetails(exercise, owner, { weight: Number(value) }) } : { [basis.field]: value });
+  // The input and its Save button share one row and one height, like every other control
   return (
-    <div className="rounded-md border border-secondary bg-secondary/10 p-3 mb-2">
-      <p className="text-sm mb-2">
-        Enter your <strong>{basis.key === "oneRM" ? "1 rep max" : planWeightLabel(format)}</strong> to see today's weights.
-      </p>
-      <div className="flex items-end gap-2">
-        <div className="flex-1">
-          <WeightInput basisKey={basis.key} value={value} onChange={setValue} showHelp={false} id={`missing-${exercise.id}`} label={basis.key === "oneRM" ? "1RM" : planWeightLabel(format)} />
-        </div>
-        <button className="btn btn-sm mb-[22px]" disabled={disabled || !value} onClick={() => updateExerciseFields(exercise.id, owner ? { set_overrides: withFormatDetails(exercise, owner, { weight: Number(value) }) } : { [basis.field]: value })}>
+    <div className="rounded-md border border-gray p-3 mb-2">
+      <label htmlFor={id} className="block mb-2">
+        Enter your {basis.key === "oneRM" ? "1 rep max" : planWeightLabel(format)} to see today's weights
+      </label>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!disabled && value) save();
+        }}
+      >
+        <input id={id} type="number" inputMode="decimal" min="0" step="any" value={value} placeholder={`${name} (${unitLabel(settings)})`} onChange={(e) => setValue(e.target.value)} className="flex-1 min-w-0" />
+        <button type="submit" className="btn shrink-0 h-[var(--control-h)] flex items-center" disabled={disabled || !value}>
           Save
         </button>
-      </div>
+      </form>
     </div>
   );
 };
@@ -352,7 +361,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             exercise: upcoming.set.member || upcoming.it.exercise.name,
             set: upcoming.set.member
               ? `${upcoming.it.exercise.name} · round ${upcoming.set.round} of ${upcoming.set.rounds}`
-              : `Set ${upcoming.j + 1} of ${upcoming.it.plan.length}${upcoming.set.kind !== "work" ? ` · ${SET_KINDS[upcoming.set.kind]?.label}` : ""}`,
+              : `Set ${upcoming.j + 1} of ${upcoming.it.plan.length}${upcoming.set.kind === "warmup" ? ` · ${SET_KINDS[upcoming.set.kind]?.label}` : ""}`,
             detail: setText(upcoming.set, { weight, basis: upcoming.it.basis, settings }),
             note: upcoming.it !== item ? "New exercise" : upcoming.set.memberId && upcoming.set.memberId !== item.plan[i]?.memberId ? "Next in the cycle" : null,
             weight: weight ?? upcoming.set.weight ?? null,
@@ -678,7 +687,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
       </Sheet>
 
       {/* Day navigation */}
-      <div data-still className={`flex justify-between items-center mb-4 ${hideDayNav ? "hidden" : ""}`}>
+      <div className={`flex justify-between items-center mb-4 ${hideDayNav ? "hidden" : ""}`}>
         <button
           onClick={() => onDayChange(currentDayIndex - 1)}
           aria-label="Previous day"
@@ -710,7 +719,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               </button>
               <div className="mt-8 pt-6 border-t border-gray-light">
                 <p className="text-sm text-gray-dark">Want a custom workout {isToday ? "today" : "this day"}? Create a one-time set of exercises.</p>
-                <button onClick={() => setAdding(true)} className="btn btn-sm btn-secondary mt-3 inline-flex items-center gap-1.5">
+                <button onClick={() => setAdding(true)} className="btn btn-sm btn-secondary mt-3 inline-flex items-center">
                   <Plus className="w-4 h-4" /> Custom workout
                 </button>
               </div>
@@ -747,7 +756,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             <div className="flex items-center gap-3 shrink-0">
               {isCompleted ? (
                 <>
-                  <span className="text-success font-semibold inline-flex items-center gap-1">
+                  <span className={`${doneSets < totalSets ? "text-partial" : "text-success"} font-semibold inline-flex items-center gap-1`}>
                     <CheckCircle2 className="w-5 h-5" /> {doneSets < totalSets ? "Finished" : "Complete"}
                   </span>
                   {!isPast && (
@@ -757,7 +766,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   )}
                 </>
               ) : isPast && doneSets > 0 ? (
-                <span className="text-gray-dark font-semibold">Not finished</span>
+                <span className="text-partial font-semibold inline-flex items-center gap-1">
+                  <CircleDashed className="w-5 h-5" /> Not finished
+                </span>
               ) : isPast ? (
                 <span className="text-danger font-semibold inline-flex items-center gap-1">
                   <XCircle className="w-5 h-5" /> Missed
@@ -778,7 +789,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               onClick={() => markWorkoutStarted?.(key)}
               disabled={isFuture}
               data-tour="start-workout"
-              className="btn w-full flex items-center justify-center gap-2 disabled:opacity-50"
+              className="btn w-full flex items-center justify-center disabled:opacity-50"
             >
               <Play className="w-4 h-4" /> Start
             </button>
@@ -792,7 +803,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   setRestRequest(null);
                   pauseWorkout(key);
                 }}
-                className={`btn w-full flex items-center justify-center gap-2 ${paused ? "" : "btn-secondary"}`}
+                className={`btn w-full flex items-center justify-center ${paused ? "" : "btn-secondary"}`}
               >
                 {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />} {paused ? "Resume workout" : "Pause workout"}
               </button>
@@ -835,7 +846,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             locked={isPast || isCompleted ? items.map((it) => it.exercise.id) : doneExIds}
           >
           {(itemId, { itemProps, handle, locked: pinned }) => {
-            const { exercise, weightOwner, format, source, basis, basisValue, plan, topSetIndex } = items.find((it) => it.exercise.id === itemId);
+            const { exercise, weightOwner, format, source, basis, basisValue, plan } = items.find((it) => it.exercise.id === itemId);
             const isTest = source === "test";
             const missing = basis.field && basisValue === null;
             const warmupsDone = isTest && plan.slice(0, format.attemptIndex).every((_, i) => completedSets[`${exercise.id}-${i}`]);
@@ -846,13 +857,14 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             const status = prog.status === "complete" ? "complete" : isPast && !isCompleted ? "missed" : prog.status;
             const open = isCardOpen(exercise.id);
             const bodyId = `ex-body-${exercise.id}`;
-            // Past day: read-only, every card washed subtle green (finished) or subtle red (not finished)
+            // Past day: read-only, every card washed subtle green (finished), yellow (partly done) or red (not started)
             const PAST = {
+              partial: { label: `${prog.done}/${prog.total} · partly done`, pill: "bg-partial/15 text-partial", ring: "ex-partial", bar: "rgb(var(--c-partial))", head: "ex-partial-fill", body: "ex-partial-fill" },
               complete: { label: "Complete", pill: "bg-success/15 text-success", ring: "ex-complete", bar: "transparent", head: "ex-complete-fill", body: "ex-complete-fill" },
-              missed: { label: prog.done ? `${prog.done}/${prog.total} · missed` : "Missed", pill: "bg-danger/15 text-danger", ring: "ex-missed", bar: "rgb(var(--c-success))", head: "ex-missed-fill", body: "ex-missed-fill" },
+              missed: { label: "Missed", pill: "bg-danger/15 text-danger", ring: "ex-missed", bar: "rgb(var(--c-danger))", head: "ex-missed-fill", body: "ex-missed-fill" },
             };
-            const STATUS = review ? PAST[status === "complete" ? "complete" : "missed"] : {
-              complete: { label: "Complete", pill: "bg-on-accent/20 text-on-accent", ring: open ? "ex-complete" : "border-transparent", bar: "transparent" },
+            const STATUS = review ? PAST[status === "complete" ? "complete" : prog.done ? "partial" : "missed"] : {
+              complete: { label: "Complete", pill: "fill-chip", ring: open ? "ex-complete" : "border-transparent", bar: "transparent" },
               partial: { label: `${prog.done}/${prog.total} sets`, pill: "bg-primary/15 text-primary", ring: "border-primary/50", bar: "var(--brand-gradient)" },
               missed: { label: prog.done ? `${prog.done}/${prog.total} · missed` : "Missed", pill: "bg-danger/15 text-danger", ring: "border-danger/40", bar: "rgb(var(--c-danger))" },
               todo: { label: `${prog.total} sets`, pill: "bg-gray-light text-gray-dark", ring: "border-gray", bar: "transparent" },
@@ -867,11 +879,10 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 className={`rounded-xl border bg-white overflow-hidden transition-shadow ${STATUS.ring} ${open ? "shadow-lg" : ""} ${exercise.id === currentExId && !open ? "glow" : ""}`}
               >
                 {/* Whole header is tappable; the chevron is the accessible toggle.
-                    Completed: solid deep-green fill with white text (≈5:1 contrast). */}
+                    Completed: the global success fill, with its readable text. */}
                 <div
                   onClick={() => toggleCard(exercise.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left select-none ${exercise.id === currentExId ? "" : "cursor-pointer"} ${solid ? "text-white" : STATUS.head || ""}`}
-                  style={solid ? { background: "var(--complete-bg)" } : undefined}
+                  className={`w-full flex items-center gap-3 px-4 py-3 text-left select-none ${exercise.id === currentExId ? "" : "cursor-pointer"} ${solid ? "fill-success" : STATUS.head || ""}`}
                 >
                   {/* Grip only where it can move: finished exercises are pinned at the top */}
                   {!pinned && (itemId === firstMovableId ? <span data-tour="day-grip" className="inline-flex shrink-0">{handle}</span> : handle)}
@@ -879,18 +890,20 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     aria-hidden
                     className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${
                       solid
-                        ? "bg-white/20 text-white"
+                        ? "fill-chip"
                         : done
-                        ? "bg-success text-on-accent"
+                        ? "fill-success"
                         : review
-                        ? "border-2 border-danger text-danger"
+                        ? prog.done
+                          ? "border-2 border-partial text-partial"
+                          : "border-2 border-danger text-danger"
                         : status === "partial"
                         ? "border-2 border-primary text-primary"
                         : "border border-gray text-gray-dark"
                     }`}
                     style={
                       review && !done && prog.done
-                        ? { background: `conic-gradient(rgb(var(--c-success) / 0.35) ${(prog.done / prog.total) * 360}deg, transparent 0)` }
+                        ? { background: `conic-gradient(rgb(var(--c-partial) / 0.35) ${(prog.done / prog.total) * 360}deg, transparent 0)` }
                         : status === "partial" && !review
                         ? { background: `conic-gradient(rgb(var(--c-primary) / 0.25) ${(prog.done / prog.total) * 360}deg, transparent 0)` }
                         : undefined
@@ -899,7 +912,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                     {done ? <CheckCircle2 className="w-5 h-5" /> : prog.done || prog.total}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h5 className={`text-lg leading-tight line-clamp-2 break-words ${solid ? "text-white" : ""}`}>{exercise.name}</h5>
+                    <h5 className={`text-lg leading-tight line-clamp-2 break-words `}>{exercise.name}</h5>
                   </div>
                   <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0 ${STATUS.pill}`}>{STATUS.label}</span>
                   {/* Take it off today (nothing checked off yet) */}
@@ -911,9 +924,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                         setRemoving(exercise);
                       }}
                       aria-label={`Remove ${exercise.name} from this workout`}
-                      className={`p-1 rounded-btn shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"} ${exercise.id === currentExId ? "-mr-1" : ""}`}
+                      className={`p-1 rounded-btn shrink-0 ${solid ? "hover:bg-black/10" : "hover:bg-gray-light"} ${exercise.id === currentExId ? "-mr-1" : ""}`}
                     >
-                      <X aria-hidden className={`w-4 h-4 ${solid ? "text-white/75" : "text-gray-dark"}`} />
+                      <X aria-hidden className={`w-4 h-4 ${solid ? "opacity-75" : "text-gray-dark"}`} />
                     </button>
                   )}
                   {/* The exercise you're on stays open: no fold toggle */}
@@ -927,15 +940,15 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                       aria-expanded={open}
                       aria-controls={bodyId}
                       aria-label={`${open ? "Hide" : "Show"} sets for ${exercise.name}`}
-                      className={`p-1 -mr-1 rounded-btn shrink-0 ${solid ? "hover:bg-on-accent/15" : "hover:bg-gray-light"}`}
+                      className={`p-1 -mr-1 rounded-btn shrink-0 ${solid ? "hover:bg-black/10" : "hover:bg-gray-light"}`}
                     >
-                      <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${solid ? "text-white/75" : "text-gray-dark"} ${open ? "rotate-180" : ""}`} />
+                      <ChevronDown aria-hidden className={`w-4 h-4 transition-transform ${solid ? "opacity-75" : "text-gray-dark"} ${open ? "rotate-180" : ""}`} />
                     </button>
                   )}
                 </div>
                 {/* Thin per-exercise progress line under the header (the green fill says it all once complete) */}
                 {!done && (
-                  <div className={`mx-4 h-0.5 rounded-full overflow-hidden ${review ? "bg-danger/40" : "bg-gray-light"}`} aria-hidden>
+                  <div className={`mx-4 h-0.5 rounded-full overflow-hidden ${review ? (prog.done ? "bg-partial/30" : "bg-danger/40") : "bg-gray-light"}`} aria-hidden>
                     <div className="h-full transition-all" style={{ width: `${(prog.done / prog.total) * 100}%`, background: STATUS.bar }} />
                   </div>
                 )}
@@ -944,7 +957,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 <div id={bodyId} className={`px-4 pt-3 pb-4 ${review ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
                 {/* Past / finished: what was done, read-only */}
                 {!canEdit && (
-                  <span className={`block text-xs truncate mb-2 ${solid ? "text-white/75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
+                  <span className={`block text-xs truncate mb-2 ${solid ? "opacity-75" : source === "override" ? "text-primary" : "text-gray-dark"}`}>
                     {isTest ? `1RM test · current ${formatWeight(exercise.oneRM, settings)}` : exercise.isCycle ? (cycleSummary(exercise) === exercise.name ? format.name : `${cycleSummary(exercise)} · ${format.name.replace("Cycle · ", "")}`) : format.name}
                     {!isTest && basis.field && basisValue !== null ? ` · ${basis.key === "oneRM" ? "1RM " : ""}${formatWeight(basisValue, settings)}` : ""}
                   </span>
@@ -1006,8 +1019,8 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                           <span className={`flex-1 flex items-center justify-between gap-2 py-1.5 ${checked ? "line-through opacity-50" : ""}`}>
                             <span className="flex items-center gap-2">
                               {setLabel(set, i)}
-                              {set.kind !== "work" && (
-                                <span className={`text-[10px] uppercase tracking-wider rounded px-1 no-underline ${i === topSetIndex ? "bg-primary/10 text-primary" : "bg-gray-light text-gray-dark"}`}>
+                              {set.kind === "warmup" && (
+                                <span className="text-[10px] uppercase tracking-wider rounded px-1 no-underline bg-gray-light text-gray-dark">
                                   {SET_KINDS[set.kind]?.label}
                                 </span>
                               )}
@@ -1067,7 +1080,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
 
                 {/* The set you're on is in this exercise: check it off from here */}
                 {nextUp && nextUp.it.exercise.id === exercise.id && (
-                  <button type="button" onClick={() => toggleSet(exercise.id, nextUp.j)} className="btn btn-sm w-full mt-3 inline-flex items-center gap-1.5" aria-label={`Set complete: ${setLabel(nextUp.set, nextUp.j)} of ${exercise.name}`}>
+                  <button type="button" onClick={() => toggleSet(exercise.id, nextUp.j)} className="btn btn-sm w-full mt-3 inline-flex items-center" aria-label={`Set complete: ${setLabel(nextUp.set, nextUp.j)} of ${exercise.name}`}>
                     <Check className="w-4 h-4" />
                     Set complete
                   </button>
@@ -1081,7 +1094,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                       setEditingFormatId(String(format?.id ?? ""));
                       setEditingId(exercise.id);
                     }}
-                    className={`btn btn-sm btn-secondary w-full ${nextUp && nextUp.it.exercise.id === exercise.id ? "mt-2" : "mt-3"} inline-flex items-center gap-1.5`}
+                    className={`btn btn-sm btn-secondary w-full ${nextUp && nextUp.it.exercise.id === exercise.id ? "mt-2" : "mt-3"} inline-flex items-center`}
                     aria-label={`Edit ${exercise.name}`}
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -1098,7 +1111,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           {/* Add an exercise to this day only (even mid-workout) */}
           {!isPast && !isCompleted && (
             <div>
-              <button type="button" onClick={() => setAdding(true)} className="btn btn-sm btn-secondary inline-flex items-center gap-1.5">
+              <button type="button" onClick={() => setAdding(true)} className="btn btn-sm btn-secondary inline-flex items-center">
                 <Plus className="w-4 h-4" /> Add exercise
               </button>
             </div>

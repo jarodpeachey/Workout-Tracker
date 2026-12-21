@@ -310,10 +310,10 @@ const LandingPage = () => {
               Project 1,000 works out every set from your maxes and then gets out of the way, so all you think about is the next rep, and the number you're chasing: a <span className="text-black font-semibold">1,000 lb</span> bench, squat and deadlift.
             </p>
             <div className="reveal mt-9 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start" data-reveal style={{ "--delay": "240ms" }}>
-              <button onClick={signup} className="btn px-7 gap-2">
+              <button onClick={signup} className="btn">
                 Start free <ArrowRight className="w-4 h-4" />
               </button>
-              <button onClick={() => navigate("/demo")} className="btn btn-secondary px-7 gap-2">
+              <button onClick={() => navigate("/demo")} className="btn btn-secondary">
                 <Play className="w-4 h-4" /> Try the demo
               </button>
             </div>
@@ -548,7 +548,7 @@ const LandingPage = () => {
           <Label className="relative">985 / 1,000</Label>
           <h2 className="relative mt-3 text-4xl md:text-6xl leading-none tracking-tight">15 lbs to go?</h2>
           <p className="relative mt-4 text-lg md:text-xl max-w-xl mx-auto text-gray-dark">Or 400. Either way the plan is the same: show up, lift what it says, watch the number climb.</p>
-          <button onClick={signup} className="relative btn mt-8 px-8 gap-2">
+          <button onClick={signup} className="relative btn mt-8">
             Get started today <ArrowRight className="w-4 h-4" />
           </button>
         </div>

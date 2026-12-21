@@ -97,7 +97,7 @@ const ExerciseSearch = ({ exercises, value, onPick, label = "Choose exercise" })
           id={`${id}-list`}
           role="listbox"
           aria-label="Exercises"
-          className="absolute z-30 left-0 right-0 top-full mt-1 max-h-72 overflow-y-auto bg-white border border-gray rounded-md shadow-lg divide-y divide-gray-light"
+          className="dropdown-menu absolute z-30 left-0 right-0 top-full mt-1 max-h-72 overflow-y-auto shadow-lg divide-y divide-gray-light"
           onMouseDown={(e) => e.preventDefault()} // keep the search focused, so the list stays open while you scroll it
         >
           {matches.map((ex, i) => (

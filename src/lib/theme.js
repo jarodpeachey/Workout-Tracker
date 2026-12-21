@@ -63,11 +63,22 @@ export const applyAccent = (accent) => {
 // (near-black, off-white, mono figures, square corners; values in src/theme/peach.json).
 // Set as data-design="retro" on <html>; Retro styles use the `retro:` Tailwind variant
 // and the "RETRO DESIGN RULES" at the end of src/index.css.
+// Fully rounded buttons, pills and tabs: on by default (Modern only; Retro stays square).
+// Its switch is on the Sandbox tab in Settings (the local sandbox server, and app admins
+// on the live site). Set as data-rounded on <html>; see the end of src/index.css.
+export const ROUNDED_KEY = "p1k-rounded";
+export const getRoundedPref = () => read(ROUNDED_KEY) !== "0";
+export const applyRounded = (on, { save = true } = {}) => {
+  if (on) document.documentElement.setAttribute("data-rounded", "");
+  else document.documentElement.removeAttribute("data-rounded");
+  if (save) write(ROUNDED_KEY, on ? "1" : "0");
+};
+
 export const DESIGN_KEY = "p1k-design";
-export const DEFAULT_DESIGN = "retro";
+export const DEFAULT_DESIGN = "glow";
 export const DESIGNS = [
-  ["glow", "Modern", "Deep navy with a glow in your color."],
-  ["retro", "Retro", "Flat near-black or off-white, mono numbers, square corners. The default."],
+  ["glow", "Modern", "Deep navy with a blue-to-teal glow. The default."],
+  ["retro", "Retro", "Flat near-black or off-white, mono numbers, square corners."],
 ];
 const DESIGN_IDS = DESIGNS.map(([id]) => id);
 const RETRO_FONTS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap";
@@ -95,26 +106,32 @@ export const applyDesign = (design, { save = true } = {}) => {
     loadRetroFonts();
   }
   if (save) write(DESIGN_KEY, value);
+  applyHomeIcon(value);
 };
 
 // ---- Accent color: one color per design, for the logo, buttons, tabs and indicators ----
 // null = the design's own default (Modern: blue -> cyan -> emerald; Retro: off-white /
 // near-black). Modern builds its gradient and glow from the color.
 export const ACCENT_KEYS = { glow: "p1k-modern-accent", retro: "p1k-retro-accent" };
-export const ACCENT_PRESETS = [
-  ["#004d65", "Deep teal"],
-  ["#f2a07b", "Peach"],
-  ["#ef4444", "Red"],
-  ["#f97316", "Orange"],
-  ["#f59e0b", "Amber"],
-  ["#22c55e", "Green"],
-  ["#14b8a6", "Teal"],
-  ["#3b82f6", "Blue"],
-  ["#8b5cf6", "Violet"],
-  ["#ec4899", "Pink"],
-  ["#64748b", "Steel"],
+// The color choices: [id, name, Modern color, Retro color]. null is the design's built-in
+// look: Modern's blue -> cyan -> emerald (Blue), Retro's off-white / near-black (Black & white).
+// Until one is picked, Modern is Orange and Retro is Black & white (getAccentColor).
+// Each one has its own home-screen icon (public/icons/<design>-<id>.png).
+export const ACCENT_CHOICES = [
+  ["orange", "Orange", "#f97316", "#f97316"],
+  ["yellow", "Yellow", "#eab308", "#eab308"],
+  ["blue", "Blue", null, "#3b82f6"],
+  ["teal", "Teal", "#14b8a6", "#004d65"],
+  ["green", "Green", "#22c55e", "#22c55e"],
+  ["pink", "Pink", "#ec4899", "#ec4899"],
+  ["purple", "Purple", "#8b5cf6", "#8b5cf6"],
+  ["red", "Red", "#ef4444", "#ef4444"],
+  ["mono", "Black & white", "#a3a3a3", null],
 ];
-export const RETRO_ACCENTS = ACCENT_PRESETS;
+/** [hex or null, name, id] for a design ("glow" = Modern, "retro") */
+export const accentPresets = (design) => ACCENT_CHOICES.map(([id, name, modern, retro]) => [design === "retro" ? retro : modern, name, id]);
+export const ACCENT_PRESETS = accentPresets("glow");
+export const RETRO_ACCENTS = accentPresets("retro");
 // The old Modern color themes, as colors (so a saved choice carries over)
 const LEGACY_ACCENTS = { ember: "#f97316", violet: "#8b5cf6", ocean: "#6366f1", steel: "#64748b" };
 
@@ -151,13 +168,15 @@ const fromHsl = (h, s, l) => {
   return [f(0) * 255, f(8) * 255, f(4) * 255];
 };
 
-// Retro's default accent is deep teal; "mono" (stored) is its plain off-white / near-black look
-export const RETRO_DEFAULT_ACCENT = "#004d65";
+// Until a color is picked: Modern is Orange, Retro is its plain off-white / near-black.
+// Picking the built-in look is stored as "default" (Modern's Blue) or "mono" (Retro).
+export const MODERN_DEFAULT_ACCENT = "#f97316";
+export const RETRO_DEFAULT_ACCENT = null;
 export const getAccentColor = (design) => {
   const v = read(ACCENT_KEYS[design] || "");
   if (HEX.test(v || "")) return v.toLowerCase();
-  if (design === "glow") return LEGACY_ACCENTS[read(ACCENT_KEY)] || null;
-  return v === "mono" ? null : RETRO_DEFAULT_ACCENT;
+  if (design === "glow") return v === "default" ? null : LEGACY_ACCENTS[read(ACCENT_KEY)] || MODERN_DEFAULT_ACCENT;
+  return RETRO_DEFAULT_ACCENT;
 };
 export const getRetroAccent = () => getAccentColor("retro");
 
@@ -206,22 +225,24 @@ export const retroAccentCss = (hex) => {
   ].join("\n");
 };
 
-/** Modern: a three-stop gradient walking the hue from the color (like blue -> cyan -> emerald), its glow, and the logo. */
+/** Modern: a three-stop gradient centred on the color, a short walk of hue either side (so Orange reads orange), its glow, and the logo. */
 export const modernStops = (hex, mode = "dark") => {
   const [h, s, l] = toHsl(rgbOf(hex));
   const grey = s < 18;
   const dl = mode === "light" ? -8 : 0; // a touch deeper on white so text stays readable
   const L = clamp(l, 38, 68) + dl;
   if (grey) return [fromHsl(h, s, L - 6), fromHsl(h, s, L + 4), fromHsl(h, s, L + 14)];
-  return [fromHsl(h, s, L), fromHsl(h - 28, clamp(s + 5, 0, 95), L - 2), fromHsl(h - 57, clamp(s, 0, 85), L - 6)];
+  return [fromHsl(h + 20, s, L + 2), fromHsl(h, clamp(s + 5, 0, 95), L - 2), fromHsl(h - 20, clamp(s, 0, 85), L - 6)];
 };
 const modernVars = (hex, mode) => {
   const [a1, a2, a3] = modernStops(hex, mode);
   const [h, s] = toHsl(rgbOf(hex));
   const darker = (rgb) => rgb.map((v) => v * 0.82);
   return {
-    "--c-primary": chan(a1),
-    "--c-primary-dim": chan(darker(a1)),
+    // Primary (links, outlines, selected text) is the gradient's middle color, so it sits
+    // inside the gradient rather than at one end of it
+    "--c-primary": chan(a2),
+    "--c-primary-dim": chan(darker(a2)),
     "--c-secondary": chan(a3),
     "--c-secondary-dim": chan(darker(a3)),
     "--c-glow": chan(a2),
@@ -257,13 +278,28 @@ export const applyAccentColor = (design, hex, { save = true } = {}) => {
   if (save) {
     try {
       if (value) localStorage.setItem(ACCENT_KEYS[design], value);
-      else if (design === "retro") localStorage.setItem(ACCENT_KEYS[design], "mono");
-      else localStorage.removeItem(ACCENT_KEYS[design]);
+      else localStorage.setItem(ACCENT_KEYS[design], design === "retro" ? "mono" : "default");
       if (design === "glow") localStorage.removeItem(ACCENT_KEY); // the old color theme is replaced
     } catch {
       /* storage blocked */
     }
     if (design === "glow" && typeof document !== "undefined") document.documentElement.removeAttribute("data-accent");
   }
+  applyHomeIcon();
+};
+/**
+ * The home-screen icon for a design and its accent color: public/icons/<modern|retro>-<color>.png
+ * (one per ACCENT_CHOICES entry). A color from before these choices gets the design's default.
+ */
+export const homeIconFor = (design, hex) => {
+  const retro = design === "retro";
+  const choice = ACCENT_CHOICES.find((c) => c[retro ? 3 : 2] === (hex || null));
+  return `/icons/${retro ? "retro" : "modern"}-${choice ? choice[0] : retro ? "mono" : "orange"}.png`;
+};
+/** Point the page's apple-touch-icon at the current look, so Add to Home Screen saves that one. */
+export const applyHomeIcon = (design = getDesignPref()) => {
+  if (typeof document === "undefined") return;
+  const link = document.querySelector('link[rel="apple-touch-icon"]');
+  if (link) link.setAttribute("href", homeIconFor(design, getAccentColor(design)));
 };
 export const applyRetroAccent = (hex, opts) => applyAccentColor("retro", hex, opts);

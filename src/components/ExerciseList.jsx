@@ -1,27 +1,30 @@
 import React, { useMemo, useState } from "react";
-import { Search, Dumbbell } from "lucide-react";
+import { Dumbbell } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import ExerciseCard from "./ExerciseCard";
-import Glide from "./motion/Glide";
-import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
+import ExerciseFilters, { NO_FILTERS } from "./ExerciseFilters";
+import { FILTER_GROUPS, EQUIPMENT, filterGroupsOf, equipmentOf, passesFilters } from "../lib/exerciseLibrary";
 
 const ExerciseList = ({ onAdd }) => {
   const { exercises, big3 } = useWorkout();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState(null);
+  const [filters, setFilters] = useState(NO_FILTERS);
 
   const missingLifts = big3.lifts.filter((l) => !l.exercise);
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = exercises
       .filter((ex) => !q || ex.name.toLowerCase().includes(q))
-      .filter((ex) => !category || getExerciseCategory(ex) === category);
-    // "All": one alphabetical list, no headings. A group: just that group.
+      .filter((ex) => passesFilters(ex, filters));
+    // One alphabetical list, no headings; just one group picked: headed by that group
     const sorted = [...filtered].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-    return sorted.length ? [[category, sorted]] : [];
-  }, [exercises, query, category]);
+    const only = filters.groups.size === 1 && !filters.equipment.size ? [...filters.groups][0] : null;
+    return sorted.length ? [[only, sorted]] : [];
+  }, [exercises, query, filters]);
 
-  const presentCategories = useMemo(() => new Set(exercises.map(getExerciseCategory)), [exercises]);
+  // The same filters as the library, showing only groups and equipment you have
+  const present = useMemo(() => ({ groups: new Set(exercises.flatMap(filterGroupsOf)), equipment: new Set(exercises.map(equipmentOf)) }), [exercises]);
+  const filtered = !!query.trim() || filters.groups.size > 0 || filters.equipment.size > 0;
 
   return (
     <div className="space-y-4">
@@ -42,37 +45,23 @@ const ExerciseList = ({ onAdd }) => {
       ))}
 
       {exercises.length > 6 && (
-        <div className="space-y-2">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark" />
-            <input
-              type="search"
-              placeholder={`Search ${exercises.length} exercises`}
-              aria-label="Search your exercises"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full pl-9"
-            />
-          </div>
-          <Glide className="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Filter by group">
-            {[null, ...[...CATEGORIES, "Other"].filter((c) => presentCategories.has(c))].map((c) => (
-              <button
-                key={c || "all"}
-                onClick={() => setCategory(c)}
-                aria-pressed={category === c}
-                className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
-              >
-                {c || "All"}
-              </button>
-            ))}
-          </Glide>
-        </div>
+        <ExerciseFilters
+          query={query}
+          onQuery={setQuery}
+          placeholder={`Search ${exercises.length} exercises`}
+          searchLabel="Search your exercises"
+          filters={filters}
+          onFilters={setFilters}
+          groups={[...FILTER_GROUPS, "Other"].filter((g) => present.groups.has(g))}
+          equipment={[...EQUIPMENT, "Other"].filter((q) => present.equipment.has(q))}
+          countFor={(g) => exercises.filter((ex) => filterGroupsOf(ex).includes(g)).length}
+        />
       )}
 
       {groups.map(([cat, list]) => (
-        <section key={cat || "all"} className="rise-in" aria-labelledby={cat ? `cat-${cat}` : undefined} aria-label={cat ? undefined : "All exercises"}>
+        <section key={cat || "all"} className="fade-swap" aria-labelledby={cat ? `cat-${cat}` : undefined} aria-label={cat ? undefined : filtered ? "Matching exercises" : "All exercises"}>
           {cat && (
-            <h5 id={`cat-${cat}`} className="text-xs uppercase tracking-wider text-gray-dark mb-2 mt-2">
+            <h5 id={`cat-${cat}`} className="subheading mb-2 mt-2">
               {cat} <span className="font-normal">· {list.length}</span>
             </h5>
           )}
@@ -84,7 +73,7 @@ const ExerciseList = ({ onAdd }) => {
         </section>
       ))}
 
-      {exercises.length > 0 && groups.length === 0 && <p className="text-gray-dark text-center py-8">No exercises match “{query}”.</p>}
+      {exercises.length > 0 && groups.length === 0 && <p className="text-gray-dark text-center py-8">{query.trim() ? `No exercises match “${query.trim()}”.` : "No exercises match these filters."}</p>}
       {exercises.length === 0 && (
         <div className="card text-center py-10">
           <p className="text-gray-dark mb-4">No exercises yet. Pick from 80+ common lifts or create your own.</p>

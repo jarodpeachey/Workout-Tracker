@@ -5,13 +5,13 @@ import { useWorkout } from "../context/WorkoutContext";
 
 const KIND_STYLE = {
   warmup: "text-gray-dark",
-  top: "text-primary font-semibold",
+  top: "",
   backoff: "",
   work: "",
 };
 
 /** Read-only list of sets for an exercise. */
-const PlanPreview = ({ plan, compact = false, topSetIndex = -1 }) => {
+const PlanPreview = ({ plan, compact = false }) => {
   const { settings } = useWorkout();
   if (!plan?.length) return null;
   return (
@@ -20,8 +20,8 @@ const PlanPreview = ({ plan, compact = false, topSetIndex = -1 }) => {
         <li key={i} className={`flex items-center justify-between gap-3 ${compact ? "text-sm" : "py-2"} ${KIND_STYLE[set.kind] || ""}`}>
           <span className="flex items-center gap-2">
             <span className="w-12 shrink-0">Set {i + 1}</span>
-            {set.kind !== "work" && (
-              <span className={`text-[10px] uppercase tracking-wider rounded px-1 ${i === topSetIndex || set.kind === "top" ? "bg-primary/10 text-primary" : "bg-gray-light text-gray-dark"}`}>
+            {set.kind === "warmup" && (
+              <span className={`text-[10px] uppercase tracking-wider rounded px-1 bg-gray-light text-gray-dark`}>
                 {SET_KINDS[set.kind]?.label}
               </span>
             )}

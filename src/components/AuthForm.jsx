@@ -90,7 +90,7 @@ const AuthForm = () => {
           ) : (
             <>
               {mode !== "forgot" ? (
-                <Glide className="grid grid-cols-2 gap-1 p-1 bg-gray-light rounded-md mb-6" role="tablist">
+                <Glide ink className="grid grid-cols-2 gap-1 p-1 bg-gray-light rounded-md mb-6" role="tablist">
                   {[
                     ["signin", "Sign in"],
                     ["signup", "Create account"],
@@ -121,7 +121,7 @@ const AuthForm = () => {
                 {mode !== "forgot" && (
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label htmlFor="password">Password</label>
+                      <label htmlFor="password" className="block">Password</label>
                       {mode === "signin" && (
                         <button type="button" onClick={() => switchMode("forgot")} className="text-xs text-primary hover:underline">
                           Forgot password?

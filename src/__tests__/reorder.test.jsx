@@ -142,18 +142,18 @@ describe.skipIf(!hasSeed)("weekly view", () => {
     const day = (label) => screen.getByRole("button", { name: new RegExp(`^${label}:`) }).closest("[class*='rounded-lg']");
     const done = day("Tuesday, Nov 24");
     expect(done.dataset.status).toBe("complete");
-    expect(done.style.background).toContain("var(--complete-bg)");
+    expect(done.className).toContain("fill-success");
     expect(within(done).getByText("Done")).toBeTruthy();
     const missed = day("Wednesday, Nov 25");
     expect(missed.dataset.status).toBe("missed");
-    expect(missed.style.background).toContain("var(--missed-bg)");
+    expect(missed.className).toContain("fill-error");
     expect(within(missed).getByText("Missed")).toBeTruthy();
   });
 });
 
 describe.skipIf(!hasSeed)("deload % and hidden completion stats", () => {
   it("a custom deload % from Settings drives the daily view", async () => {
-    renderAt("/settings");
+    renderAt("/settings#training");
     const select = await screen.findByLabelText("Deload (% lighter)", {}, { timeout: 4000 });
     expect(select.value).toBe("25");
     fireEvent.change(select, { target: { value: "10" } });

@@ -18,6 +18,8 @@ export const guessBarbell = (name = "") => {
 
 export const isBarbellExercise = (exercise, settings) => {
   if (!exercise) return false;
+  // The exercise's saved equipment wins; then the old per-exercise switch (settings.barbell)
+  if (exercise.equipment) return exercise.equipment === "Barbell";
   const choice = settings?.barbell?.[exercise.id];
   if (typeof choice === "boolean") return choice;
   return guessBarbell(exercise.name);

@@ -5,7 +5,6 @@ import { useWorkout } from "../../context/WorkoutContext";
 import { trackedWeights } from "../../lib/progress";
 import { formatWeight } from "../../lib/settings";
 import HistoryChart from "../HistoryChart";
-import Glide from "../motion/Glide";
 import ExerciseSearch from "./ExerciseSearch";
 import { Stat, changeColor, signed } from "./ProgressParts";
 
@@ -79,7 +78,8 @@ const ExerciseProgress = ({ charted, limit = null }) => {
     <div className="space-y-4">
       <ExerciseSearch exercises={exercises} value={exercise.id} onPick={pickExercise} />
       {tracked.length > 1 && (
-        <Glide key={exercise.id} className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label={`${exercise.name} variations`}>
+        // Loose chips, not a tab bar: the picked one's fill eases in (no gliding pill)
+        <div key={exercise.id} className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label={`${exercise.name} variations`}>
           {tracked.map((t) => (
             <button
               key={t.key}
@@ -87,14 +87,14 @@ const ExerciseProgress = ({ charted, limit = null }) => {
               role="tab"
               aria-selected={t === selected}
               onClick={() => pickPlan(t.key)}
-              className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${t === selected ? "chip-active" : "border-gray hover:bg-gray-light"}`}
+              className={`chip-fade px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${t === selected ? "chip-active" : "border-gray hover:bg-gray-light"}`}
             >
               {t.label}
             </button>
           ))}
-        </Glide>
+        </div>
       )}
-      <div key={`${exercise.id}-${selected?.key}`} className="rise-in space-y-4">
+      <div key={`${exercise.id}-${selected?.key}`} className="fade-swap space-y-4">
       {!selected ? (
         <p className="text-sm text-gray-dark">{exercise.name} uses your bodyweight, so there's no weight to chart.</p>
       ) : !selected.current && !selected.points.length ? (

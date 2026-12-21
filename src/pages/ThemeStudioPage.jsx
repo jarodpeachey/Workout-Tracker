@@ -66,7 +66,7 @@ const TokenRow = ({ token: t, draft, saved, onChange }) => {
 const Preview = () => (
   <div className="space-y-3" aria-label="Preview">
     <div className="card">
-      <p className="text-[11px] uppercase tracking-[0.18em] text-gray-dark">Preview</p>
+      <p className="subheading">Preview</p>
       <h3 className="mt-1">Upper A</h3>
       <p className="text-gray-dark text-sm">Bench Press, Pull-ups, Military Press</p>
       <div className="mt-3 rounded-lg border border-gray divide-y divide-gray-light">

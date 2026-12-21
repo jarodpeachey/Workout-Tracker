@@ -53,7 +53,7 @@ describe.skipIf(!hasSeed)("per-exercise 1RM tests (real account)", () => {
     expect(within(dialog).getByRole("button", { name: "1RM test for Squat" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(dialog).getByRole("button", { name: "1RM test for Weighted Chinups" }).getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       const after = sandboxTable("workouts").find((w) => w.id === before.id);
       expect(after.is_1rm).toBe(false);
@@ -68,7 +68,7 @@ describe.skipIf(!hasSeed)("per-exercise 1RM tests (real account)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Edit Pull" });
     fireEvent.click(within(dialog).getByRole("button", { name: "1RM test for Deadlift" }));
     expect(within(dialog).getByText("1RM test")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       const pull = sandboxTable("workouts").find((w) => w.name === "Pull");
       const deadlift = sandboxTable("exercises").find((e) => e.name === "Deadlift");
@@ -76,6 +76,11 @@ describe.skipIf(!hasSeed)("per-exercise 1RM tests (real account)", () => {
     });
     const card = screen.getByRole("heading", { name: /^Pull/, level: 3 }).closest(".card");
     expect(within(card).getAllByText("1RM test")).toHaveLength(2); // badge on the card + the Deadlift row
+    // The badge sits on the card's top edge, on one line; variations aren't in the accent color
+    const badge = card.querySelector("[data-badge='1rm-test']");
+    expect(badge.className).toMatch(/absolute/);
+    expect(badge.className).toMatch(/whitespace-nowrap/);
+    expect(card.querySelector("ol .text-primary")).toBeNull();
     expect(within(card).getAllByText("Reverse Pyramid").length).toBeGreaterThan(0); // others unchanged
   });
 

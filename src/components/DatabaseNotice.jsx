@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { DatabaseZap } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
+import { IS_SANDBOX } from "../utils/supabaseClient";
 
 const LABELS = {
   formats: "custom formats",
@@ -21,6 +22,8 @@ const LABELS = {
  */
 const DatabaseNotice = ({ compact = false }) => {
   const { schemaStatus, pendingCount } = useWorkout();
+  // The local/phone sandbox never talks to Supabase, so there's nothing to update.
+  if (IS_SANDBOX && import.meta.env.MODE !== "test") return null;
   const missing = Object.entries(LABELS).filter(([k]) => schemaStatus[k] === false);
   if (compact) {
     if (!pendingCount) return null;

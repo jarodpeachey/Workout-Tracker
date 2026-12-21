@@ -79,6 +79,8 @@ export const sanitizeExercise = (row) => {
     }
   }
   ex.muscles = Array.isArray(muscles) ? muscles.map((m) => asText(m).replace(/"/g, "")).filter(Boolean) : null;
+  // Equipment (migration 014): Barbell, Dumbbell... or your own word; null = worked out from the name
+  ex.equipment = typeof row.equipment === "string" && row.equipment.trim() ? asText(row.equipment).trim().slice(0, 40) : null;
   const overrides = asObject(row.set_overrides);
   ex.set_overrides = Object.fromEntries(
     Object.entries(overrides)

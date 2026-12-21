@@ -54,6 +54,8 @@ export default {
           DEFAULT: "rgb(var(--c-success) / <alpha-value>)",
           dim: "rgb(var(--c-success) / <alpha-value>)",
         },
+        partial: "rgb(var(--c-partial) / <alpha-value>)",
+        error: "rgb(var(--c-danger) / <alpha-value>)",
         danger: {
           DEFAULT: "rgb(var(--c-danger) / <alpha-value>)",
           dim: "rgb(var(--c-danger) / <alpha-value>)",

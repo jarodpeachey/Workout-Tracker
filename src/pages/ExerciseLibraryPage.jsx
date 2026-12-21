@@ -41,7 +41,7 @@ const ExerciseLibraryPage = () => {
               Anything not listed can be added by name, and works just like a built-in one.
             </p>
           </div>
-          <button onClick={() => navigate("/login?mode=signup")} className="btn btn-sm shrink-0 inline-flex items-center gap-2">
+          <button onClick={() => navigate("/login?mode=signup")} className="btn btn-sm shrink-0 inline-flex items-center">
             Start free <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -59,7 +59,7 @@ const ExerciseLibraryPage = () => {
             <img src={logo} alt="Project 1,000" className="h-10 logo-tint" />
           </button>
           <div className="flex items-center gap-2">
-            <button onClick={() => navigate("/demo")} className="btn btn-sm btn-secondary hidden sm:inline-flex items-center gap-2">
+            <button onClick={() => navigate("/demo")} className="btn btn-sm btn-secondary hidden sm:inline-flex items-center">
               <Play className="w-4 h-4" /> Try the demo
             </button>
             <button onClick={() => navigate("/login?mode=signup")} className="btn btn-sm">

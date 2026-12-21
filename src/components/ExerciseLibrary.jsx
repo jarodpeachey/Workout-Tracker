@@ -1,62 +1,43 @@
 import React, { useMemo, useState } from "react";
-import { Search, X, Trophy, Plus, Weight, Timer, CheckCircle2 } from "lucide-react";
-import Glide from "./motion/Glide";
-import { CATEGORIES, EXERCISE_LIBRARY, searchLibrary, isAlreadyAdded } from "../lib/exerciseLibrary";
+import { Trophy, Plus, CheckCircle2 } from "lucide-react";
+import { EXERCISE_LIBRARY, FILTER_GROUPS, EQUIPMENT, searchLibrary, isAlreadyAdded, filterGroupsOf, passesFilters } from "../lib/exerciseLibrary";
 import { BUILT_IN_FORMATS } from "../lib/formats";
-import { guessBarbell } from "../lib/barbell";
+import ExerciseFilters, { NO_FILTERS } from "./ExerciseFilters";
 
 const FORMAT_NAME = Object.fromEntries(BUILT_IN_FORMATS.map((f) => [f.id, f.name]));
-const REST_LABEL = { light: "Light rest", heavy: "Heavy rest" };
-const EQUIPMENT = [...new Set(EXERCISE_LIBRARY.map((x) => x.equipment))].sort();
-
-const Chip = ({ on, onClick, children, count }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    aria-pressed={on}
-    className={`shrink-0 rounded-btn border px-3 py-1.5 text-sm whitespace-nowrap transition ${on ? "chip-active font-semibold" : "border-gray text-gray-dark hover:text-black hover:bg-gray-light"}`}
-  >
-    {children}
-    {count !== undefined && <span className="ml-1.5 opacity-70 tabular-nums">{count}</span>}
-  </button>
-);
 
 /** One built-in exercise. With `onAdd`: an Add button, or "Added" once it's yours. */
 const ExerciseTile = ({ item, added, onAdd }) => {
-  const barbell = guessBarbell(item.name);
   return (
-    <li className={`card p-4 flex flex-col gap-2 ${added ? "!border-success/50" : ""}`} data-exercise={item.key} data-added={added || undefined}>
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="leading-tight">{item.name}</h4>
-        {item.big3 && (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-[11px] font-semibold px-2 py-0.5">
-            <Trophy className="w-3 h-3" aria-hidden /> Big 3
-          </span>
-        )}
-      </div>
-      {item.muscles?.length > 0 && <p className="text-xs text-primary -mt-1" data-muscles>{item.muscles.join(" · ")}</p>}
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        <span className="rounded bg-gray-light px-2 py-0.5">{item.equipment}</span>
-        <span className="rounded bg-gray-light px-2 py-0.5 inline-flex items-center gap-1">
-          <Timer className="w-3 h-3" aria-hidden /> {REST_LABEL[item.rest] || "Light rest"}
+    <li className={`card relative px-3 pb-2.5 flex items-center gap-3 ${added ? "!border-success/50 pt-4" : "pt-2.5"}`} data-exercise={item.key} data-added={added || undefined}>
+      {/* Already yours: a green pill on the card's top edge (like the workouts' 1RM test pill) */}
+      {onAdd && added && (
+        <span
+          className="absolute top-0 left-3 -translate-y-1/2 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider rounded-full px-2.5 py-1 inline-flex items-center gap-1 text-white shadow-sm"
+          style={{ background: "var(--complete-bg)" }}
+          data-badge="added"
+        >
+          <CheckCircle2 className="w-3 h-3" aria-hidden /> Added
         </span>
-        {barbell && (
-          <span className="rounded bg-gray-light px-2 py-0.5 inline-flex items-center gap-1">
-            <Weight className="w-3 h-3" aria-hidden /> Plate loading
-          </span>
-        )}
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <h4 className="leading-tight truncate">{item.name}</h4>
+          {item.big3 && (
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-[11px] font-semibold px-2 py-0.5">
+              <Trophy className="w-3 h-3" aria-hidden /> Big 3
+            </span>
+          )}
+        </div>
+        {/* Biceps / Triceps are their own groups already; legs still say which muscles */}
+        {item.category !== "Arms" && item.muscles?.length > 0 && <p className="text-xs text-primary truncate" data-muscles>{item.muscles.join(" · ")}</p>}
+        <p className="text-xs text-gray-dark truncate">{[...new Set([item.equipment, FORMAT_NAME[item.format] || "Reverse Pyramid"])].join(" · ")}</p>
       </div>
-      <p className="text-xs text-gray-dark mt-auto">Starts as {FORMAT_NAME[item.format] || "Reverse Pyramid"}</p>
-      {onAdd &&
-        (added ? (
-          <div className="text-sm font-semibold text-success flex items-center justify-center gap-1.5 pt-1">
-            <CheckCircle2 className="w-4 h-4" aria-hidden /> Added
-          </div>
-        ) : (
-          <button type="button" onClick={() => onAdd(item)} aria-label={`Add exercise: ${item.name}`} className="btn btn-sm btn-secondary w-full inline-flex items-center justify-center gap-1.5">
-            <Plus className="w-4 h-4" aria-hidden /> Add exercise
-          </button>
-        ))}
+      {onAdd && !added && (
+        <button type="button" onClick={() => onAdd(item)} aria-label={`Add to library: ${item.name}`} className="btn btn-sm btn-secondary shrink-0">
+          <Plus className="w-4 h-4" aria-hidden /> Add to Library
+        </button>
+      )}
     </li>
   );
 };
@@ -67,60 +48,35 @@ const ExerciseTile = ({ item, added, onAdd }) => {
  */
 const ExerciseLibrary = ({ exercises = [], onAdd, onCustom }) => {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState(null);
-  const [equipment, setEquipment] = useState(null);
-
-  const results = useMemo(() => searchLibrary(query, category).filter((x) => !equipment || x.equipment === equipment), [query, category, equipment]);
-  const grouped = useMemo(() => {
-    // With a search, keep relevance order in one list; otherwise group by muscle
-    if (query.trim()) return [["Results", results]];
-    return CATEGORIES.map((c) => [c, results.filter((x) => x.category === c)]).filter(([, list]) => list.length);
-  }, [results, query]);
-  const countFor = (c) => EXERCISE_LIBRARY.filter((x) => x.category === c && (!equipment || x.equipment === equipment)).length;
-
+  const [filters, setFilters] = useState(NO_FILTERS);
   const isAdded = (item) => isAlreadyAdded(item, exercises);
+
+  const results = useMemo(
+    () => searchLibrary(query).filter((x) => passesFilters(x, filters) && !(onAdd && filters.hideAdded && isAlreadyAdded(x, exercises))),
+    [query, filters, onAdd, exercises]
+  );
+  const grouped = useMemo(() => {
+    // With a search, keep relevance order in one list; otherwise group by muscle (Biceps and Triceps apart)
+    if (query.trim()) return [["Results", results]];
+    return FILTER_GROUPS.map((g) => [g, results.filter((x) => filterGroupsOf(x).includes(g))]).filter(([, list]) => list.length);
+  }, [results, query]);
+  const countFor = (g) => EXERCISE_LIBRARY.filter((x) => filterGroupsOf(x).includes(g) && passesFilters(x, { equipment: filters.equipment })).length;
 
   return (
     <>
-      {/* Filters */}
       <div className="space-y-3 mb-6">
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-            placeholder="Search exercises — e.g. incline, curl, RDL"
-            aria-label="Search exercises"
-            className="w-full pl-9 pr-9"
-          />
-          {query && (
-            <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-btn hover:bg-gray-light text-gray-dark">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-        <Glide className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" role="group" aria-label="Muscle group">
-          <Chip on={!category} onClick={() => setCategory(null)}>
-            All
-          </Chip>
-          {CATEGORIES.map((c) => (
-            <Chip key={c} on={category === c} onClick={() => setCategory(category === c ? null : c)} count={countFor(c)}>
-              {c}
-            </Chip>
-          ))}
-        </Glide>
-        <Glide className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap" role="group" aria-label="Equipment">
-          <Chip on={!equipment} onClick={() => setEquipment(null)}>
-            Any equipment
-          </Chip>
-          {EQUIPMENT.map((q) => (
-            <Chip key={q} on={equipment === q} onClick={() => setEquipment(equipment === q ? null : q)}>
-              {q}
-            </Chip>
-          ))}
-        </Glide>
+        <ExerciseFilters
+          query={query}
+          onQuery={setQuery}
+          placeholder="Search exercises — e.g. incline, curl, RDL"
+          searchLabel="Search exercises"
+          filters={filters}
+          onFilters={setFilters}
+          groups={FILTER_GROUPS}
+          equipment={EQUIPMENT}
+          countFor={countFor}
+          hideAddedLabel={onAdd ? "Don't show exercises already in my library" : null}
+        />
         <p className="text-sm text-gray-dark" role="status" aria-live="polite">
           {results.length} exercise{results.length === 1 ? "" : "s"}
           {onAdd && ` · ${results.filter(isAdded).length} added`}
@@ -143,7 +99,7 @@ const ExerciseLibrary = ({ exercises = [], onAdd, onCustom }) => {
               <h3 id={`lib-${group}`} className="mb-3 flex items-baseline gap-2">
                 {group} <span className="text-sm font-normal text-gray-dark">{list.length}</span>
               </h3>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-4 pt-2">
                 {list.map((item) => (
                   <ExerciseTile key={item.key} item={item} added={!!onAdd && isAdded(item)} onAdd={onAdd} />
                 ))}

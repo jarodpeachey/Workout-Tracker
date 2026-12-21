@@ -6,7 +6,7 @@ import SortableList from "./SortableList";
 import PlanPreview from "./PlanPreview";
 import RepsInput from "./RepsInput";
 import { useWorkout } from "../context/WorkoutContext";
-import { BASES, SET_KINDS, FORMAT_TEMPLATES, BUILT_IN_FORMATS, validateFormat, buildPlan, getTopSetIndex, summarizeFormat, toNumber } from "../lib/formats";
+import { BASES, FORMAT_TEMPLATES, BUILT_IN_FORMATS, validateFormat, buildPlan, summarizeFormat, toNumber } from "../lib/formats";
 import { formatWeight } from "../lib/settings";
 import { findBig3Exercise } from "../lib/stats";
 
@@ -151,31 +151,22 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
               const i = draft.sets.findIndex((x) => x._key === k);
               const set = draft.sets[i];
               return (
-              <div {...itemProps} className="flex items-center gap-2 flex-wrap sm:flex-nowrap border border-gray-light rounded-md p-2 bg-white">
-                {handle}
-                <span className="text-sm text-gray-dark w-8">#{i + 1}</span>
-                <RepsInput id={`set-${i}-reps`} label={`Set ${i + 1} reps`} value={set.reps ?? ""} onChange={(v) => setSet(i, { reps: v })} />
+              // One line on a phone: the small bits sit level with the inputs, AMRAP goes under reps
+              <div {...itemProps} className="flex items-start gap-1.5 sm:gap-2 border border-gray-light rounded-md p-2 bg-white">
+                <span className="h-[var(--control-h)] inline-flex items-center">{handle}</span>
+                <span className="h-[var(--control-h)] inline-flex items-center text-sm text-gray-dark w-6">{i + 1}</span>
+                <RepsInput id={`set-${i}-reps`} label={`Set ${i + 1} reps`} value={set.reps ?? ""} onChange={(v) => setSet(i, { reps: v })} inputClassName="w-[4.25rem] sm:w-20 input-sm px-2" />
                 {draft.basis !== "none" && (
                   <>
-                    <span className="text-gray-dark text-sm">@</span>
+                    <span className="h-[var(--control-h)] inline-flex items-center text-gray-dark text-sm">@</span>
                     <label className="sr-only" htmlFor={`set-${i}-pct`}>
                       Percent
                     </label>
-                    <input id={`set-${i}-pct`} type="number" inputMode="decimal" value={set.pct} onChange={(e) => setSet(i, { pct: e.target.value })} className="w-20 input-sm" />
-                    <span className="text-gray-dark text-sm">%</span>
+                    <input id={`set-${i}-pct`} type="number" inputMode="decimal" value={set.pct} onChange={(e) => setSet(i, { pct: e.target.value })} className="w-[3.75rem] sm:w-20 input-sm px-2" />
+                    <span className="h-[var(--control-h)] inline-flex items-center text-gray-dark text-sm">%</span>
                   </>
                 )}
-                <label className="sr-only" htmlFor={`set-${i}-kind`}>
-                  Set type
-                </label>
-                <select id={`set-${i}-kind`} value={set.kind} onChange={(e) => setSet(i, { kind: e.target.value })} className="input-sm flex-1 min-w-[110px]">
-                  {Object.entries(SET_KINDS).filter(([k]) => k !== "warmup").map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex">
+                <div className="flex ml-auto h-[var(--control-h)] items-center">
                   <button aria-label="Duplicate set" onClick={() => setDraft((d) => ({ ...d, sets: [...d.sets.slice(0, i + 1), { ...set, _key: nk() }, ...d.sets.slice(i + 1)] }))} className="p-1.5 hover:bg-gray-light rounded-btn">
                     <Copy className="w-4 h-4" />
                   </button>
@@ -199,13 +190,13 @@ const FormatBuilder = ({ open, onClose, format = null, template = null }) => {
         {draft.basis !== "none" && (
           <div className="bg-gray-light/60 rounded-md p-3">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <p className="text-xs uppercase tracking-wider text-gray-dark">Preview</p>
+              <p className="subheading">Preview</p>
               <span className="text-xs text-gray-dark" data-testid="preview-basis">
                 Bench Press · {benchValue !== null ? "" : "sample "}
                 {basis.short} {formatWeight(sampleValue, settings)}
               </span>
             </div>
-            <PlanPreview plan={preview} compact topSetIndex={getTopSetIndex(normalized)} />
+            <PlanPreview plan={preview} compact />
           </div>
         )}
       </div>

@@ -1,34 +1,39 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, Check, Plus, ChevronLeft } from "lucide-react";
 import Sheet from "./Sheet";
-import Glide from "./motion/Glide";
 import FormatSelect from "./FormatSelect";
 import WeightInput from "./WeightInput";
 import RestTimerPicker from "./RestTimerPicker";
 import { defaultRestTimerFor } from "../lib/rest";
 import PlanPreview from "./PlanPreview";
 import { useWorkout } from "../context/WorkoutContext";
-import { CATEGORIES, searchLibrary, isAlreadyAdded, matchLibraryExercise } from "../lib/exerciseLibrary";
+import { useTour } from "./tour/TourProvider";
+import { CATEGORIES, searchLibrary, isAlreadyAdded, matchLibraryExercise, guessEquipment } from "../lib/exerciseLibrary";
+import EquipmentPicker from "./EquipmentPicker";
 import { findFormat, BASES, getPlanFor, parseRepTarget, cleanRepTargetInput, planWeightLabel } from "../lib/formats";
 
 /**
  * Two steps: 1) pick from the library (or type a custom name), 2) choose a
  * format and enter only the weight that format uses. `item` (a library
- * exercise) skips straight to step 2 for that one.
+ * exercise) skips straight to step 2 for that one. `initialCategory` opens
+ * the library on that filter (the setup guide opens it on Chest).
  */
-const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdded }) => {
+const AddExerciseSheet = ({ open, onClose, initialName = "", initialCategory = null, item = null, onAdded }) => {
   const { exercises, addExercise, customFormats, settings } = useWorkout();
   const [step, setStep] = useState("pick");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(null);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
+  // During the setup guide the format is a choice of three, and nothing is picked for you
+  const guided = useTour().active?.id === "setup";
 
   const startDraft = (item, customName) => {
     setDraft({
       name: item?.name || customName,
-      category: item?.category || "Other",
-      format_id: item?.format || "reverse",
+      category: item?.category || "",
+      equipment: item?.equipment || guessEquipment(customName),
+      format_id: guided ? "" : item?.format || "",
       rest_timer: item?.rest || defaultRestTimerFor(customName),
       weight: "",
       warmup_sets: null, // null = your default (Settings -> Warm-ups) or the format's
@@ -40,7 +45,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    setCategory(null);
+    setCategory(initialCategory);
     setSaving(false);
     if (item) {
       startDraft(item);
@@ -64,8 +69,23 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
     ? getPlanFor({ ...previewExercise, format_id: draft.format_id, warmup_sets: draft.warmup_sets }, { customFormats, rounding: settings.rounding, defaultWarmups: settings.defaultWarmups, warmupScheme: settings.warmupScheme })
     : null;
 
+  // Name, category, format and (if the format uses one) a weight are all required
+  const missing = !draft
+    ? "name"
+    : !draft.name?.trim()
+    ? "name"
+    : !draft.category
+    ? "category"
+    : !format
+    ? "format"
+    : basis?.field && !(Number(draft.weight) > 0)
+    ? "weight"
+    : format.usesNotes && draft.notes !== "" && !parseRepTarget(draft.notes)
+    ? "rep target"
+    : null;
+
   const save = async (another) => {
-    if (!draft?.name?.trim()) return;
+    if (missing) return;
     setSaving(true);
     const row = {
       name: draft.name.trim(),
@@ -74,6 +94,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
       type: ["reverse", "tensets"].includes(draft.format_id) ? draft.format_id : "reverse",
       set_notes: format?.usesNotes ? draft.notes || null : null,
       rest_timer: draft.rest_timer,
+      equipment: draft.equipment,
     };
     if (format?.basis !== "none" && draft.warmup_sets !== null) row.warmup_sets = draft.warmup_sets;
     if (basis?.field && draft.weight !== "") row[basis.field] = draft.weight;
@@ -98,12 +119,10 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
       footer={
         step === "setup" ? (
           <div className="flex gap-2">
-            {!item && (
-              <button className="btn btn-secondary flex-1" onClick={() => save(true)} disabled={saving}>
-                Save & add another
-              </button>
-            )}
-            <button className="btn flex-1" data-tour="ex-save" onClick={() => save(false)} disabled={saving || !draft?.name?.trim() || (draft?.notes !== "" && !parseRepTarget(draft?.notes))}>
+            <button className="btn btn-secondary flex-1" onClick={onClose} disabled={saving}>
+              Cancel
+            </button>
+            <button className="btn flex-1" data-tour="ex-save" onClick={() => save(false)} disabled={saving || !!missing} title={missing ? `Add a ${missing} first` : undefined}>
               {saving ? "Saving…" : "Save"}
             </button>
           </div>
@@ -124,19 +143,19 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
               className="w-full pl-9"
             />
           </div>
-          <Glide className="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-2 -mx-1 px-1" role="tablist" aria-label="Categories">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-2 -mx-1 px-1" role="tablist" aria-label="Categories">
             {[null, ...CATEGORIES].map((c) => (
               <button
                 key={c || "all"}
                 role="tab"
                 aria-selected={category === c}
                 onClick={() => setCategory(c)}
-                className={`px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
+                className={`chip-fade px-3 py-1 rounded-btn text-sm whitespace-nowrap border ${category === c ? "chip-active" : "border-gray hover:bg-gray-light"}`}
               >
                 {c || "All"}
               </button>
             ))}
-          </Glide>
+          </div>
 
           {query.trim() && !exact && (
             <button
@@ -150,7 +169,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
             </button>
           )}
 
-          <ul key={category || "all"} className="rise-in divide-y divide-gray-light">
+          <ul key={category || "all"} className="fade-swap divide-y divide-gray-light">
             {results.map((item) => {
               const added = isAlreadyAdded(item, exercises);
               return (
@@ -195,16 +214,26 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
                   Category
                 </label>
                 <select id="ex-cat" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} className="w-full">
+                  <option value="" disabled>
+                    Choose a category
+                  </option>
                   {[...CATEGORIES, "Other"].map((c) => (
                     <option key={c}>{c}</option>
                   ))}
                 </select>
               </div>
-              <div data-tour="ex-format">
-                <label htmlFor="ex-format" className="block mb-1">
-                  Format
-                </label>
-                <FormatSelect id="ex-format" value={draft.format_id} onChange={(v) => setDraft({ ...draft, format_id: v || "reverse" })} showManage={false} />
+              <EquipmentPicker id="ex-equipment" value={draft.equipment} onChange={(v) => setDraft((d) => ({ ...d, equipment: v }))} />
+              <div data-tour="ex-format" data-chosen={draft.format_id ? "" : undefined} className="sm:col-span-2">
+                {guided ? (
+                  <GuidedFormats value={draft.format_id} onChange={(id) => setDraft((d) => ({ ...d, format_id: id, notes: id === "standard" && !d.notes ? "8-12" : d.notes }))} />
+                ) : (
+                  <>
+                    <label htmlFor="ex-format" className="block mb-1">
+                      Format
+                    </label>
+                    <FormatSelect id="ex-format" value={draft.format_id} placeholder="Choose a format" onChange={(v) => setDraft({ ...draft, format_id: v || "" })} showManage={false} />
+                  </>
+                )}
               </div>
             </div>
             {basis?.field && (
@@ -233,8 +262,8 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
             )}
             {preview && (basis?.key === "none" || draft.weight !== "") && (
               <div className="bg-gray-light/60 rounded-md p-3">
-                <p className="text-xs uppercase tracking-wider text-gray-dark mb-2">Your sets</p>
-                <PlanPreview plan={preview.plan} compact topSetIndex={preview.topSetIndex} />
+                <p className="subheading mb-2">Your sets</p>
+                <PlanPreview plan={preview.plan} compact />
               </div>
             )}
           </div>
@@ -243,5 +272,36 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", item = null, onAdde
     </Sheet>
   );
 };
+
+// The setup guide's format step: three standard formats to pick from
+const GUIDED_FORMATS = ["pyramid", "standard", "reverse"];
+const GuidedFormats = ({ value, onChange }) => (
+  <div role="radiogroup" aria-label="Format">
+    <p className="label-title mb-1">Format</p>
+    <div className="space-y-2">
+      {GUIDED_FORMATS.map((id) => {
+        const f = findFormat(id);
+        const on = value === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(id)}
+            className={`w-full text-left rounded-btn border px-3 py-2.5 flex items-start gap-3 transition-colors ${on ? "border-primary bg-primary/5" : "border-gray hover:bg-gray-light"}`}
+          >
+            <span className={`mt-0.5 w-4 h-4 shrink-0 rounded-full border-2 ${on ? "border-primary bg-primary" : "border-gray-dark"}`} aria-hidden />
+            <span>
+              <span className="font-semibold block">{f.name}</span>
+              <span className="text-xs text-gray-dark block">{f.description}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+    <p className="text-xs text-gray-dark mt-2">You can build your own formats later in Settings → Workout formats.</p>
+  </div>
+);
 
 export default AddExerciseSheet;
