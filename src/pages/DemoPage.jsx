@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Play, Timer, GripVertical, Pencil, Calculator, RotateCcw, ArrowRight, PartyPopper, Plus } from "lucide-react";
+import { Play, Timer, CheckCircle2, Calculator, RotateCcw, ArrowRight, PartyPopper, Pencil, Check, Sun, Moon } from "lucide-react";
 import logo from "../logo-2.png";
 import { WorkoutOverride } from "../context/WorkoutContext";
 import DailyCalendar from "../components/DailyCalendar";
@@ -10,37 +10,94 @@ import { getDateKey } from "../utils/timezoneUtils";
 import { usePageMeta } from "../lib/seo";
 import { dayWorkout } from "../lib/dayWorkout";
 import { timerState, shiftedStart } from "../lib/workoutTimer";
+import { useTryLook, choiceHex } from "../lib/useModernPage";
+import { ACCENT_CHOICES, modernStops } from "../lib/theme";
 
 /*
- * Public demo: the REAL day view (DailyCalendar, rest timer, plate
- * calculator, drag to reorder, Update weight) running on an in-memory Push day.
+ * Public demo: the REAL day view (DailyCalendar, rest timer, plate calculator,
+ * Update weight) running on an in-memory Push Day of simple formats, in Modern.
  * WorkoutOverride swaps the data layer for this page only; nothing is saved
  * to an account. Checked sets live in this browser like they do in the app.
  */
 const WORKOUT_ID = "demo-push";
 
 const startingExercises = () => [
-  { id: "demo-bench", name: "Bench Press", category: "Chest", format_id: "tensets", type: "tensets", oneRM: 225, rest_timer: "heavy" },
-  { id: "demo-fly", name: "Chest Fly", category: "Chest", format_id: "standard", type: "standard", same_weight_value: 40, set_notes: "12-15 reps", rest_timer: "light" },
-  { id: "demo-pushdown", name: "Tricep Pushdown", category: "Triceps", format_id: "reverse", type: "reverse", sixRM: 70, rest_timer: "light" },
-  { id: "demo-lateral", name: "Lateral Raise", category: "Shoulders", format_id: "reverse", type: "reverse", sixRM: 25, rest_timer: "light" },
+  { id: "demo-bench", name: "Bench Press", category: "Chest", equipment: "Barbell", format_id: "pyramid", type: "pyramid", oneRM: 185, rest_timer: "heavy" },
+  { id: "demo-incline", name: "Incline Dumbbell Press", category: "Chest", equipment: "Dumbbell", format_id: "standard", type: "standard", same_weight_value: 50, set_notes: "8-12", rest_timer: "light" },
+  { id: "demo-lateral", name: "Lateral Raise", category: "Shoulders", equipment: "Dumbbell", format_id: "standard", type: "standard", same_weight_value: 20, set_notes: "12-15", rest_timer: "light" },
+  { id: "demo-pushdown", name: "Tricep Pushdown", category: "Triceps", equipment: "Cable", format_id: "standard", type: "standard", same_weight_value: 50, set_notes: "10-12", rest_timer: "light" },
 ].map((e) => ({ set_overrides: {}, warmup_sets: null, metadata: {}, ...e }));
 
-const WORKOUT = { id: WORKOUT_ID, name: "Push Day", exerciseIds: ["demo-bench", "demo-fly", "demo-pushdown", "demo-lateral"], format_overrides: {}, is_1rm: false, bench_variant: "upf" };
+const WORKOUT = { id: WORKOUT_ID, name: "Push Day", exerciseIds: ["demo-bench", "demo-incline", "demo-lateral", "demo-pushdown"], format_overrides: {}, is_1rm: false, bench_variant: "upf" };
 
 const NUMERIC = new Set(["oneRM", "sixRM", "threeRM", "same_weight_value"]);
 
+// Follow along: the whole app is these few taps
 const TRY = [
-  [Play, "Start", "The workout timer starts and your next set is highlighted."],
-  [Timer, "Complete a set", "A rest timer takes over, showing what's next. Light or heavy rest, your call."],
-  [GripVertical, "Re-order the exercises", "Rearrange exercises for today. Finished ones lock to the top."],
-  [Calculator, "Click on the weight", "See exactly how many plates to load."],
-  [Pencil, "Edit an exercise", "Change a max and every set recalculates."],
-  [Plus, "Add an exercise", "Add one for today only; the saved workout doesn't change."],
+  [Play, "Tap Start", "Your first set lights up. The weight and reps are already there."],
+  [CheckCircle2, "Tap Set complete", "That's the whole log. No typing numbers in."],
+  [Timer, "Rest", "A timer counts down and shows what's next, so you can load the bar."],
+  [Calculator, "Tap a weight", "See exactly which plates go on each side."],
+  [Pencil, "Change a max", "Open an exercise, change the number, and every set updates."],
 ];
 
+// What a color swatch looks like in a design: Modern's gradient, Retro's flat color
+const swatchLook = (design, id) => {
+  const hex = choiceHex(design, id);
+  if (!hex) return design === "retro" ? "linear-gradient(135deg, #f3f1ec 0 50%, #1d1d1c 50% 100%)" : "linear-gradient(135deg, #3b82f6, #06b6d4 55%, #10b981)";
+  if (design === "retro") return hex;
+  const [a, b, c] = modernStops(hex).map((s) => `rgb(${s.map(Math.round).join(" ")})`);
+  return `linear-gradient(135deg, ${a}, ${b} 55%, ${c})`;
+};
+
+/** Try the looks: Modern or Retro, nine colors, light or dark. Nothing is saved. */
+const TryLook = ({ look, change }) => {
+  const seg = (on) => `flex-1 inline-flex items-center justify-center gap-1.5 rounded-btn px-3 py-2 text-sm font-semibold transition-colors ${on ? "bg-primary text-on-accent" : "text-gray-dark hover:text-black"}`;
+  return (
+    <div id="looks" className="card p-5 scroll-mt-24">
+      <h2 className="text-lg font-bold">Try a look</h2>
+      <p className="text-sm text-gray-dark mt-1">Change it here and the whole demo follows. Nothing is saved.</p>
+      <div className="mt-4 flex gap-1 p-1 rounded-btn border border-gray" role="radiogroup" aria-label="Design">
+        {[
+          ["glow", "Modern"],
+          ["retro", "Retro"],
+        ].map(([id, label]) => (
+          <button key={id} type="button" role="radio" aria-checked={look.design === id} onClick={() => change({ design: id })} className={seg(look.design === id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Color">
+        {ACCENT_CHOICES.map(([id, name]) => {
+          const on = look.color === id;
+          return (
+            <button key={id} type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={() => change({ color: id })} className={`w-8 h-8 rounded-btn border grid place-items-center ${on ? "ring-2 ring-offset-2 ring-offset-white ring-black/60 border-transparent" : "border-gray"}`} style={{ background: swatchLook(look.design, id) }}>
+              {on && <Check className="w-4 h-4" style={{ color: "#fff", filter: "drop-shadow(0 0 2px rgb(0 0 0 / .6))" }} aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex gap-1 p-1 rounded-btn border border-gray" role="radiogroup" aria-label="Light or dark">
+        {[
+          ["light", "Light", Sun],
+          ["dark", "Dark", Moon],
+        ].map(([id, label, Icon]) => (
+          <button key={id} type="button" role="radio" aria-checked={look.mode === id} onClick={() => change({ mode: id })} className={seg(look.mode === id)}>
+            <Icon className="w-4 h-4" aria-hidden /> {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const DemoPage = () => {
-  usePageMeta({ title: "Try the free demo", description: "Run a full Push Day in your browser: bench press, chest flys, tricep pushdowns and lateral raises with every set calculated, a rest timer and a plate calculator. No sign-up." });
+  usePageMeta({ title: "Try the free demo", description: "Run a real Push Day in your browser: every set worked out for you, one tap to check it off, a rest timer and a plate calculator. No spreadsheet, no sign-up." });
+  const [look, changeLook] = useTryLook();
+  // /demo#looks (from the landing page's themes section) goes straight to the look switcher
+  useEffect(() => {
+    if (window.location.hash === "#looks") document.getElementById("looks")?.scrollIntoView({ block: "start" });
+  }, []);
   const navigate = useNavigate();
   const today = useMemo(() => new Date(), []);
   const todayKey = getDateKey(today);
@@ -156,9 +213,9 @@ const DemoPage = () => {
         <div className="text-center mb-8">
           <p className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-primary font-semibold mb-3">Live demo · no sign-up</p>
           <h1 className="text-4xl md:text-5xl font-bold">
-            Try a real <span className="text-gradient">Push Day</span>
+            Your <span className="text-gradient">Push Day</span>, already planned
           </h1>
-          <p className="mt-3 text-lg text-gray-dark max-w-2xl mx-auto">The real app. Try anything; nothing is saved.</p>
+          <p className="mt-3 text-lg text-gray-dark max-w-2xl mx-auto">This is the real app. Tap Start and follow the highlighted set. Nothing is saved.</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
@@ -169,13 +226,14 @@ const DemoPage = () => {
             </WorkoutOverride>
           </section>
 
-          <aside className="space-y-4 lg:sticky lg:top-24 min-w-0">
+          <aside className="space-y-4 min-w-0">
+            <TryLook look={look} change={changeLook} />
             {finished ? (
               <div className="rounded-xl p-[1.5px]" style={{ background: "var(--brand-gradient)", boxShadow: "var(--glow-strong)" }}>
                 <div className="rounded-[11px] bg-white p-5 text-center">
                   <PartyPopper className="w-8 h-8 mx-auto text-secondary" />
                   <h2 className="text-xl font-bold mt-2">That's a workout.</h2>
-                  <p className="text-sm text-gray-dark mt-1">Sign up to keep it, plan your week and track every max on the way to 1,000.</p>
+                  <p className="text-sm text-gray-dark mt-1">That's all there is to it. Sign up and every workout runs like this, with your own lifts and your own week.</p>
                   <button onClick={() => navigate("/login?mode=signup")} className="btn w-full mt-4 inline-flex items-center justify-center">
                     Start free <ArrowRight className="w-4 h-4" />
                   </button>
@@ -183,11 +241,11 @@ const DemoPage = () => {
               </div>
             ) : (
               <div className="card p-5">
-                <h2 className="text-lg font-bold mb-3">Things to try</h2>
-                <ul className="space-y-3">
+                <h2 className="text-lg font-bold mb-3">Follow along</h2>
+                <ol className="space-y-3">
                   {TRY.map(([Icon, title, copy]) => (
                     <li key={title} className="flex gap-3">
-                      <span className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-primary/10 border border-primary/25">
+                      <span className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center bg-primary/10 border border-primary/25">
                         <Icon className="w-4 h-4 text-primary" />
                       </span>
                       <span className="text-sm">
@@ -196,11 +254,11 @@ const DemoPage = () => {
                       </span>
                     </li>
                   ))}
-                </ul>
+                </ol>
               </div>
             )}
             <div className="card p-5">
-              <p className="text-sm text-gray-dark">Like it? Your own exercises, maxes and week, synced on every device.</p>
+              <p className="text-sm text-gray-dark">Like it? Add your lifts, pick your days, and the app plans every set from here on.</p>
               <button onClick={() => navigate("/login?mode=signup")} className="btn w-full mt-3">
                 Sign up free
               </button>

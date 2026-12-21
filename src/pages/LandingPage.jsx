@@ -1,31 +1,38 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Play, Timer, GripVertical, PieChart, CalendarDays, Trophy, TrendingUp, Calculator, Cloud, Dumbbell, ArrowRight, Palette, SunMoon, SlidersHorizontal, Target } from "lucide-react";
+import { Play, ArrowRight, Sparkles, Dumbbell, ListChecks, Calendar, Timer, TrendingUp, Palette } from "lucide-react";
 import logo from "../logo-2.png";
+import shotHome from "../assets/landing/home.webp";
+import shotExList from "../assets/landing/exlist.webp";
+import shotExAdd from "../assets/landing/exadd.webp";
+import shotWkList from "../assets/landing/wklist.webp";
+import shotWkNew from "../assets/landing/wknew.webp";
+import shotMonth from "../assets/landing/month.webp";
+import shotWeek from "../assets/landing/week.webp";
+import shotDay from "../assets/landing/day.webp";
 import shotLive from "../assets/landing/live.webp";
 import shotRest from "../assets/landing/rest.webp";
-import shotDaily from "../assets/landing/daily.webp";
-import shotDashboard from "../assets/landing/dashboard.webp";
-import shotWeekly from "../assets/landing/weekly.webp";
-import shotSets from "../assets/landing/sets-by-muscle.webp";
 import shotBig3 from "../assets/landing/big3.webp";
-import shotDesktop from "../assets/landing/desktop-dashboard.webp";
-import shotDesktopDark from "../assets/landing/desktop-dark.webp";
-import shotSettings from "../assets/landing/settings-design.webp";
-import themeDark from "../assets/landing/theme-dark.webp";
-import themeMono from "../assets/landing/theme-mono.webp";
-import themePeach from "../assets/landing/theme-peach.webp";
-import themeViolet from "../assets/landing/theme-violet-light.webp";
-import themeModern from "../assets/landing/theme-modern.webp";
-import themeModernOrange from "../assets/landing/theme-modern-orange.webp";
+import shotExp from "../assets/landing/exp.webp";
+import modernLight from "../assets/landing/t-modern-light.webp";
+import modernDark from "../assets/landing/t-modern-dark.webp";
+import retroLight from "../assets/landing/t-retro-light.webp";
+import retroDark from "../assets/landing/t-retro-dark.webp";
+import lookOrange from "../assets/landing/look-orange.webp";
+import lookBlue from "../assets/landing/look-blue.webp";
+import lookPink from "../assets/landing/look-pink.webp";
+import lookPurple from "../assets/landing/look-purple.webp";
+import lookGreen from "../assets/landing/look-green.webp";
+import lookTeal from "../assets/landing/look-teal.webp";
 import { PLANS, TRIAL_DAYS } from "../lib/billing";
 import { usePageMeta } from "../lib/seo";
+import useModernPage from "../lib/useModernPage";
 
 /*
- * Marketing page, in the app's own design (Retro by default: flat surfaces, mono
- * figures, square corners, one accent color). It's built on the theme tokens, so
- * it follows the visitor's design, accent and light/dark choice. Screenshots come
- * from the fictional demo account (`npm run dev:demo`), never real user data.
+ * Marketing page, always in the Modern design (useModernPage). It follows the
+ * visitor's accent and light/dark choice. Hero, the four steps (one per tab),
+ * Big 3 progress, themes, pricing, footer. Screenshots come from the fictional
+ * demo account (`npm run dev:demo`), never real user data.
  */
 
 // Adds .in to [data-reveal] elements as they scroll into view (once).
@@ -51,7 +58,7 @@ const useReveal = () => {
   }, []);
 };
 
-// Counts up to `to` once it's on screen; the number and the bar move together.
+// Counts up to `to` once it's on screen.
 const useCountUp = (to, ms = 2200) => {
   const ref = useRef(null);
   const [value, setValue] = useState(0);
@@ -86,34 +93,23 @@ const useCountUp = (to, ms = 2200) => {
 
 /* ---- Building blocks ----------------------------------------------------- */
 
-// A flat phone: thin outline, small radius, one soft shadow
-const Phone = ({ src, alt, className = "", crop = false }) => (
-  <div className={`rounded-[22px] border border-gray bg-white p-1.5 ${className}`} style={{ boxShadow: "var(--card-shadow)" }}>
-    <div className={`rounded-[16px] overflow-hidden bg-white ${crop ? "aspect-[390/560]" : ""}`}>
+const Phone = ({ src, alt, className = "", glow = false, crop = false }) => (
+  <div className={`rounded-[30px] border border-gray bg-white p-1.5 ${className}`} style={{ boxShadow: glow ? "var(--glow-strong), var(--card-shadow)" : "var(--card-shadow)" }}>
+    <div className={`rounded-[24px] overflow-hidden bg-white ${crop ? "aspect-[390/560]" : ""}`}>
       <img src={src} alt={alt} className={`block w-full ${crop ? "h-full object-cover object-top" : ""}`} loading="lazy" />
     </div>
   </div>
 );
 
-// Small mono caps label (Retro's label style)
-const Label = ({ children, className = "" }) => <p className={`font-mono text-[11px] uppercase tracking-[0.14em] text-gray-dark ${className}`}>{children}</p>;
-
-const Eyebrow = ({ icon: Icon, n, children }) => (
-  <p className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-primary mb-4">
-    {n && <span className="text-gray-dark">{n}</span>}
-    <Icon className="w-3.5 h-3.5" /> {children}
-  </p>
+// A soft blob of the accent color behind a visual
+const Halo = ({ className = "" }) => (
+  <div aria-hidden className={`absolute rounded-full blur-3xl opacity-25 pointer-events-none ${className}`} style={{ background: "var(--brand-gradient)" }} />
 );
 
-const Bullets = ({ items }) => (
-  <ul className="mt-6 border-t border-gray">
-    {items.map((t) => (
-      <li key={t} className="flex gap-3 py-3 border-b border-gray text-[15px]">
-        <Check className="w-4 h-4 mt-0.5 shrink-0 text-primary" strokeWidth={2.5} aria-hidden />
-        <span>{t}</span>
-      </li>
-    ))}
-  </ul>
+const Kicker = ({ icon: Icon, children, className = "" }) => (
+  <p className={`inline-flex items-center gap-2 text-sm font-semibold text-primary ${className}`}>
+    {Icon && <Icon className="w-4 h-4" aria-hidden />} {children}
+  </p>
 );
 
 const Section = ({ id, className = "", children }) => (
@@ -122,7 +118,79 @@ const Section = ({ id, className = "", children }) => (
   </section>
 );
 
-/* ---- The road to 1,000 ---------------------------------------------------- */
+const Heading = ({ kicker, title, copy, icon }) => (
+  <div className="text-center max-w-2xl mx-auto reveal" data-reveal>
+    <Kicker icon={icon}>{kicker}</Kicker>
+    <h2 className="mt-3 text-3xl md:text-[44px] leading-tight">{title}</h2>
+    {copy && <p className="mt-4 text-lg text-gray-dark">{copy}</p>}
+  </div>
+);
+
+/* ---- The four steps, one per tab ------------------------------------------ */
+
+const STEPS = [
+  {
+    tab: [Dumbbell, "Exercises"],
+    title: "Add an exercise",
+    copy: "Pick one from the library or make your own. Enter a weight and choose how you want to do your sets.",
+    shots: [
+      [shotExList, "Exercises tab: your exercises with their format and weight"],
+      [shotExAdd, "Adding Cable Chest Fly: category, equipment, format, weight and rest"],
+    ],
+  },
+  {
+    tab: [ListChecks, "Workouts"],
+    title: "Build a workout",
+    copy: "Give it a name and add exercises. Push, Pull, Legs, or anything you like.",
+    shots: [
+      [shotWkList, "Workouts tab: Legs, Pull and Push with their exercises"],
+      [shotWkNew, "New workout: Push with four exercises"],
+    ],
+  },
+  {
+    tab: [Calendar, "Schedule"],
+    title: "Put it on your calendar",
+    copy: "Pick a day for each workout. See the month, the week or one day. Tap a past day to see how it went.",
+    shots: [
+      [shotMonth, "Month view with a finished day open: Legs, 13 of 13 sets"],
+      [shotWeek, "Week view: Push today, Legs tomorrow"],
+      [shotDay, "Day view: today's Push workout, ready to start"],
+    ],
+  },
+  {
+    tab: [Timer, "Workout"],
+    title: "Work out",
+    copy: "Tap Start. Your next set is highlighted with its weight and reps. Tap Set complete, rest, repeat.",
+    shots: [
+      [shotLive, "A workout under way: set 4 of bench press highlighted"],
+      [shotRest, "Rest timer showing the next set: bench press, 195 lbs for 6"],
+    ],
+  },
+];
+
+// The phones for a step, fanned out
+const StepShots = ({ shots }) => {
+  const three = shots.length === 3;
+  return (
+    <div className={`relative mx-auto ${three ? "w-[340px] sm:w-[540px] h-[440px] sm:h-[600px]" : "w-[300px] sm:w-[400px] h-[500px] sm:h-[620px]"}`}>
+      <Halo className="w-72 h-72 left-1/2 -translate-x-1/2 top-20" />
+      {three ? (
+        <>
+          <Phone src={shots[0][0]} alt={shots[0][1]} className="absolute left-0 top-12 w-[140px] sm:w-[215px] -rotate-3" />
+          <Phone src={shots[2][0]} alt={shots[2][1]} className="absolute right-0 top-12 w-[140px] sm:w-[215px] rotate-3" />
+          <Phone src={shots[1][0]} alt={shots[1][1]} glow className="absolute left-1/2 -translate-x-1/2 top-0 w-[150px] sm:w-[225px]" />
+        </>
+      ) : (
+        <>
+          <Phone src={shots[0][0]} alt={shots[0][1]} className="absolute left-0 top-0 w-[210px] sm:w-[250px]" />
+          <Phone src={shots[1][0]} alt={shots[1][1]} glow className="absolute right-0 top-[100px] sm:top-[120px] w-[200px] sm:w-[240px]" />
+        </>
+      )}
+    </div>
+  );
+};
+
+/* ---- Big 3 ---------------------------------------------------------------- */
 const LIFTS = [
   ["Bench", 245, "var(--lift-bench)", "var(--lift-bench-ink, #ffffff)"],
   ["Squat", 335, "var(--lift-squat)", "var(--lift-squat-ink, #ffffff)"],
@@ -138,27 +206,19 @@ const Meter = () => {
     return { name, v, color, ink, fill };
   });
   return (
-    <div ref={ref} className="card p-6 md:p-8">
-      <div className="flex items-end justify-between gap-4 flex-wrap mb-5">
-        <div>
-          <Label>Bench + Squat + Deadlift</Label>
-          <p className="mt-2 leading-none">
-            <span className="font-mono text-6xl md:text-7xl font-semibold tabular-nums text-figure">{Math.round(total)}</span>
-            <span className="font-mono text-xl md:text-2xl text-gray-dark"> / 1,000 lbs</span>
-          </p>
-        </div>
-        <p className="font-mono text-sm text-secondary inline-flex items-center gap-1.5">
-          <TrendingUp className="w-4 h-4" /> 15 lbs to go
-        </p>
-      </div>
-      <div className="relative flex h-10 rounded overflow-hidden bg-gray-light" role="img" aria-label="Bench 245, squat 335, deadlift 405: 985 of 1,000 pounds">
+    <div ref={ref} className="card glow p-6 md:p-7">
+      <p className="leading-none">
+        <span className="text-gradient font-display text-6xl md:text-7xl tabular-nums">{Math.round(total)}</span>
+        <span className="text-xl md:text-2xl text-gray-dark whitespace-nowrap"> / 1,000 lbs</span>
+      </p>
+      <div className="relative mt-5 flex h-9 rounded-full overflow-hidden bg-gray-light" role="img" aria-label="Bench 245, squat 335, deadlift 405: 985 of 1,000 pounds">
         {segments.map(({ name, v, color, ink, fill }, i) => (
           <div
             key={name}
             className="relative h-full shrink-0 overflow-hidden"
             style={{ width: `${(fill / 1000) * 100}%`, background: color, boxShadow: i < segments.length - 1 && fill >= v ? "inset -2px 0 0 rgb(var(--c-white))" : undefined }}
           >
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm font-semibold whitespace-nowrap" style={{ color: ink, opacity: Math.max(0, Math.min(1, (fill / v - 0.7) / 0.3)) }}>
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold whitespace-nowrap" style={{ color: ink, opacity: Math.max(0, Math.min(1, (fill / v - 0.7) / 0.3)) }}>
               {v}
             </span>
           </div>
@@ -167,90 +227,36 @@ const Meter = () => {
       <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-gray-dark">
         {LIFTS.map(([name, v, color]) => (
           <span key={name} className="inline-flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: color }} /> {name} <span className="font-mono">{v}</span>
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} /> {name} {v}
           </span>
         ))}
+        <span className="inline-flex items-center gap-1.5 text-success font-semibold">
+          <TrendingUp className="w-4 h-4" /> 15 to go
+        </span>
       </div>
     </div>
   );
 };
 
-/* ---- Content ---------------------------------------------------------------- */
-
-// Why it's simple: the three ideas the whole app is built on
-const PRINCIPLES = [
-  ["Nothing to work out at the rack", "Enter your maxes once. Every warm-up, working set and back-off is calculated for you and rounded to weights you can load."],
-  ["Just the next set", "Your next set is highlighted and one button checks it off. Rest takes over the screen, then tells you exactly what's next."],
-  ["The goal never leaves the page", "Your Big 3 total sits at the top of every screen, counting up to 1,000. Every session is a step toward it."],
+/* ---- Themes ---------------------------------------------------------------- */
+const DESIGNS = [
+  [modernLight, "Modern", "light"],
+  [modernDark, "Modern", "dark"],
+  [retroLight, "Retro", "light"],
+  [retroDark, "Retro", "dark"],
 ];
-
-const SHOWCASE = [
-  {
-    eyebrow: [Timer, "The workout"],
-    title: "Just the next set.",
-    copy: "Tap Start and everything else gets out of the way. The set you're on is highlighted, finished exercises fold away, and one button moves you forward.",
-    bullets: ["Light and heavy rest timers", "A buzz for the last 3 seconds, so your music keeps playing", "“Up next” with the weight, so you can load the bar while you rest"],
-    visual: (
-      <div className="relative mx-auto w-[300px] sm:w-[360px] h-[560px] sm:h-[640px]">
-        <Phone src={shotLive} alt="A workout under way: the next set highlighted, with Set complete" className="absolute left-0 top-0 w-[220px] sm:w-[250px]" />
-        <Phone src={shotRest} alt="Rest timer with the next set's weight" className="absolute right-0 top-[90px] sm:top-[110px] w-[190px] sm:w-[220px]" />
-      </div>
-    ),
-  },
-  {
-    eyebrow: [GripVertical, "Your day"],
-    title: "Every set already worked out.",
-    copy: "Your day opens on the lift you're on. Weights come from your 1RM or 6RM, finished exercises turn green and lock to the top, and the rest go in whatever order the gym allows.",
-    bullets: ["Warm-ups, top sets and back-offs from one max", "Drag to reorder, deload the whole day with one switch", "Plate breakdown on every weight"],
-    visual: <Phone src={shotDaily} alt="Day view with a completed exercise" className="mx-auto w-[260px] sm:w-[300px]" />,
-  },
-  {
-    eyebrow: [CalendarDays, "Plan"],
-    title: "A week you can stick to.",
-    copy: "Put workouts on your days and the week fills in as you go: green when you showed up. Repeat a week that works, or start from a ready-made program.",
-    bullets: ["Repeat a week for as long as you like", "Time estimates for every workout", "1RM test days when you're ready to go for it"],
-    visual: <Phone src={shotWeekly} alt="Weekly schedule with finished days and today's workout" className="mx-auto w-[260px] sm:w-[300px]" />,
-  },
-  {
-    eyebrow: [PieChart, "Progress"],
-    title: "See the number move.",
-    copy: "Every new max is charted the day you hit it, your Big 3 total climbs toward 1,000, and your sets break down by muscle group so you know where the work went.",
-    bullets: ["1RM history for every lift (add old maxes too)", "Sets by muscle group: week, month, year or all time", "Big 3 total and progress since day one"],
-    visual: (
-      <div className="relative mx-auto max-w-[480px] grid grid-cols-2 gap-4 items-start">
-        <img src={shotSets} alt="Sets by muscle group chart" loading="lazy" className="rounded border border-gray" style={{ boxShadow: "var(--card-shadow)" }} />
-        <img src={shotBig3} alt="1,000 lb club card with Bench, Squat and Deadlift" loading="lazy" className="rounded border border-gray mt-10" style={{ boxShadow: "var(--card-shadow)" }} />
-      </div>
-    ),
-  },
-];
-
-// The theme gallery: the same home screen, six ways
-const LOOKS = [
-  [themeDark, "Retro", "Deep teal · dark"],
-  [shotDashboard, "Retro", "Deep teal · light"],
-  [themeMono, "Retro", "Mono · dark"],
-  [themePeach, "Retro", "Peach · light"],
-  [themeModern, "Modern", "Blue glow · dark"],
-  [themeModernOrange, "Modern", "Your color · dark"],
-];
-
-const CUSTOM = [
-  [Palette, "Two designs, any color", "Retro is flat and quiet. Modern glows. Pick a preset accent or any color you like, and the logo, buttons and charts follow."],
-  [SunMoon, "Light, dark or automatic", "Bright gym, dark garage, 5am start: switch in a tap, or follow your phone."],
-  [SlidersHorizontal, "Training that fits you", "Your formats, warm-up counts, rest times, rounding and plates. Set them once and forget them."],
-  [Target, "Your goal", "1,000 lbs is the classic. Set the total that matters to you and the app counts toward that instead."],
-];
-
-const MORE = [
-  [Calculator, "Formats that fit you", "Reverse Pyramid, UFpwrLifter, straight sets, or build your own with percentages."],
-  [Dumbbell, "80+ exercise library", "Search, pick, and it's set up with the right format and rest."],
-  [Trophy, "1RM test days", "Warm-ups ramp you up, then pick your jump and go for the PR."],
-  [Cloud, "On every device", "Synced and backed up. Your phone at the rack, your laptop at home."],
+const COLORS = [
+  [lookOrange, "Orange"],
+  [lookBlue, "Blue"],
+  [lookPink, "Pink"],
+  [lookPurple, "Purple"],
+  [lookGreen, "Green"],
+  [lookTeal, "Teal"],
 ];
 
 const LandingPage = () => {
-  usePageMeta({ title: "Project 1,000 — The simple strength tracker" });
+  usePageMeta({ title: "Project 1,000 — Strength training without the spreadsheet" });
+  useModernPage();
   const navigate = useNavigate();
   const signup = () => navigate("/login?mode=signup");
   useReveal();
@@ -260,27 +266,24 @@ const LandingPage = () => {
   };
 
   return (
-    <div className="min-h-screen text-black overflow-x-hidden" style={{ backgroundColor: "var(--page-bg)" }}>
+    <div className="min-h-screen text-black overflow-x-hidden" style={{ backgroundColor: "var(--page-bg)", backgroundImage: "var(--page-glow)" }}>
       {/* Header */}
-      <header className="sticky top-0 z-40 h-16 safe-header bg-white/80 backdrop-blur-md border-b border-gray">
+      <header className="sticky top-0 z-40 h-16 safe-header bg-white/75 backdrop-blur-md border-b border-gray/60">
         <div className="max-w-6xl mx-auto h-full flex items-center justify-between px-5 sm:px-8">
           <a href="/" className="flex items-center gap-2" aria-label="Project 1,000">
             <img src={logo} alt="Project 1,000" className="h-8 logo-tint" />
           </a>
           <nav className="flex items-center gap-2">
             {[
-              ["#simple", "Why simple"],
-              ["#features", "Features"],
-              ["#yours", "Make it yours"],
+              ["#how", "How it works"],
+              ["#progress", "Progress"],
+              ["#themes", "Themes"],
               ["#pricing", "Pricing"],
             ].map(([href, label]) => (
               <a key={href} href={href} className="hidden lg:inline text-sm text-gray-dark hover:text-black px-3">
                 {label}
               </a>
             ))}
-            <a href="/exercises" onClick={linkTo("/exercises")} className="hidden lg:inline text-sm text-gray-dark hover:text-black px-3">
-              Exercises
-            </a>
             <button onClick={() => navigate("/demo")} className="btn btn-sm btn-secondary hidden sm:inline-flex">
               Try the demo
             </button>
@@ -292,22 +295,21 @@ const LandingPage = () => {
       </header>
 
       {/* Hero */}
-      <section className="relative border-b border-gray">
-        <div aria-hidden className="absolute inset-0 lp-grid pointer-events-none opacity-60" />
-        <div className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-14 md:pt-24 pb-16 md:pb-24 grid lg:grid-cols-[1.15fr_1fr] gap-14 items-center">
+      <section className="relative">
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-12 md:pt-20 pb-12 md:pb-16 grid lg:grid-cols-[1.1fr_1fr] gap-14 items-center">
           <div className="text-center lg:text-left">
             <div className="reveal" data-reveal>
-              <Label className="inline-flex items-center gap-2 border border-gray rounded px-2.5 py-1 bg-white">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand" aria-hidden /> The simple strength tracker
-              </Label>
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
+                <Sparkles className="w-4 h-4" aria-hidden /> No spreadsheets. No complicated apps.
+              </span>
             </div>
-            <h1 className="reveal mt-6 font-heading font-semibold tracking-tight leading-[1.02] text-[44px] sm:text-[60px] lg:text-[68px] text-title" data-reveal style={{ "--delay": "80ms" }}>
-              Less app.
+            <h1 className="reveal mt-6 font-heading font-bold tracking-tight leading-[1.04] text-[44px] sm:text-[58px] lg:text-[66px] text-black" data-reveal style={{ "--delay": "80ms" }}>
+              Stop tracking.
               <br />
-              More lifting.
+              <span className="text-gradient">Start lifting.</span>
             </h1>
-            <p className="reveal mt-6 text-lg md:text-xl text-gray-dark max-w-xl mx-auto lg:mx-0 leading-relaxed" data-reveal style={{ "--delay": "160ms" }}>
-              Project 1,000 works out every set from your maxes and then gets out of the way, so all you think about is the next rep, and the number you're chasing: a <span className="text-black font-semibold">1,000 lb</span> bench, squat and deadlift.
+            <p className="reveal mt-6 text-lg md:text-xl text-gray-dark max-w-lg mx-auto lg:mx-0 leading-relaxed" data-reveal style={{ "--delay": "160ms" }}>
+              Add your lifts once. Every workout after that tells you the weight, the reps and when to rest.
             </p>
             <div className="reveal mt-9 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start" data-reveal style={{ "--delay": "240ms" }}>
               <button onClick={signup} className="btn">
@@ -317,205 +319,121 @@ const LandingPage = () => {
                 <Play className="w-4 h-4" /> Try the demo
               </button>
             </div>
-            <dl className="reveal mt-10 grid grid-cols-3 max-w-md mx-auto lg:mx-0 border border-gray rounded bg-white divide-x divide-gray" data-reveal style={{ "--delay": "300ms" }}>
-              {[
-                ["0", "maths at the rack"],
-                ["1", "set on screen"],
-                ["1,000", "lbs to aim for"],
-              ].map(([n, l]) => (
-                <div key={l} className="px-3 py-3 text-left">
-                  <dt className="sr-only">{l}</dt>
-                  <dd className="font-mono text-2xl font-semibold text-figure leading-none">{n}</dd>
-                  <dd className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-gray-dark">{l}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="reveal mt-4 text-sm text-gray-dark" data-reveal style={{ "--delay": "340ms" }}>
-              {TRIAL_DAYS}-day free trial · no card needed to start
+            <p className="reveal mt-5 text-sm text-gray-dark" data-reveal style={{ "--delay": "300ms" }}>
+              {TRIAL_DAYS} days free, no card needed
             </p>
           </div>
 
-          {/* The app: home screen and a workout under way */}
           <div className="reveal relative mx-auto w-[310px] sm:w-[380px] h-[560px] sm:h-[660px]" data-reveal style={{ "--delay": "120ms" }}>
-            <Phone src={shotDashboard} alt="Project 1,000 home screen: today's workout and the 1,000 lb club total" className="absolute left-0 top-0 w-[230px] sm:w-[270px]" />
-            <Phone src={shotLive} alt="A workout under way: the next set highlighted" className="absolute right-0 top-[120px] sm:top-[140px] w-[190px] sm:w-[220px]" />
+            <Halo className="w-80 h-80 left-4 top-28" />
+            <Phone src={shotHome} alt="Project 1,000 home: today's Push workout, the week and the 1,000 lb club total" className="absolute left-0 top-0 w-[230px] sm:w-[270px]" />
+            <Phone src={shotLive} alt="A workout under way: the next set highlighted" glow className="absolute right-0 top-[120px] sm:top-[140px] w-[200px] sm:w-[230px]" />
           </div>
         </div>
       </section>
 
-      {/* Why simple */}
-      <Section id="simple" className="py-16 md:py-24">
-        <div className="max-w-2xl reveal" data-reveal>
-          <Label className="text-primary">Simple, on purpose</Label>
-          <h2 className="mt-3 text-3xl md:text-[40px] leading-tight">Built to keep your head in the workout.</h2>
-          <p className="mt-4 text-lg text-gray-dark leading-relaxed">Most fitness apps want your attention. This one wants you to put the phone down and lift. Everything is decided before you walk in, so the gym is just you and the bar.</p>
-        </div>
-        <ol className="mt-10 grid md:grid-cols-3 border border-gray rounded bg-white divide-y md:divide-y-0 md:divide-x divide-gray">
-          {PRINCIPLES.map(([title, copy], i) => (
-            <li key={title} className="reveal p-6 md:p-7" data-reveal style={{ "--delay": `${i * 90}ms` }}>
-              <p className="font-mono text-sm text-primary">0{i + 1}</p>
-              <h3 className="mt-3 text-lg">{title}</h3>
-              <p className="mt-2 text-[15px] text-gray-dark leading-relaxed">{copy}</p>
-            </li>
-          ))}
-        </ol>
-      </Section>
-
-      {/* The goal */}
-      <Section className="pb-16 md:pb-24">
-        <div className="grid lg:grid-cols-[1fr_1.4fr] gap-10 items-center">
-          <div className="reveal" data-reveal>
-            <Label className="text-primary">The goal</Label>
-            <h2 className="mt-3 text-3xl md:text-[40px] leading-tight">What's the 1,000 Pound Club?</h2>
-            <p className="mt-4 text-lg text-gray-dark leading-relaxed">Add up your one-rep maxes in the bench press, squat and deadlift. Hit 1,000 lbs and you're in. Every set the app gives you is a step toward that number, and it's always on screen.</p>
-          </div>
-          <div className="reveal" data-reveal style={{ "--delay": "120ms" }}>
-            <Meter />
-          </div>
-        </div>
-      </Section>
-
-      {/* Features */}
-      <div id="features" className="border-y border-gray bg-white/50 scroll-mt-16">
-        <Section className="py-16 md:py-24 space-y-24 md:space-y-32">
-          {SHOWCASE.map(({ eyebrow: [Icon, label], title, copy, bullets, visual }, i) => (
-            <div key={label} className="grid md:grid-cols-2 gap-12 md:gap-16 items-center">
-              <div className={`reveal ${i % 2 ? "md:order-2" : ""}`} data-reveal>
-                <Eyebrow icon={Icon} n={`0${i + 1}`}>
-                  {label}
-                </Eyebrow>
-                <h2 className="text-3xl md:text-[40px] leading-tight">{title}</h2>
-                <p className="mt-4 text-lg text-gray-dark leading-relaxed">{copy}</p>
-                <Bullets items={bullets} />
-              </div>
-              <div className={`reveal relative ${i % 2 ? "md:order-1" : ""}`} data-reveal style={{ "--delay": "150ms" }}>
-                {visual}
-              </div>
-            </div>
-          ))}
-        </Section>
-      </div>
-
-      {/* Make it yours */}
-      <Section id="yours" className="py-16 md:py-24">
-        <div className="grid lg:grid-cols-[1fr_auto] gap-10 items-end">
-          <div className="max-w-2xl reveal" data-reveal>
-            <Label className="text-primary">Make it yours</Label>
-            <h2 className="mt-3 text-3xl md:text-[40px] leading-tight">Set it up your way. Then forget about it.</h2>
-            <p className="mt-4 text-lg text-gray-dark leading-relaxed">Pick a look you like training with and the way you like to train. Change it once in Settings and the whole app follows, so nothing gets in the way when it's time to lift.</p>
-          </div>
-        </div>
-
-        {/* The same home screen, six ways */}
-        <div className="mt-10 -mx-5 sm:mx-0 px-5 sm:px-0 flex sm:grid sm:grid-cols-3 lg:grid-cols-6 gap-4 overflow-x-auto no-scrollbar snap-x" role="list" aria-label="The home screen in different designs and colors">
-          {LOOKS.map(([src, design, look], i) => (
-            <figure key={look} role="listitem" className="reveal shrink-0 w-[160px] sm:w-auto snap-start" data-reveal style={{ "--delay": `${i * 60}ms` }}>
-              <Phone src={src} alt={`Home screen: ${design}, ${look}`} crop className="w-full" />
-              <figcaption className="mt-2.5">
-                <span className="block text-sm font-semibold">{design}</span>
-                <span className="block font-mono text-[11px] text-gray-dark">{look}</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-
-        <div className="mt-16 grid md:grid-cols-[1fr_300px] lg:grid-cols-[1fr_340px] gap-12 items-center">
-          <ul className="grid sm:grid-cols-2 gap-px bg-gray border border-gray rounded overflow-hidden">
-            {CUSTOM.map(([Icon, title, copy], i) => (
-              <li key={title} className="reveal bg-white p-6" data-reveal style={{ "--delay": `${i * 70}ms` }}>
-                <Icon className="w-5 h-5 text-primary" aria-hidden />
-                <h3 className="mt-4 text-lg">{title}</h3>
-                <p className="mt-1.5 text-[15px] text-gray-dark leading-relaxed">{copy}</p>
+      {/* How it works: one step per tab */}
+      <div id="how" className="scroll-mt-16 border-y border-gray/60 bg-white/50">
+        <Section className="py-16 md:py-24">
+          <Heading kicker="How it works" title="Four steps to your first workout." />
+          <ol className="mt-14 md:mt-20 space-y-20 md:space-y-28">
+            {STEPS.map(({ tab: [Icon, tabName], title, copy, shots }, i) => (
+              <li key={title} className="grid md:grid-cols-2 gap-10 md:gap-16 items-center">
+                <div className={`reveal text-center md:text-left ${i % 2 ? "md:order-2" : ""}`} data-reveal>
+                  <div className="flex items-center gap-3 justify-center md:justify-start">
+                    <span className="w-10 h-10 rounded-full grid place-items-center text-[#fff] font-bold text-lg" style={{ background: "var(--brand-gradient)", boxShadow: "var(--glow)" }}>
+                      {i + 1}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-gray bg-white px-3 py-1 text-sm font-semibold">
+                      <Icon className="w-4 h-4 text-primary" aria-hidden /> {tabName}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-3xl md:text-[40px] leading-tight">{title}</h3>
+                  <p className="mt-4 text-lg text-gray-dark leading-relaxed max-w-md mx-auto md:mx-0">{copy}</p>
+                </div>
+                <div className={`reveal ${i % 2 ? "md:order-1" : ""}`} data-reveal style={{ "--delay": "140ms" }}>
+                  <StepShots shots={shots} />
+                </div>
               </li>
             ))}
-          </ul>
-          <div className="reveal" data-reveal style={{ "--delay": "150ms" }}>
-            <Phone src={shotSettings} alt="Settings: pick a design and an accent color" className="mx-auto w-[260px] lg:w-[300px]" />
+          </ol>
+        </Section>
+      </div>
+
+      {/* Big 3 progress */}
+      <Section id="progress" className="py-16 md:py-24">
+        <Heading icon={TrendingUp} kicker="Big 3 progress" title="Bench + squat + deadlift." copy="Add up your best bench, squat and deadlift. Get to 1,000 lbs and you're in the club. Every new max is saved and charted." />
+        <div className="mt-12 grid lg:grid-cols-[1.1fr_1fr] gap-10 items-center">
+          <div className="reveal" data-reveal>
+            <Meter />
+          </div>
+          <div className="reveal relative mx-auto w-[300px] sm:w-[400px] h-[480px] sm:h-[600px]" data-reveal style={{ "--delay": "120ms" }}>
+            <Halo className="w-72 h-72 left-10 top-20" />
+            <Phone src={shotBig3} alt="Big 3 page: 985 lb total, up 140 since the start" glow className="absolute left-0 top-0 w-[200px] sm:w-[250px]" />
+            <Phone src={shotExp} alt="Bench press 1RM chart: 205 to 245 lbs" className="absolute right-0 top-[100px] sm:top-[120px] w-[190px] sm:w-[230px]" />
           </div>
         </div>
       </Section>
 
-      {/* Every device */}
-      <div className="border-y border-gray bg-white/50">
+      {/* Themes */}
+      <div id="themes" className="scroll-mt-16 border-y border-gray/60 bg-white/50">
         <Section className="py-16 md:py-24">
-          <div className="max-w-2xl reveal" data-reveal>
-            <Label className="text-primary">Everywhere you train</Label>
-            <h2 className="mt-3 text-3xl md:text-[40px] leading-tight">At the rack on your phone. At home on your laptop.</h2>
-            <p className="mt-4 text-lg text-gray-dark">Install it to your home screen, or open it in any browser. Same account, same plan.</p>
+          <Heading icon={Palette} kicker="Themes" title="Make it look how you want." copy="Two designs, nine colors, light or dark." />
+          <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6" role="list" aria-label="Modern and Retro, light and dark">
+            {DESIGNS.map(([src, design, mode], i) => (
+              <figure key={`${design}-${mode}`} role="listitem" className="reveal" data-reveal style={{ "--delay": `${i * 70}ms` }}>
+                <Phone src={src} alt={`Home screen: ${design}, ${mode} mode`} crop className="w-full" />
+                <figcaption className="mt-3 text-center">
+                  <span className="font-semibold">{design}</span> <span className="text-gray-dark">· {mode}</span>
+                </figcaption>
+              </figure>
+            ))}
           </div>
-          <div className="relative mt-10 reveal" data-reveal style={{ "--delay": "120ms" }}>
-            <BrowserFrame src={shotDesktop} alt="Project 1,000 home on a laptop, light mode" />
-            <div className="hidden md:block absolute -bottom-10 -right-4 lg:-right-10 w-[46%]">
-              <BrowserFrame src={shotDesktopDark} alt="The schedule on a laptop, dark mode" small />
-            </div>
+          <div className="mt-10 -mx-5 sm:mx-0 px-5 sm:px-0 flex sm:grid sm:grid-cols-6 gap-3 overflow-x-auto no-scrollbar snap-x" role="list" aria-label="Some of the colors">
+            {COLORS.map(([src, color], i) => (
+              <figure key={color} role="listitem" className="reveal shrink-0 w-[110px] sm:w-auto snap-start" data-reveal style={{ "--delay": `${i * 50}ms` }}>
+                <Phone src={src} alt={`Home screen in ${color}`} crop className="w-full" />
+                <figcaption className="mt-2 text-center text-sm font-semibold">{color}</figcaption>
+              </figure>
+            ))}
+          </div>
+          <div className="mt-10 text-center reveal" data-reveal>
+            <a href="/demo#looks" onClick={linkTo("/demo#looks")} className="btn btn-secondary">
+              Try them in the demo <ArrowRight className="w-4 h-4" />
+            </a>
           </div>
         </Section>
       </div>
-
-      {/* More */}
-      <Section className="pt-24 pb-12 md:pt-32 md:pb-20">
-        <ul className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-gray border border-gray rounded overflow-hidden">
-          {MORE.map(([Icon, title, copy], i) => (
-            <li key={title} className="reveal bg-white p-6" data-reveal style={{ "--delay": `${i * 80}ms` }}>
-              <Icon className="w-5 h-5 text-primary" aria-hidden />
-              <h3 className="mt-4 text-lg">{title}</h3>
-              <p className="mt-1.5 text-[15px] text-gray-dark leading-relaxed">{copy}</p>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* How it works */}
-      <Section className="py-12 md:py-20">
-        <h2 className="text-3xl md:text-[40px] leading-tight reveal" data-reveal>
-          Up and lifting in three steps
-        </h2>
-        <ol className="mt-10 grid md:grid-cols-3 border border-gray rounded bg-white divide-y md:divide-y-0 md:divide-x divide-gray">
-          {[
-            ["Add your lifts", "Pick exercises from the library and enter your maxes. Not sure? Estimate; you'll test them soon."],
-            ["Build your week", "Group exercises into workouts and put them on your training days, or start from a program."],
-            ["Train", "Open today, tap Start, tick off sets. Beat a max and every set after it follows."],
-          ].map(([title, copy], i) => (
-            <li key={title} className="reveal p-6 md:p-7" data-reveal style={{ "--delay": `${i * 100}ms` }}>
-              <p className="font-mono text-sm text-primary">Step {i + 1}</p>
-              <h3 className="mt-3 text-lg">{title}</h3>
-              <p className="mt-2 text-[15px] text-gray-dark leading-relaxed">{copy}</p>
-            </li>
-          ))}
-        </ol>
-      </Section>
 
       {/* Pricing */}
       <Section id="pricing" className="py-16 md:py-24">
-        <div className="text-center max-w-xl mx-auto reveal" data-reveal>
-          <Label className="text-primary">Pricing</Label>
-          <h2 className="mt-3 text-3xl md:text-[40px] leading-tight">Every plan gets everything.</h2>
-          <p className="mt-3 text-gray-dark">
-            Start with a {TRIAL_DAYS}-day free trial, no card needed. Then pick how you'd like to pay. No ads, no upsells, nothing locked.
-          </p>
-        </div>
-        <div className="mt-10 grid md:grid-cols-3 gap-4 max-w-4xl mx-auto items-stretch" role="list" aria-label="Plans">
+        <Heading kicker="Pricing" title="Every plan gets everything." copy={`Try it free for ${TRIAL_DAYS} days, no card needed. No ads, nothing locked.`} />
+        <div className="mt-10 grid md:grid-cols-3 gap-5 max-w-4xl mx-auto items-stretch" role="list" aria-label="Plans">
           {PLANS.map((plan, i) => (
             <div
               key={plan.id}
               role="listitem"
               aria-label={`${plan.name}: ${plan.price} ${plan.per.replace("/", "per ")}`}
-              className={`reveal card !p-0 flex flex-col overflow-hidden ${plan.best ? "!border-primary border-2" : ""}`}
+              className={`reveal card !p-0 flex flex-col overflow-hidden ${plan.best ? "!border-primary border-2 glow" : ""}`}
               data-reveal
               style={{ "--delay": `${i * 80}ms` }}
             >
-              <div className="p-6 border-b border-gray">
+              <div className="p-6">
                 <div className="flex items-center justify-between gap-2">
-                  <Label>{plan.name}</Label>
-                  {plan.best && <span className="font-mono text-[10px] uppercase tracking-[0.12em] px-2 py-0.5 rounded-sm bg-primary text-on-accent">Best value</span>}
+                  <p className="font-semibold">{plan.name}</p>
+                  {plan.best && (
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full text-[#fff]" style={{ background: "var(--brand-gradient)" }}>
+                      Best value
+                    </span>
+                  )}
                 </div>
                 <p className="mt-3">
-                  <span className="font-mono text-4xl font-semibold text-figure">{plan.price}</span>
-                  <span className="font-mono text-gray-dark"> {plan.per}</span>
+                  <span className={`font-display text-5xl leading-none ${plan.best ? "text-gradient" : "text-black"}`}>{plan.price}</span>
+                  <span className="text-gray-dark"> {plan.per}</span>
                 </p>
-                <p className="text-sm text-gray-dark mt-1">{plan.note}</p>
+                <p className="text-sm text-gray-dark mt-2">{plan.note}</p>
               </div>
-              <div className="p-6 mt-auto">
+              <div className="p-6 pt-0 mt-auto">
                 <button onClick={signup} className={`btn w-full ${plan.best ? "" : "btn-secondary"}`}>
                   Start free trial
                 </button>
@@ -523,69 +441,31 @@ const LandingPage = () => {
             </div>
           ))}
         </div>
-        <ul className="reveal mt-8 max-w-4xl mx-auto grid sm:grid-cols-2 gap-x-8 text-[15px]" data-reveal aria-label="Included in every plan">
-          {[
-            "Every set calculated from your maxes",
-            "Next-set highlight with smart rest timers",
-            "Reverse Pyramid, UFpwrLifter, straight sets + your own formats",
-            "80+ exercise library and ready-made programs",
-            "Weekly schedule, deloads and 1RM test days",
-            "1RM history, sets by muscle group, Big 3 tracking",
-            "Two designs, any accent color, light and dark",
-            "Phone, tablet and laptop, synced",
-          ].map((f) => (
-            <li key={f} className="flex gap-3 py-2.5 border-b border-gray">
-              <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden /> {f}
-            </li>
-          ))}
-        </ul>
       </Section>
 
-      {/* Final CTA */}
-      <Section className="pb-12">
-        <div className="reveal rounded border border-gray bg-white px-6 py-14 md:py-20 text-center relative overflow-hidden" data-reveal style={{ boxShadow: "var(--card-shadow)" }}>
-          <div aria-hidden className="absolute inset-0 lp-grid opacity-50 pointer-events-none" />
-          <Label className="relative">985 / 1,000</Label>
-          <h2 className="relative mt-3 text-4xl md:text-6xl leading-none tracking-tight">15 lbs to go?</h2>
-          <p className="relative mt-4 text-lg md:text-xl max-w-xl mx-auto text-gray-dark">Or 400. Either way the plan is the same: show up, lift what it says, watch the number climb.</p>
-          <button onClick={signup} className="relative btn mt-8">
-            Get started today <ArrowRight className="w-4 h-4" />
-          </button>
+      {/* Footer */}
+      <footer className="border-t border-gray/60">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-6">
+          <img src={logo} alt="Project 1,000" className="h-7 logo-tint" />
+          <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+            <a href="/exercises" onClick={linkTo("/exercises")} className="text-gray-dark hover:text-primary">
+              Exercise library
+            </a>
+            <a href="/demo" onClick={linkTo("/demo")} className="text-gray-dark hover:text-primary">
+              Demo
+            </a>
+            <a href="/privacy" className="text-gray-dark hover:text-primary">
+              Privacy
+            </a>
+            <a href="/terms" className="text-gray-dark hover:text-primary">
+              Terms
+            </a>
+          </nav>
+          <p className="text-sm text-gray-dark">©{new Date().getFullYear()} Project 1,000</p>
         </div>
-        <p className="text-sm text-gray-dark text-center mt-12">
-          ©{new Date().getFullYear()} Project 1,000 ·{" "}
-          <a href="/exercises" onClick={linkTo("/exercises")} className="hover:text-primary">
-            Exercise library
-          </a>{" "}
-          ·{" "}
-          <a href="/demo" className="hover:text-primary">
-            Demo
-          </a>{" "}
-          ·{" "}
-          <a href="/privacy" className="hover:text-primary">
-            Privacy
-          </a>{" "}
-          ·{" "}
-          <a href="/terms" className="hover:text-primary">
-            Terms
-          </a>
-        </p>
-      </Section>
+      </footer>
     </div>
   );
 };
-
-// A flat browser window around a desktop screenshot
-const BrowserFrame = ({ src, alt, small = false }) => (
-  <div className="rounded border border-gray bg-white overflow-hidden" style={{ boxShadow: "var(--card-shadow)" }}>
-    <div className={`${small ? "h-6" : "h-8"} flex items-center gap-1.5 px-3 border-b border-gray bg-gray-light/60`} aria-hidden>
-      <span className="w-2.5 h-2.5 rounded-full border border-gray" />
-      <span className="w-2.5 h-2.5 rounded-full border border-gray" />
-      <span className="w-2.5 h-2.5 rounded-full border border-gray" />
-      {!small && <span className="ml-3 font-mono text-[11px] text-gray-dark truncate">project1000.app</span>}
-    </div>
-    <img src={src} alt={alt} loading="lazy" className="block w-full" />
-  </div>
-);
 
 export default LandingPage;

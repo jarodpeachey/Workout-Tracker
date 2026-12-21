@@ -274,23 +274,47 @@ describe("signed-out screens", () => {
     expect(screen.getAllByRole("button", { name: "Start free trial" }).length).toBe(3);
     for (const plan of [/Monthly: \$2\.99/, /Annual: \$23\.99/, /Lifetime: \$74\.99/]) expect(screen.getByRole("listitem", { name: plan })).toBeTruthy();
   });
-  it("landing page: hero, the 1,000 lb meter and the feature showcase with app screenshots", async () => {
+  it("landing page: hero, the four steps, Big 3, themes, pricing and footer, in Modern even for a Retro visitor", async () => {
+    localStorage.setItem("p1k-design", "retro");
+    document.documentElement.setAttribute("data-design", "retro");
     renderAt("/");
-    expect(await screen.findByRole("heading", { level: 1, name: /Less app.*More lifting/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Stop tracking.*Start lifting/i })).toBeTruthy();
+    expect(document.documentElement.hasAttribute("data-design")).toBe(false);
     expect(screen.getByRole("img", { name: /985 of 1,000 pounds/ })).toBeTruthy();
-    for (const h of ["Just the next set.", "See the number move.", "A week you can stick to.", "Set it up your way. Then forget about it."])
+    for (const h of ["Four steps to your first workout.", "Add an exercise", "Build a workout", "Put it on your calendar", "Work out", "Bench + squat + deadlift.", "Make it look how you want.", "Every plan gets everything."])
       expect(screen.getByRole("heading", { name: h })).toBeTruthy();
     // Every screenshot is described
     const shots = screen.getAllByRole("img").filter((i) => i.tagName === "IMG");
-    expect(shots.length).toBeGreaterThanOrEqual(14);
-    // Theming is shown: the same home screen in both designs
-    expect(screen.getAllByRole("img", { name: /Home screen: Modern/ }).length).toBe(2);
-    expect(shots.every((i) => i.getAttribute("alt"))).toBe(true);
+    expect(shots.length).toBeGreaterThanOrEqual(25);
+    expect(screen.getAllByRole("img", { name: /^Home screen: (Modern|Retro), (light|dark) mode$/ }).length).toBe(4);
+    expect(screen.getAllByRole("img", { name: /^Home screen in / }).length).toBe(6);
+    expect(screen.getByRole("link", { name: /Try them in the demo/ }).getAttribute("href")).toBe("/demo#looks");
+    const footer = screen.getByRole("navigation", { name: "Footer" });
+    expect(within(footer).getAllByRole("link").map((a) => a.textContent)).toEqual(["Exercise library", "Demo", "Privacy", "Terms"]);
+    expect(shots.filter((i) => i.getAttribute("alt") !== "").every((i) => i.getAttribute("alt"))).toBe(true);
+    // Leaving puts the visitor's own design back
+    cleanup();
+    expect(document.documentElement.getAttribute("data-design")).toBe("retro");
+    document.documentElement.removeAttribute("data-design");
+    localStorage.removeItem("p1k-design");
   });
   it("demo: a real, working Push day with no account", async () => {
     renderAt("/demo");
-    expect(await screen.findByRole("heading", { name: /Try a real Push Day/ })).toBeTruthy();
-    for (const name of ["Bench Press", "Chest Fly", "Tricep Pushdown", "Lateral Raise"]) expect(screen.getByRole("heading", { name, level: 5 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /Your Push Day\s*,\s*already planned/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Follow along" })).toBeTruthy();
+    // Try a look: Retro, a color, dark; nothing saved
+    const looks = screen.getByRole("radiogroup", { name: "Design" });
+    fireEvent.click(within(looks).getByRole("radio", { name: "Retro" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Color" })).getByRole("radio", { name: "Pink" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Light or dark" })).getByRole("radio", { name: /Dark/ }));
+    expect(document.documentElement.getAttribute("data-design")).toBe("retro");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.getElementById("accent-css-retro").textContent).toContain("--c-primary");
+    expect(localStorage.getItem("p1k-design")).toBeNull();
+    expect(localStorage.getItem("p1k-retro-accent")).toBeNull();
+    fireEvent.click(within(looks).getByRole("radio", { name: "Modern" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Light or dark" })).getByRole("radio", { name: /Light/ }));
+    for (const name of ["Bench Press", "Incline Dumbbell Press", "Lateral Raise", "Tricep Pushdown"]) expect(screen.getByRole("heading", { name, level: 5 })).toBeTruthy();
     // Bench is open with its sets; Start, then ticking one opens the rest timer with the next set
     await startStandard();
     fireEvent.click(screen.getByRole("checkbox", { name: "Set 1 of Bench Press" }));
@@ -306,8 +330,8 @@ describe("signed-out screens", () => {
     fireEvent.click(within(benchCard).getAllByRole("button", { name: /show plates/ })[0]);
     expect(await screen.findByTestId("barbell-graphic")).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
-    const fly = screen.getByRole("heading", { name: "Chest Fly", level: 5 }).closest("section");
-    fireEvent.click(within(fly).getByRole("button", { name: "Show sets for Chest Fly" }));
+    const fly = screen.getByRole("heading", { name: "Incline Dumbbell Press", level: 5 }).closest("section");
+    fireEvent.click(within(fly).getByRole("button", { name: "Show sets for Incline Dumbbell Press" }));
     expect(within(fly).getAllByRole("checkbox").length).toBeGreaterThan(0);
     expect(within(fly).queryAllByRole("button", { name: /show plates/ })).toHaveLength(0);
     // Set complete checks off the highlighted set
