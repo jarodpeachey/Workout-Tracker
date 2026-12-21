@@ -34,6 +34,7 @@ const modeVars = (c, { outline, shadow }) => ({
   "--c-secondary-dim": channels(c.good),
   "--c-success": channels(c.good),
   "--c-warn": channels(c.warn),
+  "--c-partial": channels(c.warn),
   "--c-danger": channels(c.bad),
   "--c-glow": channels(c.accent),
   "--c-figure": channels(c.figure),

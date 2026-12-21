@@ -17,7 +17,7 @@ import { useActiveWorkout } from "../components/ActiveWorkoutBar";
 const STATUS_STYLE = {
   done: { dot: "bg-success", label: "Done" },
   missed: { dot: "bg-danger", label: "Missed" },
-  partial: { dot: "bg-warn", label: "Some sets done" },
+  partial: { dot: "bg-partial", label: "Some sets done" },
   today: { dot: "bg-primary", label: "Today" },
   planned: { dot: "bg-gray-dark", label: "Planned" },
   rest: { dot: "bg-gray-light border border-gray", label: "Rest" },
@@ -77,7 +77,7 @@ const DashboardPage = () => {
   const resume = (at) => tour.start("setup", at);
 
   return (
-    <div className="p-4 pt-6 max-w-4xl mx-auto space-y-5">
+    <div className="p-4 pt-6 max-w-4xl mx-auto space-y-4">
       <TrialBanner />
       {showChecklist && (
         <section className="card border-2 border-primary/40" aria-label="Getting started">
@@ -153,7 +153,7 @@ const DashboardPage = () => {
                   if (active?.pausedAt) resumeWorkout(active.key);
                   navigate("/schedule?view=daily");
                 }}
-                className="btn flex items-center gap-2"
+                className="btn flex items-center"
               >
                 <Play className="w-5 h-5" /> {active ? "Resume workout" : "View workout"}
               </button>
@@ -165,7 +165,7 @@ const DashboardPage = () => {
               <h3>Build your first workout</h3>
               <p className="text-sm text-gray-dark">Group exercises into a session you can schedule.</p>
             </div>
-            <button onClick={() => navigate("/workouts?new=1")} className="btn flex items-center gap-2">
+            <button onClick={() => navigate("/workouts?new=1")} className="btn flex items-center">
               <Dumbbell className="w-5 h-5" /> Create workout
             </button>
           </div>
@@ -179,24 +179,24 @@ const DashboardPage = () => {
                 {nextUp ? `Next: ${nextUp.workout.name} on ${nextUp.date.toLocaleDateString("en-US", { weekday: "long" })}` : "Nothing else planned this week."}
               </p>
             </div>
-            <button onClick={() => navigate("/schedule")} className="btn btn-secondary flex items-center gap-2">
+            <button onClick={() => navigate("/schedule")} className="btn btn-secondary flex items-center">
               <CalendarPlus className="w-5 h-5" /> Plan week
             </button>
           </div>
         )}
 
-        {/* This week: done green, missed red, past rest days gray, today in the app color */}
+        {/* This week: the global status fills (done green, partly done yellow, missed red), past rest days gray, today in the app color */}
         <div className="grid grid-cols-7 gap-1 mt-5 pt-4 border-t border-gray-light">
           {week.map((d) => {
             const style = STATUS_STYLE[d.status];
             const past = !d.isToday && d.date < new Date();
             const fill =
               d.status === "done"
-                ? "bg-success text-white"
+                ? "fill-success"
                 : d.status === "missed"
-                ? "bg-danger text-white"
+                ? "fill-error"
                 : d.status === "partial"
-                ? "text-white"
+                ? "fill-partial"
                 : d.isToday
                 ? "bg-primary text-on-accent"
                 : past
@@ -208,7 +208,6 @@ const DashboardPage = () => {
                 to="/schedule"
                 className={`flex flex-col items-center gap-1 py-1 rounded-md transition-opacity ${fill ? `${fill} hover:opacity-90` : "hover:bg-gray-light"}`}
                 title={d.workout ? `${d.workout.name} — ${d.isToday && d.status === "today" ? "Today" : style.label}` : d.isToday ? "Today · rest day" : "Rest day"}
-                style={d.status === "partial" ? { background: "var(--partial-bg)" } : undefined}
                 aria-current={d.isToday ? "date" : undefined}
               >
                 <span className={`text-xs ${d.isToday ? "font-bold" : fill ? "" : "text-gray-dark"}`}>
@@ -229,7 +228,7 @@ const DashboardPage = () => {
       <Big3Overview summary={big3} settings={settings} />
 
       {SHOW_COMPLETION_STATS && (
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile icon={CheckCircle2} label="Workouts completed" value={stats.totalCompleted.toLocaleString()} sub="all time" />
         <StatTile
           icon={Flame}
@@ -246,7 +245,7 @@ const DashboardPage = () => {
       </div>
       )}
 
-      <nav className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Quick links">
+      <nav className="grid grid-cols-2 sm:grid-cols-4 gap-4" aria-label="Quick links">
         {[
           ["Schedule", "/schedule", "Plan your week"],
           ["Workouts", "/workouts", `${workouts.length} templates`],

@@ -176,7 +176,7 @@ const DemoPage = () => {
                   <PartyPopper className="w-8 h-8 mx-auto text-secondary" />
                   <h2 className="text-xl font-bold mt-2">That's a workout.</h2>
                   <p className="text-sm text-gray-dark mt-1">Sign up to keep it, plan your week and track every max on the way to 1,000.</p>
-                  <button onClick={() => navigate("/login?mode=signup")} className="btn w-full mt-4 inline-flex items-center justify-center gap-2">
+                  <button onClick={() => navigate("/login?mode=signup")} className="btn w-full mt-4 inline-flex items-center justify-center">
                     Start free <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -204,7 +204,7 @@ const DemoPage = () => {
               <button onClick={() => navigate("/login?mode=signup")} className="btn w-full mt-3">
                 Sign up free
               </button>
-              <button onClick={reset} className="btn btn-secondary w-full mt-2 inline-flex items-center justify-center gap-2">
+              <button onClick={reset} className="btn btn-secondary w-full mt-2 inline-flex items-center justify-center">
                 <RotateCcw className="w-4 h-4" /> Reset demo
               </button>
             </div>

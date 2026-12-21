@@ -40,13 +40,15 @@ describe("exercise library tab", () => {
     fireEvent.click(await tab("Exercise Library"));
 
     expect(within(tile("Bench Press")).getByText("Added")).toBeTruthy();
+    expect(tile("Squat").textContent).not.toMatch(/rest/i); // no rest timer lengths on the cards
     expect(within(tile("Bench Press")).queryByRole("button")).toBeNull();
     expect(within(tile("Squat")).queryByText("Added")).toBeNull();
-    fireEvent.click(within(tile("Squat")).getByRole("button", { name: "Add exercise: Squat" }));
+    fireEvent.click(within(tile("Squat")).getByRole("button", { name: "Add to library: Squat" }));
     // Nothing is saved until the format and weight are in
     const sheet = await screen.findByRole("dialog", { name: "Squat" });
     expect(sandboxTable("exercises")).toHaveLength(1);
     expect(within(sheet).queryByText(/Back to library|add another/)).toBeNull();
+    expect(within(sheet).getByRole("button", { name: "Cancel" })).toBeTruthy();
     fireEvent.change(within(sheet).getByLabelText("Format"), { target: { value: "standard" } });
     fireEvent.change(within(sheet).getByRole("spinbutton"), { target: { value: "225" } });
     fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
@@ -57,6 +59,17 @@ describe("exercise library tab", () => {
 
     fireEvent.click(await tab("My Exercises"));
     expect(await screen.findByRole("heading", { name: "Squat", level: 4 })).toBeTruthy();
+  });
+
+  it("one checkbox hides what's already in your library", async () => {
+    renderAt("/exercises/library");
+    expect((await tab("Exercise Library")).getAttribute("aria-selected")).toBe("true");
+    expect(tile("Bench Press")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByLabelText("Don't show exercises already in my library"));
+    expect(screen.queryByRole("heading", { name: "Bench Press", level: 4 })).toBeNull();
+    expect(tile("Squat")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filters (1 on)" })).toBeTruthy();
   });
 
   it("the old library address opens the tab, and no match offers a custom exercise", async () => {

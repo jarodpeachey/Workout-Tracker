@@ -80,7 +80,7 @@ export const CycleEditor = ({ open, onClose, cycle = null, onSaved }) => {
             Cancel
           </button>
           <button type="button" className="btn flex-1" onClick={save} disabled={!canSave || saving}>
-            {saving ? "Saving…" : cycle ? "Save changes" : "Create cycle"}
+            {saving ? "Saving…" : cycle ? "Save" : "Create cycle"}
           </button>
         </div>
       }
@@ -175,7 +175,7 @@ export const CycleEditor = ({ open, onClose, cycle = null, onSaved }) => {
             />
           </div>
           <div>
-            <label htmlFor="cycle-rest-between" className="block mb-1 text-sm">
+            <label htmlFor="cycle-rest-between" className="block mb-1">
               Rest between exercises
             </label>
             <select id="cycle-rest-between" value={draft.rest_between} onChange={(e) => set({ rest_between: Number(e.target.value) })} className="w-full">
@@ -187,7 +187,7 @@ export const CycleEditor = ({ open, onClose, cycle = null, onSaved }) => {
             </select>
           </div>
           <div>
-            <label htmlFor="cycle-rest-after" className="block mb-1 text-sm">
+            <label htmlFor="cycle-rest-after" className="block mb-1">
               Rest after each round
             </label>
             <select id="cycle-rest-after" value={draft.rest_after} onChange={(e) => set({ rest_after: Number(e.target.value) })} className="w-full">

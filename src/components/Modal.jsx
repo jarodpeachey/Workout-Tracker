@@ -19,7 +19,7 @@ const ModalCard = ({
   cancelText = "Cancel",
   extraText, // A second choice, between confirm and cancel
   onExtra,
-  variant = "primary", // "primary" or "danger"
+  variant = "primary", // "danger" (or danger) = a red confirm, for deleting and removing
   danger = false,
   children, // Allow custom content
   confirmDisabled = false, // Allow disabling confirm button
@@ -48,12 +48,7 @@ const ModalCard = ({
           <button
             onClick={onConfirm}
             disabled={confirmDisabled}
-            className={`btn ${danger || variant === "danger" ? "text-on-accent border-danger" : ""}`}
-            style={
-              danger || variant === "danger"
-                ? { background: "var(--danger-gradient)" }
-                : {}
-            }
+            className={`btn ${danger || variant === "danger" ? "btn-danger" : ""}`}
           >
             {confirmText}
           </button>

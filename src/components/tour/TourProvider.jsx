@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { X } from "lucide-react";
+import { X, ArrowDown } from "lucide-react";
 import { useWorkout } from "../../context/WorkoutContext";
 import { TOURS } from "./tours";
 import { getTodayLocalDate } from "../../utils/timezoneUtils";
+import logo from "../../logo-2.png";
 
 /*
  * Guided tours: a dimmed screen with a hole over the thing to tap, and a card
@@ -14,7 +15,7 @@ import { getTodayLocalDate } from "../../utils/timezoneUtils";
  *
  * Step: { id, title, body, route?, target?: selector | [selectors] (first found wins),
  *         advance?: "next" | "click" | "until", until?(h), canNext?(h), skipIf?(h),
- *         interactive? (default true: the highlighted thing can be used),
+ *         interactive? (default true: the highlighted thing can be used), brand? (logo on top),
  *         actions?: [{ label, to?: step id | "end", primary? }], nextLabel? }
  */
 
@@ -83,16 +84,21 @@ export const TourProvider = ({ children }) => {
   // Helpers the steps' conditions read
   const data = useRef({});
   data.current = { exercises, workouts, schedule, settings, location };
+  // How many exercises and workouts there were when the step began (h.atStart), so
+  // "until you've added one" steps don't count what was already there
+  const atStart = useRef({ exercises: exercises.length, workouts: workouts.length });
   const helpers = useCallback(() => {
     const d = data.current;
     return {
       ...d,
+      atStart: atStart.current,
       exists: (sel) => !!findTarget(sel),
       hasExercise: (name) => (d.exercises || []).some((e) => e.name.trim().toLowerCase() === name.toLowerCase()),
     };
   }, []);
 
   const set = (next) => {
+    atStart.current = { exercises: (data.current.exercises || []).length, workouts: (data.current.workouts || []).length };
     writeStore(next);
     setState(next);
   };
@@ -155,26 +161,44 @@ export const TourProvider = ({ children }) => {
 
   // Follow the target (it moves when the page scrolls or a sheet opens) and watch "until"
   const [rect, setRect] = useState(null);
+  const [spotRect, setSpotRect] = useState(null);
   const targetRef = useRef(null);
   const scrolledFor = useRef(null);
+  const spotScrolledFor = useRef(null);
   useEffect(() => {
     if (!step) return undefined;
     let raf;
     let lastCheck = 0;
     const tick = (t) => {
-      const el = findTarget(step.target);
+      // target / spot / arrow can be functions of the app's state (the glow moves along as you go)
+      const h = helpers();
+      const resolve = (v) => (typeof v === "function" ? v(h) : v);
+      const sel = resolve(step.target);
+      const el = sel ? findTarget(sel) : null;
       targetRef.current = el;
       if (el) {
-        if (scrolledFor.current !== step.id) {
-          scrolledFor.current = step.id;
+        if (scrolledFor.current !== `${step.id}|${sel}`) {
+          scrolledFor.current = `${step.id}|${sel}`;
           el.scrollIntoView?.({ block: "center", behavior: "smooth" });
         }
         const r = el.getBoundingClientRect();
         setRect((old) => (old && old.top === r.top && old.left === r.left && old.width === r.width && old.height === r.height ? old : { top: r.top, left: r.left, width: r.width, height: r.height, bottom: r.bottom, right: r.right }));
       } else setRect((old) => (old ? null : old));
+      // The thing to tap: step.spot gets a border and an arrow, step.arrow just the arrow
+      const spotSel = resolve(step.spot) || resolve(step.arrow);
+      const border = !!step.spot;
+      const spot = spotSel ? findTarget(spotSel) : null;
+      if (spot) {
+        const s = spot.getBoundingClientRect();
+        if (spotScrolledFor.current !== `${step.id}|${spotSel}`) {
+          spotScrolledFor.current = `${step.id}|${spotSel}`;
+          if (!spot.closest(".tour-dock")) spot.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        }
+        setSpotRect((old) => (old && old.border === border && old.top === s.top && old.left === s.left && old.width === s.width && old.height === s.height ? old : { border, top: s.top, left: s.left, width: s.width, height: s.height }));
+      } else setSpotRect((old) => (old ? null : old));
       if (step.until && t - lastCheck > 250) {
         lastCheck = t;
-        if (step.until(helpers())) {
+        if (step.until(h)) {
           next();
           return;
         }
@@ -192,30 +216,44 @@ export const TourProvider = ({ children }) => {
   useEffect(() => {
     if (!step || step.advance !== "click") return undefined;
     const onClick = (e) => {
-      const el = findTarget(step.target); // fresh: the last frame may still hold the previous step's target
+      const sel = typeof step.target === "function" ? step.target(helpers()) : step.target;
+      const el = sel ? findTarget(sel) : null; // fresh: the last frame may still hold the previous step's target
       if (el && el.contains(e.target)) setTimeout(next, 0);
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [step, next]);
+  }, [step, next, helpers]);
 
   const value = useMemo(() => ({ active: state, start, stop }), [state, start, stop]);
 
   return (
     <TourContext.Provider value={value}>
       {children}
-      {step && createPortal(<TourLayer step={step} index={index} total={steps.length} rect={rect} helpers={helpers} onNext={next} onGo={goTo} onSkip={stop} />, document.body)}
+      {step && createPortal(<TourLayer step={step} index={index} total={steps.length} rect={rect} spotRect={spotRect} helpers={helpers} onNext={next} onGo={goTo} onSkip={stop} />, document.body)}
     </TourContext.Provider>
   );
 };
 
-const TourLayer = ({ step, index, total, rect, helpers, onNext, onGo, onSkip }) => {
-  const cardRef = useRef(null);
-  const [cardH, setCardH] = useState(180);
+// The guide docks to the bottom of the screen, full width. It reserves its own
+// height (--tour-dock, see index.css), so the page, the bottom nav and any open
+// sheet sit above it and scroll as usual instead of hiding behind it.
+const TourLayer = ({ step, index, total, rect, spotRect, helpers, onNext, onGo, onSkip }) => {
+  const dockRef = useRef(null);
   const [, force] = useState(0);
   useLayoutEffect(() => {
-    if (cardRef.current) setCardH(cardRef.current.offsetHeight);
-  });
+    const el = dockRef.current;
+    const root = document.documentElement;
+    const apply = () => root.style.setProperty("--tour-dock", `${el.offsetHeight}px`);
+    apply();
+    root.setAttribute("data-tour-dock", "");
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(apply) : null;
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      root.removeAttribute("data-tour-dock");
+      root.style.removeProperty("--tour-dock");
+    };
+  }, []);
   // Re-check "canNext" while the step is on screen
   useEffect(() => {
     if (!step.canNext) return undefined;
@@ -223,24 +261,11 @@ const TourLayer = ({ step, index, total, rect, helpers, onNext, onGo, onSkip }) 
     return () => clearInterval(t);
   }, [step]);
 
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const W = Math.min(360, vw - 24);
   const hole = rect ? { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 } : null;
-  let top;
-  let left = (vw - W) / 2;
-  if (!hole) top = vh - cardH - 16;
-  else {
-    const below = hole.top + hole.height + 12;
-    const above = hole.top - 12 - cardH;
-    if (below + cardH <= vh - 8) top = below;
-    else if (above >= 8) top = above;
-    else top = hole.top > vh - (hole.top + hole.height) ? 8 : vh - cardH - 8;
-    left = Math.min(Math.max(12, hole.left + hole.width / 2 - W / 2), vw - W - 12);
-  }
   const advance = step.advance || (step.until ? "until" : "next");
   const canNext = step.canNext ? step.canNext(helpers()) : true;
   const showNext = !step.actions && advance === "next";
+  const hint = !canNext && step.waitHint ? step.waitHint : advance !== "next" && !step.actions ? step.hint || (advance === "click" ? "Tap the highlighted button." : "Do it in the highlighted area to continue.") : null;
   const dim = "rgb(0 0 0 / 0.55)";
   const block = { position: "fixed", background: dim, pointerEvents: "auto" };
 
@@ -258,7 +283,7 @@ const TourLayer = ({ step, index, total, rect, helpers, onNext, onGo, onSkip }) 
             style={{
               position: "fixed",
               ...hole,
-              borderRadius: 10,
+              borderRadius: "var(--radius-card)",
               boxShadow: "0 0 0 2px rgb(var(--c-primary)), 0 0 0 6px rgb(var(--c-primary) / 0.35)",
               pointerEvents: step.interactive === false ? "auto" : "none",
               transition: "all 160ms ease",
@@ -267,49 +292,56 @@ const TourLayer = ({ step, index, total, rect, helpers, onNext, onGo, onSkip }) 
         </>
       )}
       {!hole && step.center && <div style={{ ...block, inset: 0 }} />}
-      <div
-        ref={cardRef}
-        role="dialog"
-        aria-label="Setup guide"
-        aria-live="polite"
-        className="rounded-xl border border-gray bg-white shadow-2xl p-4"
-        style={{ position: "fixed", top: step.center && !hole ? Math.max(12, (vh - cardH) / 2) : top, left, width: W, pointerEvents: "auto", transition: "top 160ms ease, left 160ms ease" }}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-gray-dark font-semibold">
-            {step.section ? `${step.section} · ` : ""}
-            {index + 1} of {total}
-          </p>
-          <button type="button" onClick={onSkip} aria-label="Close guide" className="p-1 -mr-1 -mt-1 rounded-btn hover:bg-gray-light text-gray-dark">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <h3 className="text-lg leading-snug mt-1">{step.title}</h3>
-        {step.body && <p className="text-sm text-gray-dark mt-1">{step.body}</p>}
-        {advance !== "next" && !step.actions && <p className="text-xs text-primary font-semibold mt-2">{step.hint || (advance === "click" ? "Tap the highlighted button." : "Do it in the highlighted area to continue.")}</p>}
-        <div className="flex items-center justify-between gap-2 mt-3">
-          <button type="button" onClick={onSkip} className="text-sm text-gray-dark hover:text-black hover:underline">
-            {step.skipLabel || "Skip tour"}
-          </button>
-          <div className="flex gap-2">
-            {step.actions?.map((a) => (
-              <button key={a.label} type="button" onClick={() => (a.to ? onGo(a.to) : onNext())} className={`btn btn-sm ${a.primary ? "" : "btn-secondary"}`}>
-                {a.label}
-              </button>
-            ))}
-            {showNext && (
-              <button type="button" onClick={onNext} disabled={!canNext} className="btn btn-sm disabled:opacity-40 disabled:cursor-not-allowed">
-                {step.nextLabel || "Next"}
+      {/* The one thing to tap inside the highlighted area: a border and an arrow */}
+      {spotRect && (
+        <>
+          {spotRect.border && <div aria-hidden className="tour-spot" style={{ position: "fixed", top: spotRect.top - 2, left: spotRect.left - 4, width: spotRect.width + 8, height: spotRect.height + 4 }} />}
+          <ArrowDown aria-hidden className="tour-arrow w-6 h-6 text-primary" style={{ position: "fixed", zIndex: 1, top: spotRect.top - 30, left: spotRect.left + spotRect.width / 2 - 12 }} />
+        </>
+      )}
+      <div ref={dockRef} role="dialog" aria-label="Setup guide" aria-live="polite" className="tour-dock fixed inset-x-0 bottom-0 bg-white border-t border-gray" style={{ pointerEvents: "auto", paddingBottom: "env(safe-area-inset-bottom)" }}>
+        <div className="max-w-2xl mx-auto px-4 pt-3 pb-3" style={{ paddingLeft: "max(1rem, var(--safe-x))", paddingRight: "max(1rem, var(--safe-x))" }}>
+          <div className="flex items-center gap-3">
+            {step.brand ? <img src={logo} alt="Project 1,000" className="h-5 logo-tint" /> : <p className="subheading whitespace-nowrap">{step.section ? `${step.section} · ` : ""}{index + 1}/{total}</p>}
+            {/* Progress: one segment per step, filled in the brand gradient */}
+            <div className="flex gap-1 flex-1" aria-hidden>
+              {Array.from({ length: total }, (_, i) => (
+                <span key={i} className="h-1 flex-1 rounded-full bg-gray-light" style={i <= index ? { background: "var(--brand-gradient)" } : undefined} />
+              ))}
+            </div>
+            <button type="button" onClick={onSkip} aria-label="Close guide" className="p-1 -mr-1 rounded-btn hover:bg-gray-light text-gray-dark">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div key={step.id} className="rise-in">
+            <h3 className="text-base leading-snug mt-2">{step.title}</h3>
+            {step.body && <p className="text-sm text-gray-dark mt-0.5">{step.body}</p>}
+          </div>
+          <div className="flex items-center justify-between gap-3 mt-2.5">
+            {hint ? <p className="text-xs text-primary font-semibold">{hint}</p> : (
+              <button type="button" onClick={onSkip} className="text-sm text-gray-dark hover:text-black hover:underline">
+                {step.skipLabel || "Skip tour"}
               </button>
             )}
-            {!showNext && !step.actions && advance !== "next" && step.optional && (
-              <button type="button" onClick={onNext} className="btn btn-sm btn-secondary">
-                Skip step
-              </button>
-            )}
+            <div className="flex gap-2 shrink-0">
+              {step.actions?.map((a) => (
+                <button key={a.label} type="button" onClick={() => (a.to ? onGo(a.to) : onNext())} className={`btn btn-sm ${a.primary ? "" : "btn-secondary"}`}>
+                  {a.label}
+                </button>
+              ))}
+              {showNext && (
+                <button type="button" onClick={onNext} disabled={!canNext} data-tour="tour-next" className="btn btn-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                  {step.nextLabel || "Next"}
+                </button>
+              )}
+              {!showNext && !step.actions && advance !== "next" && step.optional && (
+                <button type="button" onClick={onNext} className="btn btn-sm btn-secondary">
+                  Skip step
+                </button>
+              )}
+            </div>
           </div>
         </div>
-        {!canNext && step.waitHint && <p className="text-xs text-gray-dark mt-2">{step.waitHint}</p>}
       </div>
     </div>
   );

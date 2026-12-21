@@ -66,19 +66,26 @@
   --accent-2: #06b6d4;
   --accent-3: #10b981;
   --logo-filter: hue-rotate(185deg) saturate(1.15);
+  /* Status: success (green), partial (yellow), error (red), as text and borders */
   --c-success: 34 197 94;
+  --c-partial: 250 204 21;
   --c-danger: 244 63 94;
   --page-bg: #020306;
   --page-glow: radial-gradient(55% 40% at 0% 0%, rgb(var(--c-primary) / 0.12), transparent 70%),
     radial-gradient(50% 36% at 100% 100%, rgb(var(--c-secondary-dim) / 0.08), transparent 70%);
   --brand-gradient: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 55%, var(--accent-3) 100%);
   --danger-gradient: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
-  /* Solid fill behind a completed exercise card; white text on it is ~5:1 */
-  --complete-bg: linear-gradient(135deg, #15803d 0%, #047857 100%);
-  /* Solid fill behind a missed workout day; white text on it is ~6:1 */
-  --missed-bg: linear-gradient(135deg, #b91c1c 0%, #9f1239 100%);
-  /* Days with only some of the sets done: amber, white text (4.9:1 or better) */
-  --partial-bg: linear-gradient(135deg, #a16207 0%, #92400e 100%);
+  /* Status fills (done / partly done / missed days and exercises), each with readable text:
+     white on green ~5:1, near-black on yellow ~10:1, white on red ~4.8:1 */
+  --success-fill: #15803d;
+  --on-success: #ffffff;
+  --partial-fill: #eab308;
+  --on-partial: #1c1917;
+  --error-fill: #dc2626;
+  --on-error: #ffffff;
+  --complete-bg: var(--success-fill);
+  --partial-bg: var(--partial-fill);
+  --missed-bg: var(--error-fill);
   --glow: 0 0 0 1px rgb(var(--c-glow) / calc(0.22 * var(--glow-k))), 0 8px 20px -10px rgb(var(--c-glow) / calc(0.55 * var(--glow-k)));
   --glow-strong: 0 0 0 1px rgb(var(--c-glow) / calc(0.38 * var(--glow-k))), 0 10px 28px -8px rgb(var(--c-glow) / calc(0.65 * var(--glow-k)));
   --btn-secondary-bg: rgb(255 255 255 / 0.05);
@@ -124,6 +131,7 @@
   --accent-2: #0891b2;
   --accent-3: #059669;
   --c-success: 22 163 74;
+  --c-partial: 161 98 7;
   --c-danger: 225 29 72;
   --page-bg: #e8edf4;
   --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(var(--c-primary) / 0.12), transparent 70%),
@@ -176,6 +184,7 @@
     --accent-2: #0891b2;
     --accent-3: #059669;
     --c-success: 22 163 74;
+    --c-partial: 161 98 7;
     --c-danger: 225 29 72;
     --page-bg: #e8edf4;
     --page-glow: radial-gradient(60% 45% at 0% 0%, rgb(var(--c-primary) / 0.12), transparent 70%),
@@ -440,10 +449,6 @@
     /* border-radius: 0 !important; */
   }
 
-  /* Reduce checkbox checkmark size globally by 10% */
-  input[type="checkbox"] {
-    transform: scale(0.9);
-  }
   input,
   select,
   textarea {
@@ -586,6 +591,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0.375rem; /* one icon-to-text spacing on every button */
     min-height: var(--control-h);
   }
   @media (min-width: 640px) {
@@ -608,6 +614,38 @@
     border-radius: var(--radius-card);
     padding: var(--card-pad);
     box-shadow: var(--card-shadow);
+  }
+
+  /* Section subheading inside a card or sheet ("Weights", "Details", "My formats"...): one style everywhere */
+  .subheading {
+    font-size: calc(13px * var(--font-scale));
+    line-height: 1.35;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgb(var(--c-black)); /* the heading text color */
+  }
+  /* Titles above inputs: the subheading's size and weight, gray, normal case */
+  label.block,
+  .label-title {
+    font-size: calc(13px * var(--font-scale));
+    line-height: 1.35;
+    font-weight: 600;
+    color: rgb(var(--c-gray-dark));
+  }
+  :where([data-design="retro"]) :is(.subheading, label.block, .label-title) {
+    font-family: var(--font-mono);
+  }
+
+  /* A list that drops down from an input (search results): the input's own fill and border */
+  .dropdown-menu {
+    background-color: rgb(var(--c-white));
+    border: 1px solid rgb(var(--c-gray));
+    border-radius: var(--radius-input);
+  }
+  :where([data-design="retro"]) .dropdown-menu {
+    background-color: rgb(var(--c-inset));
+    border-color: rgb(var(--c-control));
   }
 
   .card.card-sm {
@@ -678,24 +716,6 @@ input[type="number"]::-webkit-outer-spin-button {
   .check-pop { animation: none; }
 }
 
-/* Bottom nav: active tab gets a glowing gradient bar */
-.nav-active {
-  position: relative;
-}
-/* (.glide-thumb-nav is the same bar, gliding between tabs) */
-.nav-active::before,
-.glide-thumb-nav::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 25%;
-  right: 25%;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--brand-gradient);
-  box-shadow: 0 0 12px rgb(var(--c-glow) / 0.8);
-}
-
 /* The logo PNG is drawn in orange; shift it into the color theme with a soft glow */
 .logo-tint {
   filter: var(--logo-filter) drop-shadow(0 0 10px rgb(var(--c-glow) / 0.35));
@@ -714,11 +734,22 @@ input[type="checkbox"].set-check {
 .ex-complete-fill {
   background-color: rgb(var(--c-success) / 0.08);
 }
-/* Anything on a solid green "done" fill reads in white, headings included
-   (they set their own colour, so they don't inherit it) */
-[style*="--complete-bg"],
-[style*="--complete-bg"] :is(h1, h2, h3, h4, h5, h6, p, span) {
-  color: #fff;
+/* Status fills, one set everywhere (month, week, day, home): success green, partial
+   yellow, error red. Text on them takes the fill's own readable color, headings included. */
+.fill-success { background: var(--success-fill); color: var(--on-success); }
+.fill-partial { background: var(--partial-fill); color: var(--on-partial); }
+.fill-error { background: var(--error-fill); color: var(--on-error); }
+:is(.fill-success, .fill-partial, .fill-error) :is(h1, h2, h3, h4, h5, h6, p, span) {
+  color: inherit;
+}
+/* A chip or track on a fill: the fill's text color, faint */
+.fill-chip { background-color: color-mix(in srgb, currentColor 20%, transparent); }
+/* Past day, exercise partly done: yellow counterparts */
+.ex-partial {
+  border-color: rgb(var(--c-partial) / 0.6) !important;
+}
+.ex-partial-fill {
+  background-color: rgb(var(--c-partial) / 0.08);
 }
 /* Past day, exercise not finished: red counterparts */
 .ex-missed {
@@ -837,15 +868,6 @@ body {
     :where([data-design="retro"]) :is(h1, h2) {
       font-size: calc(var(--fs-h2) * var(--font-scale));
     }
-  }
-  /* Labels above inputs: small mono caps */
-  :where([data-design="retro"]) label.block {
-    font-family: var(--font-mono);
-    font-size: var(--fs-label);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: rgb(var(--c-gray-dark));
-    font-weight: 500;
   }
 }
 
@@ -969,22 +991,6 @@ body {
     font-size: 16px !important;
   }
 }
-:where([data-design="retro"]) :is(.nav-active, .glide-thumb-nav)::before {
-  background: rgb(var(--c-brand));
-  box-shadow: none;
-  border-radius: 1px;
-}
-@media (min-width: 1024px) {
-  /* Sidebar: a 2px brand bar on the left edge of the active item */
-  :where([data-design="retro"]) :is(.nav-active, .glide-thumb-nav)::before {
-    top: 8px;
-    bottom: 8px;
-    left: 0;
-    right: auto;
-    width: 2px;
-    height: auto;
-  }
-}
 /* Logo: painted in the accent color, using the logo PNG as a mask */
 :where([data-design="retro"]) img.logo-tint {
   filter: none;
@@ -992,4 +998,152 @@ body {
   -webkit-mask: url("./logo-2.png") center / contain no-repeat;
   mask: url("./logo-2.png") center / contain no-repeat;
   object-position: -99999px 0;
+}
+
+@layer components {
+  /* A button stretched to fill its row (flex-1, w-full) is wide already: smaller side
+     padding keeps its label on one line, so it stays the standard height (both designs) */
+  .btn:is(.flex-1, .w-full):not(.btn-text) {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* A sticky bar (search, tabs) once it's stuck over content: the page's own solid color,
+   edge to edge, no border; see src/lib/useStuck.js */
+.sticky-bar {
+  transition: background-color var(--dur-fast, 150ms);
+}
+.sticky-bar[data-stuck] {
+  background-color: var(--page-bg);
+}
+
+/* Rounded controls (on by default; switch on Settings > Sandbox):
+   buttons, chips, pills, tabs and inputs get fully round ends, and so do tab tracks.
+   Full-width rows you can tap, text areas and the Design choices keep normal corners.
+   Modern only: Retro stays square, so none of this applies to it. */
+html[data-rounded]:not([data-design="retro"]) {
+  --radius-btn: 9999px !important;
+  --radius-input: 9999px !important;
+}
+html[data-rounded]:not([data-design="retro"]) textarea,
+html[data-rounded]:not([data-design="retro"]) [data-design-option] {
+  border-radius: var(--radius-md, 8px);
+}
+html[data-rounded]:not([data-design="retro"]) .glide:not(.glide-flat):has(> .glide-thumb-chip, > .glide-thumb-soft) {
+  border-radius: 9999px;
+}
+html[data-rounded]:not([data-design="retro"]) .rounded-btn.w-full:not(.btn) {
+  border-radius: var(--radius-md, 8px);
+}
+
+/* Danger: deleting and removing. Red instead of the accent, in both designs.
+   .btn-danger fills red; with .btn-secondary it's a red outline. (Unlayered, after
+   the design rules, so it wins over both.) */
+.btn.btn-danger {
+  background: var(--error-fill);
+  color: var(--on-error);
+  box-shadow: 0 4px 16px rgb(220 38 38 / 0.28);
+}
+.btn.btn-danger:hover {
+  background: var(--error-fill);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 22px rgb(220 38 38 / 0.38);
+}
+.btn.btn-secondary.btn-danger {
+  background: transparent;
+  color: rgb(var(--c-danger));
+  box-shadow: inset 0 0 0 1px rgb(var(--c-danger));
+}
+.btn.btn-secondary.btn-danger:hover {
+  background: rgb(var(--c-danger) / 0.08);
+  filter: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--c-danger));
+}
+:where([data-design="retro"]) .btn.btn-danger:not(.btn-secondary) { box-shadow: none; }
+
+/* Retro: a flat, spreadsheet-like look. Every corner 1px (pills, dots and switches
+   too), and no shadows or glows. The dim layer behind dialogs stays: it's a
+   background, not a shadow. Outlines drawn with inset shadows (.btn-secondary) stay. */
+html[data-design="retro"] :is([class*="rounded"], .card, .btn, .chip-active, .glide-thumb, input, select, textarea, [role="switch"]),
+html[data-design="retro"] :is([class*="rounded"], [role="switch"]) > span {
+  border-radius: 1px;
+}
+/* ...except spinners, which stay round */
+html[data-design="retro"] .animate-spin.rounded-full {
+  border-radius: 9999px;
+}
+html[data-design="retro"] :is([class*="shadow"], .card, .chip-active, .chip-soft, .glide-thumb, .btn:not(.btn-secondary), .btn:not(.btn-secondary):hover) {
+  box-shadow: none;
+}
+html[data-design="retro"] [class*="drop-shadow"] {
+  filter: none;
+}
+
+
+/* ---- Setup guide, docked to the bottom (TourProvider) ----
+   The page, the bottom nav and open sheets/dialogs make room for it, so it
+   never covers what it's pointing at. */
+html[data-tour-dock] body { padding-bottom: var(--tour-dock); }
+html[data-tour-dock] nav[aria-label="Main"] { bottom: var(--tour-dock); }
+html[data-tour-dock] .overlay { bottom: var(--tour-dock); }
+html[data-tour-dock] .overlay > [role="dialog"] { max-height: calc(100dvh - var(--tour-dock) - 1.5rem); }
+.tour-dock { box-shadow: 0 -6px 20px rgb(0 0 0 / 0.25); }
+html[data-design="retro"] .tour-dock { box-shadow: none; }
+.tour-spot {
+  border: 2px solid rgb(var(--c-primary));
+  border-radius: var(--radius-btn);
+  box-shadow: 0 0 0 4px rgb(var(--c-primary) / 0.2);
+}
+.tour-arrow { animation: tour-nudge 900ms ease-in-out infinite alternate; }
+@keyframes tour-nudge { to { transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .tour-arrow { animation: none; } }
+
+/* An on/off toggle: a checkbox drawn as a track with a sliding knob (input.switch) */
+input.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: rgb(var(--c-gray));
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+input.switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 200ms ease;
+}
+input.switch:checked { background: rgb(var(--c-primary)); }
+input.switch:checked::before { transform: translateX(18px); }
+input.switch:focus-visible { outline: 2px solid rgb(var(--c-primary)); outline-offset: 2px; }
+html[data-design="retro"] input.switch, html[data-design="retro"] input.switch::before { border-radius: 1px; }
+
+/* Retro bottom nav: no gliding pill; the active page gets an accent bar along the top
+   (the left edge in the desktop sidebar) and brighter text (Navigation.jsx) */
+html[data-design="retro"] nav[aria-label="Main"] .glide > :is(.glide-thumb, .glide-ink) { display: none; }
+html[data-design="retro"] .nav-active { position: relative; }
+html[data-design="retro"] .nav-active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  background: rgb(var(--c-primary));
+}
+@media (min-width: 1024px) {
+  html[data-design="retro"] .nav-active::before { top: 8px; bottom: 8px; left: 0; right: auto; width: 2px; height: auto; }
 }

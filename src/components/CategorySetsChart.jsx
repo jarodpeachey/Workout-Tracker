@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles } from "../lib/exerciseLibrary";
 import { SET_RANGES, countSetsByCategory } from "../lib/stats";
 import { useWorkout } from "../context/WorkoutContext";
 import { RangePicker } from "./progress/ProgressParts";
+import Collapse from "./motion/Collapse";
 
 /** Completed sets per muscle group in a range: the data for this chart. */
 export const useSetsByCategory = (range, includeWarmups = false) => {
@@ -88,12 +90,16 @@ const Swatch = ({ cat, muscle }) => (
 
 const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarmups }) => {
   const [hover, setHover] = useState(null); // { cat, muscle? }
+  // What's clicked: { cat, muscle? }. Its group is open (muscles shown); the clicked
+  // slice stays highlighted. Clicking it again lets go.
+  const [picked, setPicked] = useState(null);
+  const pickSlice = (cat, muscle) => setPicked((p) => (p && p.cat === cat && p.muscle === muscle ? null : { cat, muscle }));
+  const pickGroup = (cat) => setPicked((p) => (p?.cat === cat ? null : { cat }));
   const { counts, total, workouts, estimated } = data;
 
   // Donut slices in fixed group order; list ranked largest first
   const slices = useMemo(() => ORDER.filter((c) => counts[c]).map((c) => ({ cat: c, n: counts[c], subs: musclesIn(data, c) })), [counts, data]);
   const ranked = useMemo(() => [...slices].sort((a, b) => b.n - a.n || ORDER.indexOf(a.cat) - ORDER.indexOf(b.cat)), [slices]);
-  const max = ranked[0]?.n || 1;
   const rangeLabel = SET_RANGES.find(([k]) => k === range)?.[3];
 
   const S = 180;
@@ -111,14 +117,16 @@ const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarm
       arcs.push({ cat: s.cat, muscle: part.muscle, n: part.n, a0, a1: angle });
     }
   }
-  const isOn = (cat, muscle) => !hover || (hover.cat === cat && (hover.muscle === undefined || hover.muscle === muscle));
+  // Hovering shows a slice for a moment; a clicked group stays highlighted
+  const focus = hover || (picked && counts[picked.cat] ? picked : null);
+  const isOn = (cat, muscle) => !focus || (focus.cat === cat && (focus.muscle === undefined || focus.muscle === muscle));
   const focusLabel = (() => {
-    if (!hover) return null;
-    const s = slices.find((x) => x.cat === hover.cat);
+    if (!focus) return null;
+    const s = slices.find((x) => x.cat === focus.cat);
     if (!s) return null;
-    if (hover.muscle === undefined) return { n: s.n, label: `${s.cat} · ${pct(s.n, total)}%` };
-    const part = s.subs.find((p) => p.muscle === hover.muscle);
-    return part ? { n: round(part.n), label: `${hover.muscle || `${s.cat} (general)`} · ${pct(part.n, total)}%` } : null;
+    if (focus.muscle === undefined) return { n: s.n, label: `${s.cat} · ${pct(s.n, total)}%` };
+    const part = s.subs.find((p) => p.muscle === focus.muscle);
+    return part ? { n: round(part.n), label: `${focus.muscle || `${s.cat} (general)`} · ${pct(part.n, total)}%` } : null;
   })();
 
   return (
@@ -158,11 +166,30 @@ const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarm
                     opacity={isOn(a.cat, a.muscle) ? 1 : 0.3}
                     style={{ transition: "opacity 120ms" }}
                     onMouseEnter={() => setHover({ cat: a.cat, muscle: a.muscle })}
+                    // A muscle's slice opens its group with that muscle highlighted
+                    onClick={() => pickSlice(a.cat, a.muscle)}
+                    className="cursor-pointer"
                     data-category={a.cat}
                     data-muscle={a.muscle ?? undefined}
                   />
                 ))
               )}
+              {/* The clicked group: one outline around all of its slices */}
+              {(() => {
+                const mine = picked && arcs.filter((a) => a.cat === picked.cat);
+                if (!mine?.length) return null;
+                const a0 = mine[0].a0;
+                const a1 = mine[mine.length - 1].a1;
+                const ring = { fill: "none", stroke: "rgb(var(--c-black))", strokeWidth: 2, pointerEvents: "none", "data-outline": picked.cat };
+                return a1 - a0 > Math.PI * 2 - 0.001 ? (
+                  <g {...ring}>
+                    <circle cx={C} cy={C} r={R1 + 2} />
+                    <circle cx={C} cy={C} r={R0 - 2} />
+                  </g>
+                ) : (
+                  <path d={sector(C, C, R0 - 2, R1 + 2, a0, a1)} strokeLinejoin="round" {...ring} />
+                );
+              })()}
             </svg>
             {/* Center readout doubles as the hover tooltip */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-8" aria-live="polite">
@@ -173,44 +200,62 @@ const CategorySetsChart = ({ data, range, onRange, includeWarmups, onIncludeWarm
 
           <ol className="flex-1 w-full space-y-1.5" aria-label="Sets by muscle group">
             {ranked.map((s) => {
-              const hasSubs = s.subs.some((p) => p.muscle !== "") ;
+              const hasSubs = s.subs.some((p) => p.muscle !== "");
+              const open = picked?.cat === s.cat;
               return (
-                <li key={s.cat}>
-                  <div
+                <li key={s.cat} data-open={open || undefined}>
+                  <button
+                    type="button"
+                    onClick={() => pickGroup(s.cat)}
                     onMouseEnter={() => setHover({ cat: s.cat })}
                     onMouseLeave={() => setHover(null)}
-                    className={`grid grid-cols-[auto_6.5rem_1fr_auto] items-center gap-2 text-sm rounded px-1 py-0.5 ${hover?.cat === s.cat && hover.muscle === undefined ? "bg-gray-light" : ""}`}
+                    aria-pressed={open}
+                    aria-expanded={hasSubs ? open : undefined}
+                    className={`w-full text-left grid grid-cols-[1rem_auto_6.5rem_1fr_4.75rem] items-center gap-2 text-sm rounded px-1 py-0.5 transition-opacity ${
+                      focus?.cat === s.cat && focus.muscle === undefined ? "bg-gray-light" : ""
+                    } ${focus && focus.cat !== s.cat ? "opacity-50" : ""}`}
                     aria-label={`${s.cat}: ${s.n} sets, ${pct(s.n, total)}%`}
                     data-group-row={s.cat}
                   >
+                    {/* Open / closed, for groups with muscles inside */}
+                    <span className="inline-flex justify-center" aria-hidden>
+                      {hasSubs && <ChevronRight className={`w-4 h-4 text-gray-dark transition-transform ${open ? "rotate-90" : ""}`} />}
+                    </span>
                     <span className="w-2.5 h-2.5 rounded-sm" style={{ background: colorOf(s.cat) }} aria-hidden />
                     <span className="truncate font-medium">{s.cat}</span>
                     <span className="h-1.5 rounded-full bg-gray-light overflow-hidden" aria-hidden>
-                      <span className="grow-x block h-full rounded-full" style={{ width: `${(s.n / max) * 100}%`, background: colorOf(s.cat) }} />
+                      <span className="grow-x block h-full rounded-full" style={{ width: `${(s.n / total) * 100}%`, background: colorOf(s.cat) }} />
                     </span>
                     <span className="tabular-nums text-right whitespace-nowrap">
                       <strong>{s.n}</strong> <span className="text-gray-dark text-xs w-11 inline-block">{pct(s.n, total)}%</span>
                     </span>
-                  </div>
+                  </button>
                   {hasSubs && (
+                    <Collapse open={open}>
                     <ul className="mt-0.5 mb-1 space-y-0.5" aria-label={`${s.cat} by muscle`}>
                       {s.subs.map((p) => (
                         <li
                           key={p.muscle || "general"}
                           onMouseEnter={() => setHover({ cat: s.cat, muscle: p.muscle })}
                           onMouseLeave={() => setHover(null)}
-                          className={`grid grid-cols-[auto_1fr_auto] items-center gap-2 text-xs rounded pl-5 pr-1 py-0.5 text-gray-dark ${hover?.cat === s.cat && hover.muscle === p.muscle ? "bg-gray-light" : ""}`}
-                          aria-label={`${p.muscle || `${s.cat} (general)`}: ${round(p.n)} sets, ${pct(p.n, s.n)}% of ${s.cat}`}
+                          className={`grid grid-cols-[auto_5.25rem_1fr_4.75rem] items-center gap-2 text-xs rounded pl-[2.875rem] pr-1 py-0.5 text-gray-dark ${focus?.cat === s.cat && focus.muscle === p.muscle ? "bg-gray-light text-black" : ""}`}
+                          aria-label={`${p.muscle || `${s.cat} (general)`}: ${round(p.n)} sets, ${pct(p.n, total)}% of all sets`}
                           data-muscle-row={p.muscle || "general"}
+                          data-on={(focus?.cat === s.cat && focus.muscle === p.muscle) || undefined}
                         >
                           <Swatch cat={s.cat} muscle={p.muscle} />
                           <span className="truncate">{p.muscle || "General"}</span>
+                          {/* Its share of all sets, like the groups */}
+                          <span className="h-1 rounded-full bg-gray-light overflow-hidden" aria-hidden>
+                            <span className="grow-x block h-full rounded-full opacity-60" style={{ width: `${(p.n / total) * 100}%`, background: colorOf(s.cat) }} />
+                          </span>
                           <span className="tabular-nums text-right whitespace-nowrap">
-                            {round(p.n)} <span className="w-11 inline-block">{pct(p.n, s.n)}%</span>
+                            {round(p.n)} <span className="w-11 inline-block">{pct(p.n, total)}%</span>
                           </span>
                         </li>
                       ))}
                     </ul>
+                    </Collapse>
                   )}
                 </li>
               );

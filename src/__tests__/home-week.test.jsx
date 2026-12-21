@@ -47,8 +47,8 @@ describe("home page", () => {
     const schedule = await screen.findByRole("region", { name: "Today's workout" }, { timeout: 4000 });
     expect(within(schedule).getByRole("button", { name: "Schedule" }).getAttribute("aria-expanded")).toBe("true");
     const days = within(schedule).getAllByRole("link");
-    expect(days[0].className).toMatch(/bg-success/); // Monday: done
-    expect(days[1].className).toMatch(/bg-danger/); // Tuesday: missed
+    expect(days[0].className).toMatch(/fill-success/); // Monday: done
+    expect(days[1].className).toMatch(/fill-error/); // Tuesday: missed
     expect(days[2].className).toMatch(/bg-primary/); // today
     expect(days[2].getAttribute("aria-current")).toBe("date");
     expect(days[3].className).not.toMatch(/(^| )bg-/); // Thursday: rest, still ahead (only a hover color)

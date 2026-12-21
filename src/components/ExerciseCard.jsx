@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Trash2, ChevronDown, Plus, X, Star } from "lucide-react";
+import { Trash2, ChevronDown, Plus, X, Star, Pencil } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import Modal from "./Modal";
 import Sheet from "./Sheet";
@@ -10,6 +10,7 @@ import SetOverridesEditor from "./SetOverridesEditor";
 import Stepper from "./Stepper";
 import Glide from "./motion/Glide";
 import Collapse from "./motion/Collapse";
+import { motionOff } from "../lib/motion";
 import {
   BASES,
   findFormat,
@@ -38,9 +39,9 @@ import {
   repMaxFromOneRM,
   ONE_RM_TEST_FORMAT,
 } from "../lib/formats";
-import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles } from "../lib/exerciseLibrary";
+import { CATEGORIES, SUBCATEGORIES, getExerciseCategory, getExerciseMuscles, hasOwnMuscles, equipmentOf } from "../lib/exerciseLibrary";
+import EquipmentPicker from "./EquipmentPicker";
 import { formatWeight } from "../lib/settings";
-import { guessBarbell, isBarbellExercise } from "../lib/barbell";
 import { getRestTimer, normalizeTimer } from "../lib/rest";
 
 /*
@@ -128,7 +129,7 @@ const RepTargetField = ({ id, value, onSave }) => {
  * exercise's 1RM. The default plan's weight also lives in the exercise's own
  * columns (lift history, totals), so it saves there.
  */
-const FormatWeightField = ({ exercise, format, isDefault, sharedWith = [] }) => {
+const FormatWeightField = ({ exercise, format, isDefault }) => {
   const { updateExerciseFields, settings } = useWorkout();
   const basis = BASES[format.basis];
   const onOneRM = basis.key === "oneRM";
@@ -150,9 +151,6 @@ const FormatWeightField = ({ exercise, format, isDefault, sharedWith = [] }) => 
   // Nothing saved yet: suggest one from the 1RM
   const oneRM = toNumber(exercise.oneRM);
   const estimate = !toNumber(current) && oneRM && basis.repsForEstimate && !onOneRM ? roundTo(repMaxFromOneRM(oneRM, basis.repsForEstimate), settings.rounding) : null;
-  const note = onOneRM
-    ? `Your 1 rep max. ${format.name} is worked out from it.${sharedWith.length ? ` ${sharedWith.join(", ")} use${sharedWith.length === 1 ? "s" : ""} it too.` : ""}`
-    : `Every set of ${format.name} is worked out from it.${estimate ? ` About ${formatWeight(estimate, settings)} from your 1RM.` : ""}`;
   return (
     <div>
       <WeightInput
@@ -164,79 +162,23 @@ const FormatWeightField = ({ exercise, format, isDefault, sharedWith = [] }) => 
         placeholder={estimate ? `~${estimate}` : undefined}
         id={`${exercise.id}-${format.id}-weight`}
       />
-      <p className="text-xs text-gray-dark mt-1">{note}</p>
     </div>
   );
 };
 
 /** A titled block inside a tab; blocks are separated by a hairline. */
-const Block = ({ title, hint, children, className = "" }) => (
-  <section className={`pt-4 first:pt-0 border-t border-gray-light first:border-t-0 ${className}`}>
-    {title && <h5 className="text-[11px] uppercase tracking-[0.14em] text-gray-dark font-semibold mb-2">{title}</h5>}
+const Block = ({ title, hint, action, children, className = "", id }) => (
+  <section id={id} className={`pt-4 first:pt-0 border-t border-gray-light first:border-t-0 ${className}`}>
+    {title && (
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h5 className="subheading">{title}</h5>
+        {action}
+      </div>
+    )}
     {hint && <p className="text-xs text-gray-dark -mt-1 mb-2">{hint}</p>}
     <div className="space-y-3">{children}</div>
   </section>
 );
-
-/**
- * On/off option as a row: label + one-line description on the left, a switch on
- * the right, and whether it's automatic or your choice (with a way back) below.
- */
-const SwitchRow = ({ label, description, checked, onChange, auto, autoValue, onReset }) => (
-  <div className="flex items-start gap-3">
-    <div className="flex-1 min-w-0">
-      <p className="font-medium text-sm">{label}</p>
-      <p className="text-xs text-gray-dark">{description}</p>
-      <p className="text-[11px] mt-0.5">
-        {auto ? (
-          <span className="text-gray-dark">Automatic</span>
-        ) : (
-          <>
-            <span className="text-primary">Set by you</span>
-            <span className="text-gray-dark"> · </span>
-            <button type="button" onClick={onReset} className="text-gray-dark underline hover:text-black">
-              Back to automatic ({autoValue ? "on" : "off"})
-            </button>
-          </>
-        )}
-      </p>
-    </div>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative shrink-0 w-11 h-6 rounded-full transition-colors mt-0.5 ${checked ? "" : "bg-gray-light border border-gray"}`}
-      style={checked ? { background: "var(--brand-gradient)" } : undefined}
-    >
-      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-[#ffffff] shadow transition-all retro:shadow-none ${checked ? "left-[1.375rem] retro:bg-on-accent" : "left-0.5 retro:bg-gray-dark"}`} />
-    </button>
-  </div>
-);
-
-/** Is this lifted on a barbell? Barbell exercises get plate loading in the day view. */
-const BarbellToggle = ({ exercise }) => {
-  const { settings, updateSettings } = useWorkout();
-  const chosen = typeof settings?.barbell?.[exercise.id] === "boolean";
-  const save = (value) => {
-    const next = { ...(settings.barbell || {}) };
-    if (value === null) delete next[exercise.id];
-    else next[exercise.id] = value;
-    updateSettings({ barbell: next }, { silent: true });
-  };
-  return (
-    <SwitchRow
-      label="Barbell exercise"
-      description="Shows the plates to load in the day view."
-      checked={isBarbellExercise(exercise, settings)}
-      onChange={save}
-      auto={!chosen}
-      autoValue={guessBarbell(exercise.name)}
-      onReset={() => save(null)}
-    />
-  );
-};
 
 /** Muscles inside the group (Arms: biceps / triceps; Legs: quads, hamstrings, glutes). */
 const MusclePicker = ({ exercise }) => {
@@ -369,7 +311,7 @@ const AddVariationCard = ({ exercise, open, onClose, onAdded }) => {
           Another way to train {exercise.name}. Each workout picks which one to use.
         </p>
         <div>
-          <label htmlFor={`${exercise.id}-new-variation`} className="block mb-1 text-sm">
+          <label htmlFor={`${exercise.id}-new-variation`} className="block mb-1">
             Format
           </label>
           <select id={`${exercise.id}-new-variation`} value={fid} onChange={(e) => setFid(e.target.value)} className="w-full">
@@ -401,7 +343,7 @@ const AddVariationCard = ({ exercise, open, onClose, onAdded }) => {
             )}
             {usesRepTarget(format) && (
               <div>
-                <label htmlFor={`${exercise.id}-new-variation-reps`} className="block mb-1 text-sm">
+                <label htmlFor={`${exercise.id}-new-variation-reps`} className="block mb-1">
                   Rep target
                 </label>
                 <input
@@ -544,7 +486,7 @@ const VariationsPicker = ({ exercise, onAdd, onMadeDefault }) => {
           );
         })}
       </ul>
-      <button type="button" onClick={onAdd} data-tour="add-variation" className="btn btn-secondary btn-sm inline-flex items-center gap-1.5">
+      <button type="button" onClick={onAdd} data-tour="add-variation" className="btn btn-secondary btn-sm inline-flex items-center">
         <Plus className="w-4 h-4" /> Add variation
       </button>
     </div>
@@ -569,7 +511,8 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
   const format = findFormat(formatId, customFormats);
   const basis = BASES[format?.basis] || BASES.none;
   const category = getExerciseCategory(exercise);
-  const headerMuscles = getExerciseMuscles(exercise);
+  // Arms are filtered as Biceps / Triceps already, so only other groups name their muscles
+  const headerMuscles = getExerciseCategory(exercise) === "Arms" ? [] : getExerciseMuscles(exercise);
 
   // The default and every variation; the one picked above the tabs is the one being edited
   const formats = useMemo(() => formatsUsedBy(exercise, workouts, customFormats, settings.oneRMTest), [exercise, workouts, customFormats, settings.oneRMTest]);
@@ -581,21 +524,27 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
   const editingBasis = BASES[editing?.basis] || BASES.none;
   const details = editingIsDefault || editingIsTest ? {} : getFormatDetails(exercise, editing.id);
   // Its plan, as a workout that uses it would show it
-  const { plan, topSetIndex } = editingIsDefault ? getPlan(exercise) : getPlan(exercise, { workout: { format_overrides: { [exercise.id]: String(editing.id) } } });
+  const { plan } = editingIsDefault ? getPlan(exercise) : getPlan(exercise, { workout: { format_overrides: { [exercise.id]: String(editing.id) } } });
   const allNames = formats.filter((f) => f.id !== ONE_RM_TEST_FORMAT.id).map((f) => f.name);
 
   const [name, setName] = useAutosave(exercise.name, (v) => v.trim() && v.trim() !== exercise.name && updateExerciseFields(exercise.id, { name: v.trim() }));
 
-  // Plans built on the 1RM share it; every other plan has its own weight
-  const oneRMPlans = formats.filter((f) => f.id !== ONE_RM_TEST_FORMAT.id && f.basis === "oneRM").map((f) => ({ id: String(f.id), name: f.name }));
-  const othersOnOneRM = (exceptId) => oneRMPlans.filter((p) => p.id !== String(exceptId)).map((p) => p.name);
   const editingWeighted = !editingIsTest && !!editingBasis.field;
   const showOneRM = editingWeighted && editingBasis.key !== "oneRM";
-  const oneRMUsers = othersOnOneRM(null);
-  const oneRMNote = `Your best single.${oneRMUsers.length ? ` ${oneRMUsers.join(", ")} work${oneRMUsers.length === 1 ? "s" : ""} from it.` : ""} Keep it current for 1RM tests.`;
   const saveWeight = (field, value) => updateExerciseFields(exercise.id, { [field]: value });
   const saveDetails = (patch) => updateExerciseFields(exercise.id, { set_overrides: withFormatDetails(exercise, editing.id, patch) }, { silent: true });
   const tabId = (key) => `${exercise.id}-tab-${key}`;
+  // The Format pencil: over to Setup, at its Formats
+  const [jump, setJump] = useState(null);
+  const openSetup = (what) => {
+    setTab("setup");
+    setJump(what);
+  };
+  useEffect(() => {
+    if (tab !== "setup" || !jump) return;
+    setJump(null);
+    document.getElementById(`${exercise.id}-${jump}`)?.scrollIntoView?.({ block: "start", behavior: motionOff() ? "auto" : "smooth" });
+  }, [tab, jump, exercise.id]);
   const repValue = editingIsDefault ? exercise.set_notes : details.reps ?? "";
 
   return (
@@ -631,7 +580,8 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
           {basis.field && (
             <div className="text-right shrink-0">
               <p className="font-mono text-sm">{formatWeight(exercise[basis.field], settings)}</p>
-              <p className="text-[10px] uppercase tracking-wider text-gray-dark">{weightWord(basis)}</p>
+              {/* A plain weight needs no label; a 1RM says so */}
+              {basis.key === "oneRM" && <p className="text-[10px] uppercase tracking-wider text-gray-dark">1RM</p>}
             </div>
           )}
         </button>
@@ -641,10 +591,10 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
             {/* Which variation the tabs below edit */}
             {formats.length > 1 && (
               <div className="px-4 pt-3">
-                <p className="text-[11px] uppercase tracking-[0.14em] text-gray-dark font-semibold mb-1.5" id={`${exercise.id}-editing`}>
+                <p className="subheading mb-1.5" id={`${exercise.id}-editing`}>
                   Editing
                 </p>
-                <Glide className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${exercise.id}-editing`}>
+                <Glide ink className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${exercise.id}-editing`}>
                   {formats.map((f, i) => {
                     const on = String(f.id) === String(editing?.id);
                     return (
@@ -687,13 +637,13 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
               </Glide>
             </div>
 
-            <div key={`${tab}-${editing?.id}`} className="rise-in px-4 pt-4 pb-5 space-y-4" role="tabpanel" aria-labelledby={tabId(tab)}>
+            <div key={`${tab}-${editing?.id}`} className="fade-swap px-4 pt-4 pb-5 space-y-4" role="tabpanel" aria-labelledby={tabId(tab)}>
               {tab === "plan" && (
                 <>
                   {editingWeighted && (
                     <Block title={showOneRM ? "Weights" : "Weight"}>
-                      <FormatWeightField key={editing.id} exercise={exercise} format={editing} isDefault={editingIsDefault} sharedWith={othersOnOneRM(editing.id)} />
-                      {showOneRM && <WeightField exercise={exercise} basis={BASES.oneRM} onSave={saveWeight} note={oneRMNote} />}
+                      <FormatWeightField key={editing.id} exercise={exercise} format={editing} isDefault={editingIsDefault} />
+                      {showOneRM && <WeightField exercise={exercise} basis={BASES.oneRM} onSave={saveWeight} />}
                     </Block>
                   )}
                   {editingIsTest && (
@@ -713,8 +663,15 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                     </Block>
                   )}
 
-                  <Block title="Workout plan" hint={`${editing?.name || "Format"}${plan.length ? ` · ${plan.length} sets` : ""}. Change sets in the Sets tab.`}>
-                    <PlanPreview plan={plan} topSetIndex={topSetIndex} />
+                  <Block
+                    title="Format"
+                    action={
+                      <button type="button" onClick={() => openSetup("formats")} aria-label="Change format" className="p-1 -my-1 rounded-btn hover:bg-gray-light text-gray-dark hover:text-black">
+                        <Pencil className="w-4 h-4" aria-hidden />
+                      </button>
+                    }
+                    hint={`${editing?.name || "Format"}${plan.length ? ` · ${plan.length} sets` : ""}. Change sets in the Sets tab.`}>
+                    <PlanPreview plan={plan} />
                     {editing?.progression?.tip && <p className="text-xs text-gray-dark">💡 {editing.progression.tip}</p>}
                   </Block>
 
@@ -737,13 +694,13 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                   <Block title="Details">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label htmlFor={`${exercise.id}-name`} className="block mb-1 text-sm">
+                        <label htmlFor={`${exercise.id}-name`} className="block mb-1">
                           Name
                         </label>
                         <input id={`${exercise.id}-name`} value={name} onChange={(e) => setName(e.target.value)} className="w-full" />
                       </div>
                       <div>
-                        <label htmlFor={`${exercise.id}-cat`} className="block mb-1 text-sm">
+                        <label htmlFor={`${exercise.id}-cat`} className="block mb-1">
                           Muscle group
                         </label>
                         <select
@@ -758,10 +715,12 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                           ))}
                         </select>
                       </div>
+                      {/* Barbell exercises get plate loading in the day view */}
+                      <EquipmentPicker id={`${exercise.id}-equipment`} value={equipmentOf(exercise)} onChange={(v) => updateExerciseFields(exercise.id, { equipment: v }, { silent: true })} />
                     </div>
                     <MusclePicker exercise={exercise} />
                   </Block>
-                  <Block title="Formats" hint="Workouts use the default unless they pick a variation. Tap ☆ to change the default.">
+                  <Block id={`${exercise.id}-formats`} className="scroll-mt-24" title="Formats" hint="Workouts use the default unless they pick a variation. Tap ☆ to change the default.">
                     <VariationsPicker exercise={exercise} onAdd={() => setAdding(true)} onMadeDefault={() => setEditingId(null)} />
                   </Block>
                   <Block title={formats.length > 1 && !editingIsTest ? `Rest · ${editing?.name}` : "Rest"}>
@@ -776,15 +735,12 @@ const ExerciseCard = ({ exercise, defaultExpanded = false, initialFormatId = nul
                       />
                     )}
                   </Block>
-                  <Block title="Options">
-                    <BarbellToggle exercise={exercise} />
-                  </Block>
                   <Block>
                     <button
                       type="button"
                       onClick={() => setShowDeleteModal(true)}
                       aria-label={`Delete ${exercise.name}`}
-                      className="btn btn-sm btn-secondary"
+                      className="btn btn-sm btn-secondary btn-danger"
                     >
                       <Trash2 className="w-4 h-4" /> Delete exercise
                     </button>

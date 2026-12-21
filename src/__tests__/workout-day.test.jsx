@@ -101,7 +101,7 @@ describe.skipIf(!hasSeed)("working out (real account)", () => {
     await waitFor(() => expect(nextSet().textContent).toMatch(/200 lbs × 6/));
     const rest = await screen.findByRole("dialog", { name: "Heavy rest" });
     expect(within(rest).getByRole("timer", { name: /Heavy rest: \d:\d\d left/ })).toBeTruthy();
-    expect(within(rest).getByText(/Set 2 of 4 · Back-off/)).toBeTruthy();
+    expect(within(rest).getByText(/^Set 2 of 4$/)).toBeTruthy(); // no set type (Top set, Back-off) shown
     expect(rest.querySelector("[data-up-next]").textContent).toMatch(/200 lbs\s*× 6/);
     fireEvent.click(within(rest).getByRole("button", { name: /Skip/ }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Heavy rest" })).toBeNull());
@@ -136,17 +136,17 @@ describe.skipIf(!hasSeed)("working out (real account)", () => {
     expect(within(picker).getByRole("radio", { name: /Light/ }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("schedule shows 5 weeks back and 5 ahead, no further", async () => {
+  it("schedule goes back as far as you like and plans up to a year ahead", async () => {
     renderAt("/schedule");
     const next = await screen.findByRole("button", { name: "Next week" }, { timeout: 4000 });
-    for (let i = 0; i < 5; i++) fireEvent.click(next);
+    for (let i = 0; i < 52; i++) fireEvent.click(next);
     expect(next.disabled).toBe(true);
-    expect(screen.getByRole("heading", { name: /Jan 4/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Nov 29 – Dec 5/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to this week" }));
     const prev = screen.getByRole("button", { name: "Previous week" });
-    for (let i = 0; i < 5; i++) fireEvent.click(prev);
-    expect(prev.disabled).toBe(true);
-    expect(screen.getByRole("heading", { name: /Oct 26/ })).toBeTruthy();
+    for (let i = 0; i < 60; i++) fireEvent.click(prev);
+    expect(prev.disabled).toBe(false);
+    expect(screen.getByRole("heading", { name: /Oct 6 – 12/ })).toBeTruthy();
   });
 
   it("settings has light and heavy rest and a vibrate switch", async () => {

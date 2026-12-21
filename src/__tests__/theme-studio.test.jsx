@@ -6,6 +6,9 @@ import { WorkoutProvider } from "../context/WorkoutContext";
 import App from "../App";
 import { resetSandbox, sandboxTable, loadSandboxFixture } from "../sandbox/fakeSupabase";
 import { cleanTokens } from "../theme/tokens";
+import { modernAccentCss, ACCENT_PRESETS, ACCENT_CHOICES, applyDesign, applyAccentColor, homeIconFor, getRoundedPref } from "../lib/theme";
+import fs from "fs";
+import { openSection } from "./startWorkout";
 
 const U = "44444444-4444-4444-4444-444444444444";
 const fixture = (admin) =>
@@ -55,6 +58,7 @@ describe("Theme studio", () => {
     fixture(true);
     renderAt("/settings");
     fireEvent.click(await screen.findByRole("tab", { name: "Display & appearance" }, { timeout: 4000 }));
+    await openSection("Theme studio");
     fireEvent.click(await screen.findByRole("link", { name: "Open Theme studio" }));
     expect(await screen.findByRole("heading", { name: "Theme studio" })).toBeTruthy();
 
@@ -82,29 +86,76 @@ describe("Theme studio", () => {
     expect(sandboxTable("app_theme")[0].tokens).toEqual({});
   });
 
-  it("Design: Retro (red accent) is the default; Modern is picked in Settings; each has its own accent color", async () => {
+  it("the home-screen icon follows the design and color; every choice has one", () => {
+    const link = document.createElement("link");
+    link.rel = "apple-touch-icon";
+    document.head.appendChild(link);
+    applyDesign("glow");
+    applyAccentColor("glow", null);
+    expect(link.getAttribute("href")).toBe("/icons/modern-blue.png");
+    applyAccentColor("glow", "#ec4899");
+    expect(link.getAttribute("href")).toBe("/icons/modern-pink.png");
+    applyDesign("retro");
+    expect(link.getAttribute("href")).toBe("/icons/retro-mono.png");
+    applyAccentColor("retro", "#004d65");
+    expect(link.getAttribute("href")).toBe("/icons/retro-teal.png");
+    // a color from before the nine choices: the design's default
+    expect(homeIconFor("glow", "#123456")).toBe("/icons/modern-orange.png");
+    for (const [id] of ACCENT_CHOICES) for (const d of ["modern", "retro"]) expect(fs.existsSync(`public/icons/${d}-${id}.png`)).toBe(true);
+    link.remove();
+    applyDesign("glow");
+  });
+
+  it("Modern presets: the primary color is the gradient's middle color, not its left end", () => {
+    const chan = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+    for (const [hex] of ACCENT_PRESETS.filter(([h]) => h)) {
+      const css = modernAccentCss(hex); // dark mode block first
+      const primary = css.match(/--c-primary: ([\d ]+);/)[1];
+      expect(primary).toBe(chan(css.match(/--accent-2: (#[0-9a-f]{6});/i)[1]));
+      expect(primary).not.toBe(chan(css.match(/--accent-1: (#[0-9a-f]{6});/i)[1]));
+    }
+  });
+
+  it("Design: Modern is the default; Retro is picked in Settings; each has its own accent color", async () => {
     fixture(false);
     renderAt("/settings");
     fireEvent.click(await screen.findByRole("tab", { name: "Display & appearance" }, { timeout: 4000 }));
-    expect(screen.getByRole("radio", { name: /^Retro/ }).getAttribute("aria-checked")).toBe("true");
-    // Deep teal is Retro's default accent
-    expect(screen.getByRole("radio", { name: "Deep teal" }).getAttribute("aria-checked")).toBe("true");
+    await openSection("Design");
+    await openSection("Accent color");
+    expect(screen.getByRole("radio", { name: /^Modern/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: /^Retro/ }));
+    expect(document.documentElement.getAttribute("data-design")).toBe("retro");
+    // Retro starts black & white
+    expect(screen.getByRole("radio", { name: "Black & white" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Blue" }));
     expect(localStorage.getItem("p1k-retro-accent")).toBe("#3b82f6");
     expect(document.getElementById("accent-css-retro").textContent).toContain("--c-primary: ");
-    fireEvent.change(document.querySelector('input[aria-label="Custom accent color"]'), { target: { value: "#123456" } });
-    expect(localStorage.getItem("p1k-retro-accent")).toBe("#123456");
-    // Mono: the plain off-white / near-black look
-    fireEvent.click(screen.getByRole("radio", { name: "Mono" }));
+    // Black & white: the plain off-white / near-black look
+    fireEvent.click(screen.getByRole("radio", { name: "Black & white" }));
     expect(localStorage.getItem("p1k-retro-accent")).toBe("mono");
     expect(document.getElementById("accent-css-retro").textContent).toBe("");
     fireEvent.click(screen.getByRole("radio", { name: /^Modern/ }));
     expect(document.documentElement.hasAttribute("data-design")).toBe(false);
     expect(localStorage.getItem("p1k-design")).toBe("glow");
-    expect(screen.getByRole("radio", { name: "Default" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Orange" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: /^Retro/ }));
     expect(document.documentElement.getAttribute("data-design")).toBe("retro");
     expect(document.getElementById("retro-fonts")).toBeTruthy();
+  });
+
+  it("rounded buttons, pills and tabs: on by default, with a switch on the Sandbox tab", async () => {
+    expect(getRoundedPref()).toBe(true);
+    fixture(false);
+    renderAt("/settings");
+    fireEvent.click(await screen.findByRole("tab", { name: "Sandbox" }, { timeout: 4000 }));
+    const toggle = screen.getByRole("switch", { name: "Rounded buttons, pills and tabs" });
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(document.documentElement.hasAttribute("data-rounded")).toBe(false);
+    expect(localStorage.getItem("p1k-rounded")).toBe("0");
+    expect(getRoundedPref()).toBe(false);
+    fireEvent.click(toggle);
+    expect(document.documentElement.hasAttribute("data-rounded")).toBe(true);
   });
 
   it("only known tokens within range are kept", () => {

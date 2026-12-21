@@ -24,7 +24,7 @@ const CustomWorkoutCard = ({ workout }) => {
     });
 
   return (
-    <div className="card">
+    <div className="card relative">
       <Modal
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
@@ -39,14 +39,13 @@ const CustomWorkoutCard = ({ workout }) => {
 
       <div className="flex justify-between items-start gap-3">
         <div>
-          <h3 className="flex items-center gap-2">
-            {workout.name}
-            {isOneRMTestWorkout(workout) && (
-              <span className="text-[10px] uppercase tracking-wider bg-secondary/20 text-black rounded px-1.5 py-0.5 inline-flex items-center gap-1">
-                <Target className="w-3 h-3" /> 1RM test
-              </span>
-            )}
-          </h3>
+          {/* Sits on the card's top edge, half over the card and half over the page */}
+          {isOneRMTestWorkout(workout) && (
+            <span className="absolute top-0 left-4 -translate-y-1/2 chip-active whitespace-nowrap text-[10px] uppercase tracking-wider rounded-full px-2.5 py-1 inline-flex items-center gap-1" data-badge="1rm-test">
+              <Target className="w-3 h-3" aria-hidden /> 1RM test
+            </span>
+          )}
+          <h3>{workout.name}</h3>
           <p className="text-sm text-gray-dark">
             {items.length} exercises{minutes ? ` · ~${formatDuration(minutes)}` : ""}
           </p>
@@ -86,7 +85,7 @@ const CustomWorkoutCard = ({ workout }) => {
                 <span className="text-gray-dark mr-2">{i + 1}.</span>
                 {it.name}
               </span>
-              <span className={`text-right ${overrideId ? "text-primary" : "text-gray-dark"}`}>{getPlan(it, { workout }).source === "test" ? "1RM test" : f?.name}</span>
+              <span className="text-right text-gray-dark">{getPlan(it, { workout }).source === "test" ? "1RM test" : f?.name}</span>
             </li>
           );
         })}

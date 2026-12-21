@@ -93,7 +93,7 @@ describe("cycles", () => {
     fireEvent.click(within(picker).getByRole("button", { name: "All" }));
     fireEvent.click(within(picker).getByRole("button", { name: /Bench Press/ }));
     expect(within(dialog).getByText(/2 rounds · Lateral Raises \+ Rear Delt Fly/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Create workout" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
     await waitFor(() => expect(sandboxTable("workouts")[0]?.exerciseIds).toEqual(["cy", "c"]));
   });
 

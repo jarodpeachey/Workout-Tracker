@@ -7,6 +7,7 @@
   --dur-fast: 150ms; /* color, press */
   --dur: 260ms; /* enter, exit, fold (EXIT_MS in lib/motion.js) */
   --dur-slow: 380ms; /* things that travel: the gliding pill */
+  --dur-swap: 300ms; /* a tab's new content fading in (.fade-swap) */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-glide: cubic-bezier(0.3, 1.12, 0.4, 1); /* settles with a slight overshoot */
 }
@@ -35,6 +36,10 @@
 .stagger > :nth-child(4) { animation-delay: 120ms; }
 .stagger > :nth-child(n + 5) { animation-delay: 160ms; }
 
+/* Fade transition: every tab's new content, big (bottom nav) and small (both designs;
+   the header and nav stay put). Put .fade-swap on the content and key it by the tab. */
+.fade-swap { animation: fade-in var(--dur-swap) ease-in-out backwards; }
+
 /* Sheets and dialogs */
 .overlay { animation: fade-in var(--dur) var(--ease-out) backwards; }
 .overlay > * { animation: pop-in var(--dur) var(--ease-out) backwards; }
@@ -44,6 +49,7 @@
 /* Folding */
 .collapse-y { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; }
 .collapse-y > * { min-height: 0; min-width: 0; }
+.collapse-y[hidden] { display: none; }
 .collapse-y[data-state="opening"] { animation: unfold var(--dur) var(--ease-out); }
 .collapse-y[data-state="closing"] { animation: fold var(--dur) var(--ease-out) forwards; }
 .collapse-y:not([data-state="open"]) > * { overflow: hidden; }
@@ -56,8 +62,13 @@
 /* The gliding pill (Glide). Zero-specificity position, so a sticky bar stays sticky */
 :where(.glide) { position: relative; }
 .glide { isolation: isolate; }
-.glide > :not(.glide-thumb) { position: relative; z-index: 1; transition: color var(--dur) var(--ease-out), background-color var(--dur-fast), transform var(--dur-fast); }
-.glide > button:active { transform: scale(0.96); }
+/* The tab being left keeps its active text a moment (while the pill pulls away), then eases
+   back; the new one picks up its color right away */
+.glide > :not(.glide-thumb) { position: relative; z-index: 1; transition: color 450ms cubic-bezier(0.45, 0, 0.25, 1) 200ms; -webkit-tap-highlight-color: transparent; }
+.glide > :is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], .nav-active) { transition: color var(--dur) var(--ease-out); }
+/* Tabs and pills in a gliding group: no press, hover or focus flash of their own; only the pill moves */
+.glide > :not(.glide-thumb):is(:hover, :active) { background-color: transparent; transform: none; }
+.glide > :not(.glide-thumb):focus:not(:focus-visible) { outline: none; box-shadow: none; }
 .glide-thumb {
   position: absolute;
   top: 0;
@@ -66,18 +77,62 @@
   opacity: 0;
   pointer-events: none;
   border-radius: var(--radius-btn, 6px);
-  transition: transform var(--dur-slow) var(--ease-glide), width var(--dur-slow) var(--ease-glide), height var(--dur-slow) var(--ease-glide), opacity var(--dur-fast);
+  transform-origin: 50% 50%;
+  transition: opacity var(--dur-fast); /* the trip itself is a gooey animation (Glide.jsx) */
 }
 .glide[data-glide] > .glide-thumb { opacity: 1; }
 .glide-thumb-chip { background: var(--brand-gradient); box-shadow: var(--glow); }
 :where([data-design="retro"]) .glide-thumb-chip { background: rgb(var(--c-primary)); box-shadow: none; }
 .glide-thumb-soft { background: rgb(var(--c-white)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
-.glide-thumb-nav { z-index: 2; }
 /* The pill is the background now, so the selected button drops its own */
 .glide[data-glide] > .chip-active,
 .glide[data-glide] > .chip-soft { background: transparent; box-shadow: none; }
-.glide[data-glide] > .nav-active::before { display: none; }
+/* Glide ink: a white copy of the row on top, clipped to the pill (moved with the same frames) */
+/* (It takes the row's classes for its layout, but not its box: no border, fill or size of its own) */
+.glide > .glide-ink.glide-ink { position: absolute; inset: 0; z-index: 2; margin: 0; width: auto; height: auto; max-width: none; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
+.glide:not([data-glide]) > .glide-ink { display: none; }
+.glide-ink > * { color: #fff !important; /* white on the brand gradient in both themes, like .btn */ background: none !important; border-color: transparent !important; box-shadow: none !important; transition: none !important; }
+.glide-ink > *::before { display: none; }
+/* Retro's flat pill can be a light accent (Mono): its own text color */
+[data-design="retro"] .glide-ink > * { color: rgb(var(--c-on-accent)) !important; }
+/* With ink, the white under the pill is the copy's job: a label goes gray the moment the
+   pill leaves it, and the new one turns white as the pill lands (GOO_MS) */
+.glide:has(> .glide-ink) > :not(.glide-thumb):not(.glide-ink) { transition: color 0s; }
+.glide:has(> .glide-ink) > :is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], .nav-active):not(.glide-thumb):not(.glide-ink) { transition: color 0s linear 300ms; }
+[data-design="retro"] .glide:has(> .glide-ink) > :is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], .nav-active):not(.glide-thumb):not(.glide-ink) { transition: color 0s linear 200ms; }
 .chip-soft { background: rgb(var(--c-white)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); font-weight: 600; }
+
+/* Buttons press like something soft: a quick squash, then a springy bounce back */
+.btn {
+  transition: transform 520ms cubic-bezier(0.34, 1.9, 0.5, 1), color var(--dur-fast), background-color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast), filter var(--dur-fast), opacity var(--dur-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:not(:disabled):active {
+  transform: scale(0.94, 0.9);
+  transition: transform 90ms var(--ease-out);
+}
+
+/* Filter chips (All, Arms, Back...): no gliding pill, the selected one's fill eases in and out.
+   The gradient can't transition, so it's a layer that fades. */
+.chip-fade {
+  position: relative;
+  isolation: isolate;
+  transition: color var(--dur) ease-in-out, border-color var(--dur) ease-in-out, background-color var(--dur) ease-in-out, box-shadow var(--dur) ease-in-out;
+}
+.chip-fade::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--brand-gradient);
+  opacity: 0;
+  transition: opacity var(--dur) ease-in-out;
+  pointer-events: none;
+}
+.chip-fade.chip-active { background: transparent; }
+.chip-fade.chip-active::before { opacity: 1; }
+:where([data-design="retro"]) .chip-fade::before { background: rgb(var(--c-primary)); }
 
 /* Native fold-outs (workout history) animate where the browser can */
 @supports (interpolate-size: allow-keywords) {
@@ -87,5 +142,21 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after, ::details-content { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after, ::details-content { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
 }
+
+/* Retro: everything moves in 0.2s, plainly. No overshoot, no springy press, no held
+   colors; the tab's pill just slides (Glide.jsx skips the goo). */
+:root[data-design="retro"] {
+  --dur-fast: 200ms;
+  --dur: 200ms;
+  --dur-slow: 200ms;
+  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-glide: cubic-bezier(0.4, 0, 0.2, 1);
+}
+[data-design="retro"] .glide > :not(.glide-thumb) { transition: color 200ms var(--ease-out); }
+[data-design="retro"] .btn { transition: transform 200ms var(--ease-out), color 200ms, background-color 200ms, border-color 200ms, box-shadow 200ms, filter 200ms, opacity 200ms; }
+[data-design="retro"] .btn:not(:disabled):active { transform: scale(0.98); transition: transform 200ms var(--ease-out); }
+/* ...including Tailwind's own transition utilities (150ms by default) */
+[data-design="retro"] :is([class*="transition"], [class*="duration-"]) { transition-duration: 200ms; transition-delay: 0s; }
+

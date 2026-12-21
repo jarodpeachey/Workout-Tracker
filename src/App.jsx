@@ -2,7 +2,6 @@ import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useWorkout } from "./context/WorkoutContext";
-import { IS_SANDBOX } from "./utils/supabaseClient";
 import AuthForm from "./components/AuthForm";
 import LandingPage from "./pages/LandingPage";
 import DemoPage from "./pages/DemoPage";
@@ -14,7 +13,6 @@ import PausedWorkoutCard from "./components/PausedWorkoutCard";
 import ScrollToTop from "./components/ScrollToTop";
 import { TourProvider } from "./components/tour/TourProvider";
 import ErrorBoundary from "./components/ErrorBoundary";
-import SandboxBanner from "./components/SandboxBanner";
 import WorkoutsPage from "./pages/WorkoutsPage";
 import ExercisesPage from "./pages/ExercisesPage";
 import SchedulePage from "./pages/SchedulePage";
@@ -72,7 +70,7 @@ const AppShell = () => {
         {paywalled ? (
           <PaywallPage />
         ) : (
-          <div key={location.pathname} className="rise-in">
+          <div key={location.pathname} className="fade-swap">
           <ErrorBoundary key={location.pathname}>
             <Routes>
               <Route path="/" element={<DashboardPage />} />
@@ -110,7 +108,6 @@ const App = () => {
   return (
     <BrowserRouter>
       <ScrollToTop />
-      {IS_SANDBOX && <SandboxBanner />}
       <Toaster
         position="top-center"
         toastOptions={{

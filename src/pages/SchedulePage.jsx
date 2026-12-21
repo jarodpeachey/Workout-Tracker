@@ -6,23 +6,37 @@ import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import WeeklyCalendar from "../components/WeeklyCalendar";
 import DailyCalendar from "../components/DailyCalendar";
+import MonthlyCalendar from "../components/MonthlyCalendar";
 import Modal from "../components/Modal";
 import Glide from "../components/motion/Glide";
-import { useSlideOn } from "../lib/motion";
 import { isWorkoutDay } from "../lib/dayWorkout";
 
-// View the past 5 weeks, plan up to 5 weeks ahead
-const MIN_OFFSET = -5;
-const MAX_OFFSET = 5;
 const REPEAT_WEEKS = 4;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-const mondayOf = (offset) => {
-  const d = new Date();
+const mondayOf = (offset, from = new Date()) => {
+  const d = new Date(from);
   const day = d.getDay();
   d.setDate(d.getDate() - (day === 0 ? 6 : day - 1) + offset * 7);
   d.setHours(12, 0, 0, 0);
   return d;
 };
+/** Weeks from this week to the one `date` is in. */
+const weekOffsetOf = (date) => Math.round((mondayOf(0, date) - mondayOf(0)) / WEEK_MS);
+
+// Any day back; plan up to a year ahead
+const lastPlannableDay = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setFullYear(d.getFullYear() + 1);
+  return d;
+};
+const MIN_OFFSET = -Infinity;
+const VIEWS = [
+  ["monthly", "Month"],
+  ["weekly", "Week"],
+  ["daily", "Day"],
+];
 
 const todayIndex = () => {
   const js = new Date().getDay();
@@ -33,13 +47,24 @@ const SchedulePage = () => {
   const { schedule, setScheduleWorkout, profileData } = useWorkout();
   const [params, setParams] = useSearchParams();
   const [weekOffset, setWeekOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(0);
+  const lastDay = lastPlannableDay();
+  const MAX_OFFSET = weekOffsetOf(lastDay);
+  const maxMonth = (lastDay.getFullYear() - new Date().getFullYear()) * 12 + lastDay.getMonth() - new Date().getMonth();
   const [dayIndex, setDayIndex] = useState(todayIndex());
   const [confirmRepeat, setConfirmRepeat] = useState(false);
   const [openOneTime, setOpenOneTime] = useState(false);
-  const view = params.get("view") === "daily" ? "daily" : "weekly";
+  const view = VIEWS.some(([v]) => v === params.get("view")) ? params.get("view") : "weekly";
   const setView = (v) => setParams({ view: v });
 
-  const slide = useSlideOn(weekOffset * 7 + (view === "daily" ? dayIndex : 0));
+
+  /** Open one day in the day view (from the month, or a one-time workout from the picker). */
+  const goToDate = (date, { oneTime = false } = {}) => {
+    setWeekOffset(weekOffsetOf(date));
+    setDayIndex((date.getDay() + 6) % 7);
+    if (oneTime) setOpenOneTime(true);
+    setView("daily");
+  };
 
   const monday = mondayOf(weekOffset);
   const weekDays = Array.from({ length: 7 }, (_, i) => {
@@ -104,8 +129,8 @@ const SchedulePage = () => {
       />
       <div className="flex justify-between items-center mb-4 gap-3">
         <h2>Schedule</h2>
-        <Glide className="flex rounded-md border border-gray bg-white p-1" role="tablist" aria-label="Schedule view">
-          {["weekly", "daily"].map((v) => (
+        <Glide ink className="flex rounded-md border border-gray bg-white p-1" role="tablist" aria-label="Schedule view">
+          {VIEWS.map(([v, text]) => (
             <button
               key={v}
               role="tab"
@@ -119,17 +144,17 @@ const SchedulePage = () => {
               }}
               className={`px-4 py-1.5 rounded-btn text-sm capitalize ${view === v ? "chip-active" : "text-gray-dark hover:text-black hover:bg-gray-light"}`}
             >
-              {v === "daily" ? "Day" : "Week"}
+              {text}
             </button>
           ))}
         </Glide>
       </div>
 
       <div className="card" data-tour={view === "daily" ? "day-view" : undefined}>
-        <div key={view} ref={slide} className="rise-in">
+        <div key={view} className="fade-swap">
         {view === "weekly" ? (
           <>
-            <div className="flex justify-between items-center mb-4" data-still>
+            <div className="flex justify-between items-center mb-4">
               <button onClick={() => changeWeek(-1)} disabled={weekOffset <= MIN_OFFSET} aria-label="Previous week" className="btn btn-sm btn-secondary !px-3 disabled:opacity-30">
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -151,11 +176,7 @@ const SchedulePage = () => {
                 setDayIndex(i);
                 setView("daily");
               }}
-              onOneTime={(i) => {
-                setDayIndex(i);
-                setOpenOneTime(true);
-                setView("daily");
-              }}
+              onOneTime={(date) => goToDate(date, { oneTime: true })}
             />
             {weekHasWorkouts && weekOffset >= 0 && repeatWeeks > 0 && (
               <button onClick={() => setConfirmRepeat(true)} className="mt-4 text-sm text-primary inline-flex items-center gap-2 hover:underline">
@@ -163,6 +184,15 @@ const SchedulePage = () => {
               </button>
             )}
           </>
+        ) : view === "monthly" ? (
+          <MonthlyCalendar
+            offset={monthOffset}
+            onChangeOffset={(o) => setMonthOffset(Math.min(maxMonth, o))}
+            maxOffset={maxMonth}
+            lastDay={lastDay}
+            onOpenDay={(date) => goToDate(date)}
+            onOneTime={(date) => goToDate(date, { oneTime: true })}
+          />
         ) : (
           <DailyCalendar weekDays={weekDays} currentDayIndex={dayIndex} onDayChange={changeDay} openOneTime={openOneTime} onOneTimeOpened={() => setOpenOneTime(false)} />
         )}

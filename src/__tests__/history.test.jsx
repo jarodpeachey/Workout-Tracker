@@ -71,7 +71,7 @@ describe.skipIf(!hasSeed)("1RM history page", () => {
   };
 
   it("is linked from Settings", async () => {
-    renderAt("/settings");
+    renderAt("/settings#history");
     const link = await screen.findByRole("link", { name: "Edit 1RM history" }, { timeout: 4000 });
     expect(link.getAttribute("href")).toBe("/settings/1rm-history");
   });
@@ -158,15 +158,52 @@ describe.skipIf(!hasSeed)("sets by muscle group (Progress page)", () => {
     // Every row names its category and share; shares add up to ~100%
     const rows = [...within(card).getByRole("list", { name: "Sets by muscle group" }).querySelectorAll("[data-group-row]")];
     const shares = rows.map((row) => Number(row.getAttribute("aria-label").match(/([\d.]+)%$/)[1]));
+    // Muscles stay folded away until you click their group; then the group is highlighted
+    expect(within(card).queryByRole("list", { name: /by muscle$/ })).toBeNull();
     // Legs and Arms break down by muscle, and their muscles add up to the group
     for (const group of ["Legs", "Arms"]) {
+      const row = card.querySelector(`[data-group-row="${group}"]`);
+      if (!row) continue;
+      fireEvent.click(row);
+      expect(row.getAttribute("aria-pressed")).toBe("true");
       const sub = within(card).queryByRole("list", { name: `${group} by muscle` });
       if (!sub) continue;
+      expect(within(card).getAllByRole("list", { name: /by muscle$/ })).toHaveLength(1); // only the clicked group
+      // Each muscle's bar is its share of all sets, so together they fill the group's share
+      const groupWidth = parseFloat(row.querySelector(".grow-x").style.width);
+      const subWidths = [...sub.querySelectorAll(".grow-x")].map((b) => parseFloat(b.style.width));
+      expect(Math.abs(subWidths.reduce((a, b) => a + b, 0) - groupWidth)).toBeLessThan(0.01);
       const groupSets = Number(card.querySelector(`[data-group-row="${group}"]`).getAttribute("aria-label").match(/: (\d+) sets/)[1]);
       const subSets = [...sub.querySelectorAll("[data-muscle-row]")].reduce((n, li) => n + Number(li.getAttribute("aria-label").match(/: (\d+) sets/)[1]), 0);
       expect(Math.abs(subSets - groupSets)).toBeLessThanOrEqual(2); // rounding of shared sets
     }
+    // A slice in the ring picks its whole group too, and a second click lets it go
+    const slice = card.querySelector('path[data-category="Back"]');
+    if (slice) {
+      fireEvent.click(slice);
+      expect(card.querySelector('[data-group-row="Back"]').getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(slice);
+      expect(card.querySelector('[data-group-row="Back"]').getAttribute("aria-pressed")).toBe("false");
+    }
+    // A muscle's slice opens its group (outlined) with that muscle highlighted
+    const muscleSlice = card.querySelector("path[data-muscle]:not([data-muscle=''])");
+    if (muscleSlice) {
+      const { category, muscle } = muscleSlice.dataset;
+      fireEvent.click(muscleSlice);
+      const groupRow = card.querySelector(`[data-group-row="${category}"]`);
+      expect(groupRow.getAttribute("aria-expanded")).toBe("true");
+      expect(groupRow.closest("li").hasAttribute("data-open")).toBe(true);
+      // The whole group is outlined in the ring
+      expect(card.querySelectorAll("svg [data-outline]")).toHaveLength(1);
+      expect(card.querySelector(`svg [data-outline="${category}"]`)).toBeTruthy();
+      expect(card.querySelector(`[data-muscle-row="${muscle}"]`).hasAttribute("data-on")).toBe(true);
+      expect(card.querySelectorAll("[data-muscle-row][data-on]")).toHaveLength(1);
+    }
     expect(Math.abs(shares.reduce((a, b) => a + b, 0) - 100)).toBeLessThan(1);
+    // Each bar is filled to its share of all sets (not scaled to the biggest group)
+    const widths = rows.map((row) => parseFloat(row.querySelector(".grow-x").style.width));
+    expect(Math.abs(widths.reduce((a, b) => a + b, 0) - 100)).toBeLessThan(0.01);
+    rows.forEach((row, i) => expect(Math.abs(widths[i] - shares[i])).toBeLessThan(0.1));
     expect(within(card).getByText(/estimated from the plan/)).toBeTruthy();
 
     // Warm-ups add sets

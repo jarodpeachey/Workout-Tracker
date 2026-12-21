@@ -5,9 +5,10 @@ import { useWorkout } from "../context/WorkoutContext";
 
 /**
  * Dropdown of built-in + custom formats.
- * `allowDefault` adds a "Use exercise default" option (for per-workout overrides).
+ * `allowDefault` adds a "Use exercise default" option (for per-workout overrides);
+ * `placeholder` shows while nothing is picked yet (a format must be chosen).
  */
-const FormatSelect = ({ value, onChange, allowDefault = false, defaultLabel = "Exercise default", showSummary = true, showManage = true, id }) => {
+const FormatSelect = ({ value, onChange, allowDefault = false, defaultLabel = "Exercise default", placeholder = null, showSummary = true, showManage = true, id }) => {
   const { customFormats } = useWorkout();
   // A legacy (pre-migration) format id still needs to show as selected
   const legacy = value && String(value).startsWith("legacy:") ? findFormat(value) : null;
@@ -17,6 +18,11 @@ const FormatSelect = ({ value, onChange, allowDefault = false, defaultLabel = "E
     <div>
       <select id={id} value={value || ""} onChange={(e) => onChange(e.target.value || null)} className="w-full">
         {allowDefault && <option value="">{defaultLabel}</option>}
+        {!allowDefault && placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
         <optgroup label="Standard formats">
           {BUILT_IN_FORMATS.map((f) => (
             <option key={f.id} value={f.id}>

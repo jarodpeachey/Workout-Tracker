@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { deloadPercent, DELOAD_OPTIONS, DEFAULT_DELOAD_PCT } from "../lib/formats";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Search, X, Dumbbell, Timer, Palette, UserRound, Check } from "lucide-react";
+import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Search, X, Dumbbell, Timer, Palette, UserRound, Check, FlaskConical, UserPlus, RotateCcw } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
+import InfoPopover from "../components/InfoPopover";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
 import { resetSandbox } from "../sandbox/fakeSupabase";
-import { BUILT_IN_FORMATS, summarizeFormat, BASES, getExerciseFormatId, getVariationIds, canonicalFormatId } from "../lib/formats";
+import { BUILT_IN_FORMATS, summarizeFormat, getExerciseFormatId, getVariationIds, canonicalFormatId } from "../lib/formats";
 import { UNIT_PRESETS, unitLabel } from "../lib/settings";
 import { BIG3, findBig3Exercise } from "../lib/stats";
 import { BILLING_ENABLED, PRICE_LABEL } from "../lib/billing";
@@ -14,12 +15,15 @@ import { startCheckout, openBillingPortal, deleteAccount } from "../lib/billingA
 import FormatBuilder from "../components/FormatBuilder";
 import DatabaseNotice from "../components/DatabaseNotice";
 import OneRMTestSettings from "../components/OneRMTestSettings";
-import { THEMES, getThemePref, applyTheme, DESIGNS, getDesignPref, applyDesign, ACCENT_PRESETS, getAccentColor, applyAccentColor, modernStops } from "../lib/theme";
+import { THEMES, getThemePref, applyTheme, DESIGNS, getDesignPref, applyDesign, accentPresets, getAccentColor, applyAccentColor, modernStops, getRoundedPref, applyRounded } from "../lib/theme";
 import { restSecondsFromSettings } from "../lib/rest";
 import Sheet from "../components/Sheet";
 import Glide from "../components/motion/Glide";
 import Section, { SettingsSearchContext } from "../components/SettingsSection";
+import { LOOK_EVENT } from "../components/SandboxSwitches";
 import { useIsAppAdmin } from "../theme/appTheme";
+import useStuck from "../lib/useStuck";
+import useMedia from "../lib/useMedia";
 
 
 /** App admins only: the Theme studio (corners, type, spacing, shadows for everyone). */
@@ -42,14 +46,27 @@ export const SETTINGS_TABS = [
   ["training", "Training", Dumbbell, ["training", "big3", "onerm", "history"]],
   ["workouts", "Workouts & timers", Timer, ["timers", "formats"]],
   ["display", "Display & appearance", Palette, ["appearance", "design", "accent-color", "theme-studio"]],
-  ["account", "Account & billing", UserRound, ["account", "billing", "sandbox", "danger"]],
+  ["account", "Account & billing", UserRound, ["account", "billing", "danger"]],
+  // Only on the local sandbox server, and for app admins (app_admins) on the live site
+  ["sandbox", "Sandbox", FlaskConical, ["sandbox", "rounded"]],
 ];
-const TAB_IDS = SETTINGS_TABS.map(([id]) => id);
-const tabOfSection = (sectionId) => SETTINGS_TABS.find(([, , , ids]) => ids.includes(sectionId))?.[0];
+
+// Sandbox only: sign out and make a brand-new, empty account, so the setup guide runs from the start
+const newTestAccount = async () => {
+  await supabase.auth.signOut();
+  await supabase.auth.signUp({ email: `tester-${Date.now()}@example.com`, password: "sandbox" });
+  try {
+    localStorage.removeItem("p1k-tour");
+  } catch {
+    /* storage unavailable */
+  }
+  window.location.assign("/");
+};
+const tabsFor = (sandbox) => SETTINGS_TABS.filter(([id]) => id !== "sandbox" || sandbox);
 
 // One tab's sections. While searching, every tab shows and each section filters itself.
 const SettingsTab = ({ id, active, searching, children }) => (
-  <div role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={!searching && !active} className="rise-in space-y-5">
+  <div role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={!searching && !active} className="fade-swap space-y-3">
     {children}
   </div>
 );
@@ -85,7 +102,6 @@ const AccentSection = ({ design }) => {
       </button>
     );
   };
-  const custom = accent && !ACCENT_PRESETS.some(([h]) => h === accent);
   return (
     <Section
       id="accent-color"
@@ -94,12 +110,7 @@ const AccentSection = ({ design }) => {
       description={modern ? "Colors buttons, highlights, the glow and the logo; the gradient is made from it. Saved on this device." : "Accent color for Retro. Saved on this device."}
     >
       <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Accent color">
-        {swatch(null, modern ? "Default" : "Mono")}
-        {ACCENT_PRESETS.map(([hex, name]) => swatch(hex, name))}
-        <label className={`relative w-9 h-9 rounded-md border grid place-items-center cursor-pointer overflow-hidden ${custom ? ring : "border-gray"}`} style={{ background: custom ? look(accent) : "conic-gradient(#ef4444, #f59e0b, #22c55e, #14b8a6, #3b82f6, #8b5cf6, #ec4899, #ef4444)" }} title="Pick any color">
-          <Plus className="w-4 h-4 text-white" style={{ filter: "drop-shadow(0 0 2px rgb(0 0 0 / .6))" }} aria-hidden />
-          <input type="color" aria-label="Custom accent color" value={accent || "#3b82f6"} onChange={(e) => pick(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" />
-        </label>
+        {accentPresets(design).map(([hex, name]) => swatch(hex, name))}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3" aria-hidden>
         <span className="btn btn-sm pointer-events-none">Preview</span>
@@ -110,9 +121,19 @@ const AccentSection = ({ design }) => {
   );
 };
 
+/** Re-read a look setting when the sandbox header switches change it (SandboxSwitches). */
+const useLookChange = (fn) => {
+  useEffect(() => {
+    window.addEventListener(LOOK_EVENT, fn);
+    return () => window.removeEventListener(LOOK_EVENT, fn);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+};
+
 /** Modern (default, id "glow") or Retro, each with its own accent color. */
 const DesignSection = () => {
   const [design, setDesign] = useState(getDesignPref());
+  useLookChange(() => setDesign(getDesignPref()));
   return (
     <>
       <Section id="design" title="Design" keywords="design style theme retro glow look font square mono" description="The app's overall look. Saved on this device.">
@@ -154,6 +175,32 @@ const DesignSection = () => {
       </Section>
       <AccentSection design={design} />
     </>
+  );
+};
+
+/** Try fully rounded buttons, pills and tabs. Only on a local dev server; saved on this device. */
+const RoundedSection = ({ collapsible = true }) => {
+  const [on, setOn] = useState(getRoundedPref());
+  return (
+    <Section id="rounded" collapsible={collapsible} title="Rounded controls" keywords="rounded round pill buttons tabs corners shape" description="On by default in Modern; Retro stays square. Saved on this device.">
+      <label className="flex items-center justify-between gap-4 max-w-md cursor-pointer">
+        <span>
+          <span className="block">Rounded buttons, pills and tabs</span>
+          <span className="block text-xs text-gray-dark">Fully round ends instead of the design's corners.</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          onChange={(e) => {
+            setOn(e.target.checked);
+            applyRounded(e.target.checked);
+          }}
+          className="switch shrink-0"
+          aria-label="Rounded buttons, pills and tabs"
+        />
+      </label>
+    </Section>
   );
 };
 
@@ -215,8 +262,7 @@ export const FormatsSection = () => {
               );
             })()}
             <button
-              className="btn w-full"
-              style={{ background: "var(--danger-gradient)" }}
+              className="btn btn-danger w-full"
               onClick={async () => {
                 await deleteFormat(deleting.id, replacement);
                 setDeleting(null);
@@ -234,7 +280,7 @@ export const FormatsSection = () => {
         </p>
       )}
 
-      <h5 className="text-xs uppercase tracking-wider text-gray-dark mb-2">My formats</h5>
+      <h5 className="subheading mb-2">My formats</h5>
       {customFormats.length === 0 ? (
         <p className="text-sm text-gray-dark mb-3">None yet.</p>
       ) : (
@@ -245,14 +291,7 @@ export const FormatsSection = () => {
               <li key={f.id} className="py-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{f.name}</p>
-                  <p className="text-xs text-gray-dark">
-                    Based on {BASES[f.basis]?.short} · {summarizeFormat(f)}
-                  </p>
-                  <p className="text-xs text-gray-dark">
-                    {u.ex} exercise{u.ex === 1 ? "" : "s"}
-                    {u.vr ? ` · a variation on ${u.vr}` : ""}
-                    {u.wk ? ` · ${u.wk} workout override${u.wk === 1 ? "" : "s"}` : ""}
-                  </p>
+                  <UsedBy n={u.ex} />
                 </div>
                 <div className="flex shrink-0">
                   <button aria-label={`Edit ${f.name}`} onClick={() => setEditing(f)} className="p-2 hover:bg-gray-light rounded-btn">
@@ -267,18 +306,32 @@ export const FormatsSection = () => {
           })}
         </ul>
       )}
-      <button className="btn btn-sm flex items-center gap-2" onClick={() => setEditing("new")} disabled={!schemaStatus.formats}>
+      <button className="btn btn-sm flex items-center" onClick={() => setEditing("new")} disabled={!schemaStatus.formats}>
         <Plus className="w-4 h-4" /> New format
       </button>
 
-      <h5 className="text-xs uppercase tracking-wider text-gray-dark mt-6 mb-2">Standard formats</h5>
+      <h5 className="subheading mt-6 mb-2">Standard formats</h5>
       <ul className="divide-y divide-gray-light">
         {BUILT_IN_FORMATS.map((f) => (
-          <li key={f.id} className="py-3 flex items-start justify-between gap-3">
-            <div>
-              <p className="font-semibold">{f.name}</p>
-              <p className="text-xs text-gray-dark">{f.description}</p>
-              <p className="text-xs text-gray-dark">{summarizeFormat(f)}</p>
+          <li key={f.id} className="relative py-3 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-semibold flex items-center gap-2">
+                {f.name}
+                <InfoPopover label={`About ${f.name}`}>
+                  <p className="font-semibold">{f.name}</p>
+                  {f.description && <p className="text-gray-dark mt-0.5">{f.description}</p>}
+                  <ol className="mt-2 space-y-0.5 tabular-nums">
+                    {summarizeFormat(f)
+                      .split(" · ")
+                      .map((line, i) => (
+                        <li key={i}>
+                          <span className="text-gray-dark">{i + 1}:</span> {line}
+                        </li>
+                      ))}
+                  </ol>
+                </InfoPopover>
+              </div>
+              <UsedBy n={usageOf(f.id).ex} />
             </div>
             {f.basis !== "none" && schemaStatus.formats && (
               <button
@@ -297,6 +350,13 @@ export const FormatsSection = () => {
   );
 };
 
+// "Used by 3 exercises" under a format's name
+const UsedBy = ({ n }) => (
+  <p className="text-xs text-gray-dark">
+    {n ? `Used by ${n} exercise${n === 1 ? "" : "s"}` : "Not used yet"}
+  </p>
+);
+
 const SettingsPage = () => {
   const { authUser, settings, updateSettings, exercises, workouts, schedule, customFormats, liftHistory, access, logout, refreshSubscription } = useWorkout();
   const location = useLocation();
@@ -313,6 +373,12 @@ const SettingsPage = () => {
   const noResults = !!search.query && Object.values(matches).length > 0 && Object.values(matches).every((m) => !m);
   const [params, setParams] = useSearchParams();
   const sectionFromUrl = location.pathname.endsWith("/formats") ? "formats" : location.hash.slice(1);
+  // The Sandbox tab: the local sandbox server, or an app admin on the live site
+  const admin = useIsAppAdmin(authUser?.id);
+  const showSandbox = IS_SANDBOX || !!admin;
+  const tabList = tabsFor(showSandbox);
+  const TAB_IDS = tabList.map(([id]) => id);
+  const tabOfSection = (sectionId) => tabList.find(([, , , ids]) => ids.includes(sectionId))?.[0];
   const tab = TAB_IDS.includes(params.get("tab")) ? params.get("tab") : tabOfSection(sectionFromUrl) || "training";
   const selectTab = (id) => {
     setQuery("");
@@ -320,25 +386,11 @@ const SettingsPage = () => {
     next.set("tab", id);
     setParams(next, { replace: true });
   };
-  const navRef = useRef(null);
-  // The tab bar only gets a background once it sticks under the header (before that it
-  // would show as a box against the page glow)
-  const [navStuck, setNavStuck] = useState(false);
-  useEffect(() => {
-    const check = () => {
-      const el = navRef.current;
-      if (!el) return;
-      const top = parseFloat(getComputedStyle(el).top) || 0;
-      setNavStuck(el.getBoundingClientRect().top <= top + 1 && window.scrollY > 0);
-    };
-    check();
-    window.addEventListener("scroll", check, { passive: true });
-    window.addEventListener("resize", check);
-    return () => {
-      window.removeEventListener("scroll", check);
-      window.removeEventListener("resize", check);
-    };
-  }, []);
+  // The search bar and (on phones) the tab bar stick under the header as one solid,
+  // full-width bar; they only get their background once stuck (.sticky-bar)
+  // Phones: the search and the tabs stick as one bar. Wider: the tabs are a sidebar
+  const [barRef, barStuck] = useStuck();
+  const wide = useMedia("(min-width: 768px)");
   const onTabKey = (e) => {
     const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!dir) return;
@@ -352,6 +404,7 @@ const SettingsPage = () => {
   const [confirmDelete, setConfirmDelete] = useState("");
   const [prefs, setPrefs] = useState(settings);
   const [theme, setTheme] = useState(getThemePref());
+  useLookChange(() => setTheme(getThemePref()));
   useEffect(() => setPrefs(settings), [settings]);
 
   useEffect(() => {
@@ -430,10 +483,51 @@ const SettingsPage = () => {
     setBusy(false);
   };
 
+  const tabs = (
+    <Glide
+      as="nav"
+      role="tablist"
+      aria-label="Settings sections"
+      aria-orientation={wide ? "vertical" : "horizontal"}
+      onKeyDown={onTabKey}
+      className={
+        wide
+          ? "sticky top-[calc(8.25rem+env(safe-area-inset-top))] retro:lg:top-[4.5rem] z-20 flex flex-col gap-1.5"
+          : // inside the sticky bar, under the search. The row scrolls sideways, which clips
+            // whatever spills out of it: room below for the whole glow (it reaches 20px down),
+            // then pulled back up so the bar stays the same height
+            "glide-flat -mx-4 px-4 pt-2 pb-5 -mb-2 flex gap-1.5 overflow-x-auto no-scrollbar"
+      }
+    >
+      {tabList.map(([id, label, Icon]) => {
+    const on = tab === id && !search.query;
+    return (
+      <button
+        key={id}
+        id={`settings-tab-${id}`}
+        role="tab"
+        type="button"
+        aria-selected={on}
+        aria-controls={`settings-panel-${id}`}
+        tabIndex={tab === id ? 0 : -1}
+        onClick={() => selectTab(id)}
+        className={`shrink-0 flex items-center gap-2 rounded-btn px-3 py-2 text-sm whitespace-nowrap text-left border transition ${
+          on ? "chip-active font-semibold" : "border-transparent text-gray-dark hover:text-black hover:bg-gray-light"
+        }`}
+      >
+        <Icon className="w-4 h-4 shrink-0" aria-hidden />
+        {label}
+      </button>
+    );
+      })}
+    </Glide>
+  );
+
   return (
     <div className="max-w-5xl mx-auto p-4 pt-6 space-y-4">
       <h2>Settings</h2>
-      <div className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] retro:lg:top-2 z-30">
+      <div ref={barRef} data-stuck={barStuck || undefined} className={`sticky-bar sticky top-[calc(3.75rem+env(safe-area-inset-top))] retro:lg:top-0 z-30 -mx-4 px-4 ${wide ? "py-2" : "pt-2"}`}>
+        <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
         <input
           type="search"
@@ -442,13 +536,15 @@ const SettingsPage = () => {
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           placeholder="Search settings — e.g. deload, dark mode, rest"
           aria-label="Search settings"
-          className="w-full pl-9 pr-9 shadow-md"
+          className="w-full pl-9 pr-9"
         />
         {query && (
           <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-btn hover:bg-gray-light text-gray-dark">
             <X className="w-4 h-4" />
           </button>
         )}
+        </div>
+        {!wide && tabs}
       </div>
       {noResults && (
         <p className="card text-sm text-center text-gray-dark" role="status">
@@ -456,39 +552,8 @@ const SettingsPage = () => {
         </p>
       )}
       <div className="md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-6 md:items-start">
-        {/* Top bar on phones (scrolls sideways), sidebar from md up. Extra room below the
-            tabs so the selected one's glow isn't cut off; see-through so the page glow shows. */}
-        <Glide
-          as="nav"
-          role="tablist"
-          aria-label="Settings sections"
-          aria-orientation="vertical"
-          ref={navRef}
-          onKeyDown={onTabKey}
-          className={`sticky top-[calc(6.9rem+env(safe-area-inset-top))] md:top-[calc(7.5rem+env(safe-area-inset-top))] retro:lg:top-[4.5rem] z-20 -mx-4 px-4 md:mx-0 md:px-0 pt-2 pb-5 md:py-0 md:mb-0 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar transition-colors ${navStuck ? "bg-[color-mix(in_srgb,var(--page-bg)_82%,transparent)] backdrop-blur-md" : ""} md:bg-transparent md:backdrop-blur-none`}
-        >
-          {SETTINGS_TABS.map(([id, label, Icon]) => {
-            const on = tab === id && !search.query;
-            return (
-              <button
-                key={id}
-                id={`settings-tab-${id}`}
-                role="tab"
-                type="button"
-                aria-selected={on}
-                aria-controls={`settings-panel-${id}`}
-                tabIndex={tab === id ? 0 : -1}
-                onClick={() => selectTab(id)}
-                className={`shrink-0 flex items-center gap-2 rounded-btn px-3 py-2 text-sm whitespace-nowrap text-left border transition ${
-                  on ? "chip-active font-semibold" : "border-transparent text-gray-dark hover:text-black hover:bg-gray-light"
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden />
-                {label}
-              </button>
-            );
-          })}
-        </Glide>
+        {/* Sidebar from md up; on phones the tabs are in the sticky bar above */}
+        {wide && tabs}
 
         <div className="min-w-0 space-y-5">
       {search.query && !noResults && <p className="text-xs text-gray-dark">Showing matches from every tab.</p>}
@@ -587,7 +652,7 @@ const SettingsPage = () => {
           <OneRMTestSettings />
 
           <Section id="history" title="1RM history" keywords="1rm one rep max history chart progress dates backdate edit" description="Add past maxes or fix an entry.">
-            <Link to="/settings/1rm-history" className="btn btn-sm btn-secondary inline-flex items-center gap-1">
+            <Link to="/settings/1rm-history" className="btn btn-sm btn-secondary inline-flex items-center">
               Edit 1RM history
             </Link>
           </Section>
@@ -674,13 +739,13 @@ const SettingsPage = () => {
               </button>
             </div>
             <div className="flex flex-wrap gap-2 mt-5">
-              <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={exportData}>
+              <button className="btn btn-sm btn-secondary flex items-center" onClick={exportData}>
                 <Download className="w-4 h-4" /> Export my data
               </button>
-              <Link to="/?tour=1" className="btn btn-sm btn-secondary flex items-center gap-2">
+              <Link to="/?tour=1" className="btn btn-sm btn-secondary flex items-center">
                 <Sparkles className="w-4 h-4" /> Replay getting-started guide
               </Link>
-              <button className="btn btn-sm btn-secondary flex items-center gap-2" onClick={logout}>
+              <button className="btn btn-sm btn-secondary flex items-center" onClick={logout}>
                 <LogOut className="w-4 h-4" /> Sign out
               </button>
             </div>
@@ -696,31 +761,17 @@ const SettingsPage = () => {
                   <p className="text-sm text-gray-dark">Project 1,000 Pro · {PRICE_LABEL}</p>
                 </div>
                 {access.status === "lifetime" ? null : ["active", "past_due"].includes(access.status) ? (
-                  <button className="btn btn-secondary btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(openBillingPortal)}>
+                  <button className="btn btn-secondary btn-sm flex items-center" disabled={busy} onClick={() => runBilling(openBillingPortal)}>
                     <CreditCard className="w-4 h-4" /> Manage billing
                   </button>
                 ) : (
-                  <button className="btn btn-sm flex items-center gap-2" disabled={busy} onClick={() => runBilling(startCheckout)}>
+                  <button className="btn btn-sm flex items-center" disabled={busy} onClick={() => runBilling(startCheckout)}>
                     <CreditCard className="w-4 h-4" /> Subscribe
                   </button>
                 )}
               </div>
             )}
           </Section>
-
-          {IS_SANDBOX && (
-            <Section id="sandbox" title="Sandbox" description="You're running against a local copy of the data. Nothing here touches Supabase.">
-              <button
-                className="btn btn-sm btn-secondary"
-                onClick={() => {
-                  resetSandbox();
-                  window.location.assign("/");
-                }}
-              >
-                Reset sandbox to seed data
-              </button>
-            </Section>
-          )}
 
           <Section id="danger" title="Delete account" keywords="delete remove close account erase">
             <p className="text-sm text-gray-dark mb-3 flex items-start gap-2">
@@ -734,8 +785,7 @@ const SettingsPage = () => {
                 <input id="confirm-delete" value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} className="w-full" />
               </div>
               <button
-                className="btn btn-sm mb-0.5"
-                style={{ background: "var(--danger-gradient)" }}
+                className="btn btn-sm btn-danger mb-0.5"
                 disabled={confirmDelete !== "DELETE" || busy}
                 onClick={doDelete}
               >
@@ -744,6 +794,31 @@ const SettingsPage = () => {
             </div>
           </Section>
         </SettingsTab>
+        {showSandbox && (
+          <SettingsTab id="sandbox" active={tab === "sandbox"} searching={!!search.query}>
+            {/* Test accounts only exist on the sandbox server: on the live site they'd be real sign-ups */}
+            {IS_SANDBOX && (
+            <Section id="sandbox" collapsible={false} title="Test accounts" keywords="sandbox test new account fake reset seed guide walkthrough" description="This server runs on a copy of your data kept in this browser. Nothing here touches Supabase.">
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-sm flex items-center gap-1.5" onClick={newTestAccount}>
+                  <UserPlus className="w-4 h-4" /> New test account
+                </button>
+                <button
+                  className="btn btn-sm btn-secondary flex items-center gap-1.5"
+                  onClick={() => {
+                    resetSandbox();
+                    window.location.assign("/");
+                  }}
+                >
+                  <RotateCcw className="w-4 h-4" /> Reset to my data
+                </button>
+              </div>
+              <p className="text-xs text-gray-dark mt-3">New test account starts empty, with the setup guide. Reset brings back the copy of your account.</p>
+            </Section>
+            )}
+            <RoundedSection collapsible={false} />
+          </SettingsTab>
+        )}
       </SettingsSearchContext.Provider>
         </div>
       </div>

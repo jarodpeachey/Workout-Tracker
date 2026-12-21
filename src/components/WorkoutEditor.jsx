@@ -88,8 +88,9 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           <button className="btn btn-secondary flex-1" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn flex-1" data-tour="wk-save" onClick={save} disabled={saving}>
-            {saving ? "Saving…" : workout ? "Save changes" : "Create workout"}
+          {/* A workout needs a name and at least one exercise */}
+          <button className="btn flex-1" data-tour="wk-save" onClick={save} disabled={saving || !name.trim() || !selected.length}>
+            {saving ? "Saving…" : workout ? "Save" : "Create"}
           </button>
         </div>
       }

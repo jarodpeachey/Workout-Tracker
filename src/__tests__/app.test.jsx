@@ -128,6 +128,27 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     const formats = await screen.findByRole("region", { name: "Workout formats" }, { timeout: 4000 });
     for (const name of ["Top Set + Back-Off Sets", "Bench 3x6-8", "Bench 3x3-5"]) expect(within(formats).getByText(name)).toBeTruthy();
     for (const name of ["Reverse Pyramid", "Standard 3 Sets", "Bodyweight", "UFpwrLifter Program"]) expect(within(formats).getByText(name)).toBeTruthy();
+    // Just the name and how many exercises use it: no basis or set summary in the list
+    expect(within(formats).queryByText(/Based on/)).toBeNull();
+    expect(within(formats).getAllByText(/^Used by \d+ exercises?$/).length).toBeGreaterThan(0);
+    // A standard format's (i) shows its details and the sets, one per line
+    fireEvent.click(within(formats).getByRole("button", { name: "About Pyramid" }));
+    const about = within(formats).getByRole("dialog", { name: "About Pyramid" });
+    expect([...about.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["1: 1x12 @ 65%", "2: 1x10 @ 70%", "3: 1x8 @ 75%", "4: 1x6 @ 80%"]);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(within(formats).queryByRole("dialog", { name: "About Pyramid" })).toBeNull();
+  });
+
+  it("the format editor has no set types, and AMRAP sits under the reps", async () => {
+    renderAt("/settings/formats");
+    const formats = await screen.findByRole("region", { name: "Workout formats" }, { timeout: 4000 });
+    fireEvent.click(within(formats).getByRole("button", { name: /New format/ }));
+    const reps = await screen.findByLabelText("Set 1 reps");
+    expect(screen.queryByLabelText("Set type")).toBeNull();
+    expect([...document.querySelectorAll("option")].filter((o) => /^(Top set|Back-off|Working)$/.test(o.textContent))).toEqual([]);
+    const stack = reps.parentElement;
+    expect(stack.className).toMatch(/flex-col/);
+    expect(stack.lastElementChild.textContent).toMatch(/AMRAP/);
   });
 
   it("exercise card groups weights by what uses them", async () => {
@@ -153,8 +174,20 @@ describe.skipIf(!hasSeed)("real account (sandbox copy)", () => {
     const names = within(all).getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
     expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" })));
     expect(screen.queryByRole("heading", { level: 5, name: /^Chest/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Chest", pressed: false }));
+    // Same filters as the library, behind the filter button; Biceps and Triceps apart
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const groups = within(screen.getByRole("group", { name: "Muscle group" }));
+    expect(groups.queryByRole("button", { name: /^Arms/ })).toBeNull();
+    expect(groups.getByRole("button", { name: /^Biceps/ })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Equipment" })).toBeTruthy();
+    expect(screen.queryByLabelText(/already in my library/)).toBeNull(); // library only
+    fireEvent.click(groups.getByRole("button", { name: /^Chest/, pressed: false }));
     expect(await screen.findByRole("heading", { level: 5, name: /^Chest/ })).toBeTruthy();
+    // Biceps exercises don't say "Biceps" on the card
+    fireEvent.click(groups.getByRole("button", { name: /^Chest/ }));
+    fireEvent.click(groups.getByRole("button", { name: /^Biceps/ }));
+    const biceps = await screen.findByRole("region", { name: /^Biceps/ });
+    for (const p of biceps.querySelectorAll('[data-testid="exercise-formats"]')) expect(p.textContent).not.toMatch(/Biceps|Triceps/);
   });
 
   it("the workout editor filters exercises by group", async () => {
@@ -197,64 +230,38 @@ describe("new user", () => {
     // The guide starts on its own
     fireEvent.click(within(await step("Welcome to Project 1,000")).getByRole("button", { name: "Let's go" }));
 
-    // ---- Exercises: create Bench Press
-    await step("Start with Bench Press");
-    await tap('[data-tour="add-exercise"]');
-    await step("Pick Bench Press");
+    // ---- Exercise: the add sheet opens on Chest; pick Bench Press, a format, then the max
+    await step("Add an exercise");
+    expect(screen.getByRole("tab", { name: "Chest" }).getAttribute("aria-selected")).toBe("true");
     await tap('[data-tour="lib-Bench Press"]');
-    await next("Choose a format");
+    const fmt = await step("Choose a format");
+    expect(within(fmt).queryByRole("button", { name: "Next" })).toBeNull();
+    // Three standard formats to pick from; nothing is picked for you, so Save waits
+    const choices = screen.getByRole("radiogroup", { name: "Format" });
+    expect(within(choices).getAllByRole("radio").map((r) => r.textContent)).toEqual([expect.stringMatching(/^Pyramid/), expect.stringMatching(/^Standard 3 Sets/), expect.stringMatching(/^Reverse Pyramid/)]);
+    expect(document.querySelector('[data-tour="ex-save"]').disabled).toBe(true);
+    fireEvent.click(within(choices).getByRole("radio", { name: /^Pyramid/ }));
+    await step("Enter your max, then Save");
+    expect(document.querySelector('[data-tour="ex-save"]').disabled).toBe(true); // no weight yet
     fireEvent.change(within(document.querySelector('[data-tour="ex-weight"]')).getByRole("spinbutton"), { target: { value: "185" } });
-    await next("Enter your weight");
-    await next("Set the rest timer");
-    await step("Save it");
     await tap('[data-tour="ex-save"]');
-    // Open it, customize sets, add a variation
-    await step("Open Bench Press");
-    await tap('[data-tour="card-Bench Press"]');
-    await next("Plan, Sets and Setup");
-    await step("Customize your sets");
-    await tap('[data-tour-card="Bench Press"] [data-tour="tab-sets"]');
-    await next("Make the sets yours");
-    await step("Variations live in Setup");
-    await tap('[data-tour-card="Bench Press"] [data-tour="tab-setup"]');
-    await step("Add a variation");
-    await tap('[data-tour-card="Bench Press"] [data-tour="add-variation"]');
-    await step("Pick its format and numbers");
-    const add = screen.getByRole("dialog", { name: "Add a variation" });
-    fireEvent.change(within(add).getByLabelText("Format"), { target: { value: "pyramid" } });
-    fireEvent.click(within(add).getByRole("button", { name: "Add variation" }));
 
-    // ---- Squat and Deadlift (or skip)
-    fireEvent.click(within(await step("Now Squat and Deadlift?")).getByRole("button", { name: "Add them" }));
-    await step("Set up Squat");
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "Squat" })).getByRole("button", { name: "Save" }));
-    await step("Set up Deadlift");
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "Deadlift" })).getByRole("button", { name: "Save" }));
-
-    // ---- Workouts
+    // ---- Workout: the editor opens on its own; creating it moves on
     await step("Build a workout");
-    await tap('[data-tour="new-workout"]');
+    await waitFor(() => expect(document.querySelector('[data-tour="wk-save"]').disabled).toBe(true), { timeout: 4000 }); // a name and an exercise first
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Day 1" } });
-    await next("Name it");
-    const pick = await step("Add exercises");
-    expect(within(pick).getByRole("button", { name: "Next" }).disabled).toBe(true); // add one first
     fireEvent.click(within(document.querySelector('[data-tour="wk-picker"]')).getByRole("button", { name: /Bench Press/ }));
-    await waitFor(() => expect(within(guide()).getByRole("button", { name: "Next" }).disabled).toBe(false), { timeout: 4000 });
-    fireEvent.click(within(guide()).getByRole("button", { name: "Next" }));
-    await next("Your workout, in order");
-    await step("Create it");
     await tap('[data-tour="wk-save"]');
 
-    // ---- Schedule: a workout on today, Week/Day views, Start (not pressed)
+    // ---- Schedule: a workout on a day, then Next
+    // Today glows first, then the first workout in the picker, then Next
     await step("Plan your week");
+    expect(within(guide()).getByRole("button", { name: "Next" }).disabled).toBe(true);
+    await waitFor(() => expect(document.querySelector(".tour-arrow")).toBeTruthy(), { timeout: 4000 });
     fireEvent.click(await screen.findByRole("button", { name: /^Monday, Nov 30: rest day/ }, { timeout: 4000 }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: /Workout for/ }, { timeout: 4000 })).getByRole("button", { name: /Day 1/ }));
     await waitFor(() => expect(within(guide()).getByRole("button", { name: "Next" }).disabled).toBe(false), { timeout: 4000 });
     fireEvent.click(within(guide()).getByRole("button", { name: "Next" }));
-    await step("Week and Day views");
-    fireEvent.click(screen.getByRole("tab", { name: "Day" }));
-    await next("Your day, set by set");
-    await next("Start a workout");
     fireEvent.click(within(await step("You're all set")).getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Setup guide" })).toBeNull());
 
@@ -265,10 +272,9 @@ describe("new user", () => {
       expect(prof.settings.tours.setup).toBeTruthy();
     });
     const { data: ex } = await supabase.from("exercises").select("*").eq("user_id", uid);
-    expect(ex.map((e) => e.name).sort()).toEqual(["Bench Press", "Deadlift", "Squat"]);
+    expect(ex.map((e) => e.name)).toEqual(["Bench Press"]);
     const bench = ex.find((e) => e.name === "Bench Press");
     expect(String(bench.oneRM)).toBe("185");
-    expect(bench.set_overrides._variations).toEqual([{ id: "pyramid" }]);
     const { data: sched } = await supabase.from("schedules").select("*").eq("user_id", uid);
     expect(sched.some((r) => r.workout_id)).toBe(true);
 

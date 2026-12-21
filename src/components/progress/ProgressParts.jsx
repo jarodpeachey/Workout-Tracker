@@ -66,7 +66,7 @@ export const useStatsRange = () => {
 };
 
 export const RangePicker = ({ range, onRange }) => (
-  <Glide className="flex rounded-md border border-gray bg-white p-1 w-fit max-w-full" role="radiogroup" aria-label="Time range">
+  <Glide ink className="flex rounded-md border border-gray bg-white p-1 w-fit max-w-full" role="radiogroup" aria-label="Time range">
     {SET_RANGES.map(([key, label]) => (
       <button
         key={key}

@@ -258,7 +258,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
                 <button
                   type="button"
                   onClick={() => onShowPlates(next.weight)}
-                  className="btn btn-sm btn-secondary mt-3 inline-flex items-center gap-1.5"
+                  className="btn btn-sm btn-secondary mt-3 inline-flex items-center"
                 >
                   <Weight className="w-3.5 h-3.5" /> View plates
                 </button>
@@ -267,7 +267,7 @@ const RestScreen = ({ request, hidden = false, compact = false, buzz = true, onO
           ) : (
             <p className="flex-1 text-sm text-gray-dark">Catch your breath.</p>
           )}
-          <button onClick={skip} className="btn w-full mt-4 flex items-center justify-center gap-1.5">
+          <button onClick={skip} className="btn w-full mt-4 flex items-center justify-center">
             <SkipForward className="w-4 h-4" /> {done ? "Close" : "Skip rest"}
           </button>
         </div>

@@ -1,5 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#10b981"/></linearGradient></defs>
-  <rect width="512" height="512" rx="96" fill="#0a0a0a"/>
-  <text x="256" y="318" text-anchor="middle" font-family="Bebas Neue, Impact, Arial Narrow, sans-serif" font-size="230" font-weight="700" fill="url(#g)">1K</text>
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="185" y2="85" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f9c120"/><stop offset=".55" stop-color="#f96d0c"/><stop offset="1" stop-color="#de2212"/></linearGradient>
+    <radialGradient id="tl" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(120 90) scale(620)"><stop offset="0" stop-color="#f9c120" stop-opacity=".30"/><stop offset="1" stop-color="#f9c120" stop-opacity="0"/></radialGradient>
+    <radialGradient id="br" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(930 960) scale(560)"><stop offset="0" stop-color="#de2212" stop-opacity=".24"/><stop offset="1" stop-color="#de2212" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#fff" stroke-opacity=".035" stroke-width="2"/></pattern>
+    <filter id="glow" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="#07090d"/>
+  <rect width="1024" height="1024" fill="url(#grid)"/>
+  <rect width="1024" height="1024" fill="url(#tl)"/>
+  <rect width="1024" height="1024" fill="url(#br)"/>
+  <g transform="translate(142 342) scale(4)">
+    <g opacity=".55" filter="url(#glow)">
+<g fill="url(#g)">
+  <path d="M1.6 0 H29.4 Q31 0 31 1.6 V83.4 Q31 85 29.4 85 H10.6 Q9 85 9 83.4 V26 H1.6 Q0 26 0 24.4 V1.6 Q0 0 1.6 0 Z"/>
+  <path fill-rule="evenodd" d="M34.6 0 H61.4 Q63 0 63 1.6 V83.4 Q63 85 61.4 85 H34.6 Q33 85 33 83.4 V1.6 Q33 0 34.6 0 Z M46 24 V61 H50 V24 Z"/><path fill-rule="evenodd" d="M123.6 0 H150.4 Q152 0 152 1.6 V83.4 Q152 85 150.4 85 H123.6 Q122 85 122 83.4 V1.6 Q122 0 123.6 0 Z M135 24 V61 H139 V24 Z"/><path fill-rule="evenodd" d="M155.6 0 H182.4 Q184 0 184 1.6 V83.4 Q184 85 182.4 85 H155.6 Q154 85 154 83.4 V1.6 Q154 0 155.6 0 Z M167 24 V61 H171 V24 Z"/>
+  <rect x="62" y="32.5" width="61" height="19.5"/>
+</g></g>
+    
+<g fill="url(#g)">
+  <path d="M1.6 0 H29.4 Q31 0 31 1.6 V83.4 Q31 85 29.4 85 H10.6 Q9 85 9 83.4 V26 H1.6 Q0 26 0 24.4 V1.6 Q0 0 1.6 0 Z"/>
+  <path fill-rule="evenodd" d="M34.6 0 H61.4 Q63 0 63 1.6 V83.4 Q63 85 61.4 85 H34.6 Q33 85 33 83.4 V1.6 Q33 0 34.6 0 Z M46 24 V61 H50 V24 Z"/><path fill-rule="evenodd" d="M123.6 0 H150.4 Q152 0 152 1.6 V83.4 Q152 85 150.4 85 H123.6 Q122 85 122 83.4 V1.6 Q122 0 123.6 0 Z M135 24 V61 H139 V24 Z"/><path fill-rule="evenodd" d="M155.6 0 H182.4 Q184 0 184 1.6 V83.4 Q184 85 182.4 85 H155.6 Q154 85 154 83.4 V1.6 Q154 0 155.6 0 Z M167 24 V61 H171 V24 Z"/>
+  <rect x="62" y="32.5" width="61" height="19.5"/>
+</g>
+  </g>
 </svg>

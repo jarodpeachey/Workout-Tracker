@@ -240,3 +240,39 @@ export const isAlreadyAdded = (libraryItem, exercises) => {
   const names = [libraryItem.name, ...(libraryItem.aliases || [])].map(normalize);
   return exercises.some((ex) => names.includes(normalize(ex.name)));
 };
+
+// ---------------------------------------------------------------------------
+// Filters (My Exercises and the Exercise Library share them). Arms is split into
+// Biceps and Triceps here, so a card doesn't need to say which.
+export const FILTER_GROUPS = ["Back", "Biceps", "Chest", "Core", "Full Body", "Legs", "Shoulders", "Triceps"];
+export const EQUIPMENT = [...new Set(EXERCISE_LIBRARY.map((x) => x.equipment))].sort();
+
+/** The filter groups a library entry or one of your exercises is in (Arms -> Biceps / Triceps). */
+export const filterGroupsOf = (x) => {
+  const own = !x?.key; // library entries have a key; your exercises don't
+  const group = own ? getExerciseCategory(x) : x.category;
+  if (group !== "Arms") return [group];
+  const muscles = own ? getExerciseMuscles(x) : x.muscles || [];
+  return muscles.length ? muscles : [splitArms(x?.name)];
+};
+
+/** The equipment you can pick for an exercise; anything else is your own word ("Custom"). */
+export const EQUIPMENT_CHOICES = ["Barbell", "Dumbbell", "Kettlebell", "Cable", "Bodyweight"];
+
+// Best guess from a name with no library match (dumbbell / machine versions before barbell words)
+const GUESS_EQUIPMENT = [
+  [/(dumbbell|\bdbs?\b)/i, "Dumbbell"],
+  [/(kettlebell|\bkb\b)/i, "Kettlebell"],
+  [/cable/i, "Cable"],
+  [/(machine|smith|leg press|hack squat|sled)/i, "Machine"],
+  [/(bodyweight|push-?ups?|pull-?ups?|chin-?ups?|\bdips?\b|burpee|plank|lunges?)/i, "Bodyweight"],
+  [/(barbell|bench|deadlift|\brdl\b|squat|military|overhead press|\bohp\b|pendlay|power clean|snatch|good ?morning)/i, "Barbell"],
+];
+export const guessEquipment = (name) => matchLibraryExercise(name)?.equipment || GUESS_EQUIPMENT.find(([re]) => re.test(name || ""))?.[1] || "Other";
+
+/** Equipment for a library entry, or one of your exercises (saved, else guessed from its name). */
+export const equipmentOf = (x) => (x?.key ? x.equipment : x?.equipment || guessEquipment(x?.name));
+
+/** Does it pass these filters? Empty sets let everything through. */
+export const passesFilters = (x, { groups, equipment }) =>
+  (!groups?.size || filterGroupsOf(x).some((g) => groups.has(g))) && (!equipment?.size || equipment.has(equipmentOf(x)));

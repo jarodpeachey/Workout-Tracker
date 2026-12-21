@@ -84,6 +84,9 @@ describe("Sets tab: one variation at a time", () => {
     fireEvent.click(within(card).getByRole("tab", { name: "Plan" }));
     fireEvent.click(within(card).getByRole("radio", { name: /Bench 3x3-5/ }));
     const input = await within(card).findByLabelText(/Bench 3x3-5 Weight/);
+    // No notes under the weights; the plan is headed Format
+    expect(within(card).queryByText(/is worked out from it|Your best single/)).toBeNull();
+    expect(within(card).getByRole("heading", { name: "Format", level: 5 }).className).toMatch(/subheading/);
     fireEvent.change(input, { target: { value: "205" } });
     fireEvent.blur(input);
     await waitFor(
@@ -99,9 +102,21 @@ describe("Sets tab: one variation at a time", () => {
   it("one format: no dropdown, just its name and its sets", async () => {
     renderAt("/exercises");
     const card = await openCard("Squat");
+    expect(within(card.querySelector("button[aria-expanded]")).queryByText(/^weight$/i)).toBeNull(); // no "WEIGHT" under the number in the header
     expect(within(card).queryByRole("combobox", { name: "Variation" })).toBeNull();
     expect(within(card).getByText("UFpwrLifter Program", { selector: "span" })).toBeTruthy();
     expect(within(card).getByRole("table")).toBeTruthy();
+    // Set numbers only (no TOP / BO labels); AMRAP is a toggle
+    expect(within(card).getByRole("table").textContent).not.toMatch(/\bTOP\b|\bBO\b|Back-off|Top set/);
+  });
+
+  it("the Format pencil opens Setup at its formats", async () => {
+    renderAt("/exercises");
+    const card = await openCard("Squat");
+    fireEvent.click(within(card).getByRole("tab", { name: "Plan" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Change format" }));
+    expect(within(card).getByRole("tab", { name: "Setup" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(card).getByRole("heading", { name: "Formats", level: 5 })).toBeTruthy();
   });
 });
 
@@ -155,7 +170,7 @@ describe("formats and variations (Setup tab)", () => {
     const select = within(dialog).getByRole("combobox", { name: "Variation of Squat in this workout" });
     expect([...select.options].map((o) => o.textContent)).toEqual(["UFpwrLifter Program (default)", "Reverse Pyramid"]);
     fireEvent.change(select, { target: { value: "reverse" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sandboxTable("workouts").find((w) => w.id === "w1").format_overrides).toEqual({ s: "reverse" }));
   });
 

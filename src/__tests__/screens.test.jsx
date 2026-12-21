@@ -5,7 +5,7 @@ import { render, screen, fireEvent, within, cleanup, waitFor } from "@testing-li
 import fs from "fs";
 import path from "path";
 import { WorkoutProvider } from "../context/WorkoutContext";
-import { startStandard } from "./startWorkout";
+import { startStandard, openSection } from "./startWorkout";
 import App from "../App";
 import { resetSandbox } from "../sandbox/fakeSupabase";
 import { supabase } from "../utils/supabaseClient";
@@ -171,11 +171,18 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     const trainingTab = await screen.findByRole("tab", { name: "Training" }, { timeout: 4000 });
     expect(trainingTab.getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Rest timers" })).toBeNull();
+    // Each section is folded to its title until opened
+    expect(screen.getByRole("button", { name: "Training preferences" }).getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(screen.getByRole("tab", { name: "Workouts & timers" }));
     const timers = await screen.findByRole("region", { name: "Rest timers" });
+    await openSection("Rest timers");
+    expect(within(timers).getByRole("button", { name: "Save timers" })).toBeTruthy();
     expect(within(timers).getByLabelText("Light rest")).toBeTruthy();
     expect(within(timers).getByLabelText("Heavy rest")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Display & appearance" }));
+    await openSection("Light or dark");
+    await openSection("Design");
+    await openSection("Accent color");
     // Light is the default; Dark and "Match my device" are explicit choices
     expect(screen.getByRole("radio", { name: "Light" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
@@ -185,17 +192,49 @@ describe.skipIf(!hasSeed)("signed-in screens", () => {
     expect(localStorage.getItem("p1k-theme")).toBe("system");
     // Accent color: Modern builds its gradient from the color
     fireEvent.click(screen.getByRole("radio", { name: /^Modern/ }));
-    expect(screen.getByRole("radio", { name: "Default" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "Orange" }));
-    expect(localStorage.getItem("p1k-modern-accent")).toBe("#f97316");
+    // The nine colors; Blue is Modern's own blue -> cyan -> emerald
+    expect(within(screen.getByRole("radiogroup", { name: "Accent color" })).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(["Orange", "Yellow", "Blue", "Teal", "Green", "Pink", "Purple", "Red", "Black & white"]);
+    expect(screen.queryByLabelText("Custom accent color")).toBeNull();
+    // Orange until another is picked
+    expect(screen.getByRole("radio", { name: "Orange" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Pink" }));
+    expect(localStorage.getItem("p1k-modern-accent")).toBe("#ec4899");
     const css = document.getElementById("accent-css-glow").textContent;
     expect(css).toMatch(/--accent-1: #[0-9a-f]{6}/);
     expect(css).toMatch(/--logo-filter: hue-rotate/);
-    fireEvent.click(screen.getByRole("radio", { name: "Default" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Black & white" }));
+    expect(document.getElementById("accent-css-glow").textContent).toMatch(/--logo-filter: grayscale/);
+    // Blue is Modern's built-in gradient, and stays picked
+    fireEvent.click(screen.getByRole("radio", { name: "Blue" }));
     expect(document.getElementById("accent-css-glow").textContent).toBe("");
+    expect(localStorage.getItem("p1k-modern-accent")).toBe("default");
     // Search looks across every tab
     fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "deload" } });
     expect(await screen.findByRole("region", { name: "Training preferences" })).toBeTruthy();
+    // ...and opens what it finds
+    expect(screen.getByRole("button", { name: "Training preferences" }).getAttribute("aria-expanded")).toBe("true");
+    // Sandbox only: header switches for Modern / Retro and light / dark
+    const header = document.querySelector("header");
+    fireEvent.click(within(header).getByRole("button", { name: "Switch to Retro" }));
+    expect(document.documentElement.getAttribute("data-design")).toBe("retro");
+    fireEvent.click(within(header).getByRole("button", { name: "Switch to Modern" }));
+    expect(document.documentElement.hasAttribute("data-design")).toBe(false);
+    document.documentElement.setAttribute("data-theme", "dark");
+    localStorage.setItem("p1k-theme", "dark");
+    cleanup();
+    renderAt("/settings");
+    const header2 = await screen.findByRole("banner", {}, { timeout: 4000 });
+    fireEvent.click(within(header2).getByRole("button", { name: "Switch to light" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    fireEvent.click(within(header2).getByRole("button", { name: "Switch to dark" }));
+    expect(localStorage.getItem("p1k-theme")).toBe("dark");
+    fireEvent.click(await screen.findByRole("tab", { name: "Training" }, { timeout: 4000 }));
+    // The local sandbox server has its own tab for test accounts
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Sandbox" }));
+    expect(screen.queryByRole("button", { name: "Test accounts" })).toBeNull(); // not folded
+    expect(screen.getByRole("button", { name: "New test account" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reset to my data" })).toBeTruthy();
   });
 
   it("format builder previews against a real exercise", async () => {
@@ -292,17 +331,27 @@ describe("signed-out screens", () => {
     expect(screen.getByRole("heading", { name: "Custom exercises" })).toBeTruthy();
     expect(screen.getByText(`${EXERCISE_LIBRARY.length} exercises`)).toBeTruthy();
     expect(document.querySelectorAll("[data-exercise]").length).toBe(EXERCISE_LIBRARY.length);
-    // Bench is Big 3 and gets plate loading; a cable fly doesn't
+    // Bench is Big 3; the tile says equipment and format only (no "Plate loading", no "Starts as")
     const bench = document.querySelector('[data-exercise="bench-press"]');
     expect(bench.textContent).toMatch(/Big 3/);
-    expect(bench.textContent).toMatch(/Plate loading/);
-    expect(document.querySelector('[data-exercise="cable-chest-fly"]').textContent).not.toMatch(/Plate loading/);
-    // Filter to Chest + Barbell
-    fireEvent.click(screen.getByRole("button", { name: /^Chest/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Barbell" }));
+    expect(bench.textContent).toMatch(/Barbell · /);
+    expect(bench.textContent).not.toMatch(/Plate loading|Starts as/);
+    // Biceps and Triceps are groups of their own, so the tiles don't say it
+    expect(screen.getByRole("heading", { name: /^Biceps/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Triceps/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^Arms/ })).toBeNull();
+    expect(document.querySelector('[data-exercise="barbell-curl"], [data-exercise="barbell-curls"]')?.querySelector("[data-muscles]") ?? null).toBeNull();
+    // Filters live behind the filter button; filter to Chest + Barbell
+    expect(screen.queryByRole("group", { name: "Muscle group" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Muscle group" })).getByRole("button", { name: /^Chest/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Equipment" })).getByRole("button", { name: "Barbell" }));
+    expect(screen.getByRole("button", { name: "Filters (2 on)" })).toBeTruthy();
     const shown = [...document.querySelectorAll("[data-exercise]")];
     const expected = EXERCISE_LIBRARY.filter((x) => x.category === "Chest" && x.equipment === "Barbell");
     expect(shown.length).toBe(expected.length);
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(document.querySelectorAll("[data-exercise]").length).toBe(EXERCISE_LIBRARY.length);
     // Search
     fireEvent.change(screen.getByRole("searchbox", { name: "Search exercises" }), { target: { value: "zzzz" } });
     expect(screen.getByText(/add it as a custom exercise/)).toBeTruthy();
