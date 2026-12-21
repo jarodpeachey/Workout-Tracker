@@ -25,7 +25,7 @@ const SandboxSwitches = ({ className = "" }) => {
   if (!IS_SANDBOX && !admin) return null;
   const retro = design === "retro";
   return (
-    <div className={`flex items-center ${className}`}>
+    <div data-sandbox-switches className={`flex items-center ${className}`}>
       <button
         type="button"
         onClick={() => {

@@ -41,10 +41,10 @@ export const getThemePref = () => {
   return v === "light" || v === "dark" || v === "system" ? v : DEFAULT_THEME;
 };
 
-export const applyTheme = (pref) => {
+export const applyTheme = (pref, { save = true } = {}) => {
   const value = pref === "dark" || pref === "light" || pref === "system" ? pref : DEFAULT_THEME;
   document.documentElement.setAttribute("data-theme", value);
-  write(THEME_KEY, value);
+  if (save) write(THEME_KEY, value);
 };
 
 export const getAccentPref = () => {

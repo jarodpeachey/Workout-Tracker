@@ -24,32 +24,35 @@ let seq = 0;
 const id = (p) => `${p}-${String(++seq).padStart(4, "0")}-demo`;
 
 // --- exercises --------------------------------------------------------------
-// [name, category, format, basis values {oneRM, sixRM, weight}, start values, rest]
+// Simple formats only: Pyramid (from a 1RM) for the Big 3, Reverse Pyramid for the
+// heavy accessories, Standard 3 Sets with a rep target for the rest.
+// [name, category, equipment, format, basis values {oneRM, sixRM, weight}, start values, rest, rep target]
 const EX = [
-  ["Bench Press", "Chest", "tensets", { oneRM: 245 }, { oneRM: 205 }, "heavy"],
-  ["Squat", "Legs", "tensets", { oneRM: 335 }, { oneRM: 285 }, "heavy"],
-  ["Deadlift", "Back", "tensets", { oneRM: 405 }, { oneRM: 355 }, "heavy"],
-  ["Overhead Press", "Shoulders", "reverse", { oneRM: 150, sixRM: 125 }, { oneRM: 130, sixRM: 110 }, "medium"],
-  ["Barbell Row", "Back", "reverse", { oneRM: 235, sixRM: 195 }, { oneRM: 205, sixRM: 170 }, "medium"],
-  ["Romanian Deadlift", "Legs", "reverse", { sixRM: 245 }, { sixRM: 205 }, "medium"],
-  ["Incline Dumbbell Press", "Chest", "reverse", { sixRM: 75 }, { sixRM: 60 }, "light"],
-  ["Leg Press", "Legs", "reverse", { sixRM: 450 }, { sixRM: 360 }, "light"],
-  ["Pull-ups", "Back", "bodyweight", {}, {}, "light"],
-  ["Lateral Raise", "Shoulders", "reverse", { sixRM: 25 }, { sixRM: 20 }, "light"],
-  ["Barbell Curl", "Biceps", "reverse", { sixRM: 85 }, { sixRM: 70 }, "light"],
-  ["Hammer Curl", "Biceps", "reverse", { sixRM: 40 }, { sixRM: 32.5 }, "light"],
-  ["Tricep Pushdown", "Triceps", "reverse", { sixRM: 80 }, { sixRM: 65 }, "light"],
-  ["Skullcrushers", "Triceps", "reverse", { sixRM: 75 }, { sixRM: 60 }, "light"],
-  ["Hanging Leg Raise", "Core", "bodyweight", {}, {}, "light"],
+  ["Bench Press", "Chest", "Barbell", "pyramid", { oneRM: 245 }, { oneRM: 205 }, "heavy"],
+  ["Squat", "Legs", "Barbell", "pyramid", { oneRM: 335 }, { oneRM: 285 }, "heavy"],
+  ["Deadlift", "Back", "Barbell", "pyramid", { oneRM: 405 }, { oneRM: 355 }, "heavy"],
+  ["Overhead Press", "Shoulders", "Barbell", "reverse", { sixRM: 125 }, { sixRM: 110 }, "medium"],
+  ["Barbell Row", "Back", "Barbell", "reverse", { sixRM: 195 }, { sixRM: 170 }, "medium"],
+  ["Romanian Deadlift", "Legs", "Barbell", "standard", { weight: 205 }, { weight: 175 }, "medium", "8-10"],
+  ["Incline Dumbbell Press", "Chest", "Dumbbell", "standard", { weight: 65 }, { weight: 55 }, "light", "8-12"],
+  ["Leg Press", "Legs", "Machine", "standard", { weight: 360 }, { weight: 290 }, "light", "10-12"],
+  ["Pull-ups", "Back", "Bodyweight", "bodyweight", {}, {}, "light"],
+  ["Lateral Raise", "Shoulders", "Dumbbell", "standard", { weight: 25 }, { weight: 20 }, "light", "12-15"],
+  ["Barbell Curl", "Biceps", "Barbell", "standard", { weight: 65 }, { weight: 55 }, "light", "8-12"],
+  ["Hammer Curl", "Biceps", "Dumbbell", "standard", { weight: 35 }, { weight: 30 }, "light", "10-12"],
+  ["Tricep Pushdown", "Triceps", "Cable", "standard", { weight: 60 }, { weight: 50 }, "light", "10-12"],
+  ["Skullcrushers", "Triceps", "Barbell", "standard", { weight: 60 }, { weight: 50 }, "light", "8-12"],
+  ["Hanging Leg Raise", "Core", "Bodyweight", "bodyweight", {}, {}, "light"],
 ];
 const created = iso(daysAgo(90));
-const exercises = EX.map(([name, category, format, cur, start, rest]) => ({
+const exercises = EX.map(([name, category, equipment, format, cur, start, rest, reps]) => ({
   id: id("ex"),
   user_id: USER,
   name,
   type: format,
   format_id: format,
   category,
+  equipment,
   rest_timer: rest,
   metadata: {},
   set_overrides: {},
@@ -61,9 +64,9 @@ const exercises = EX.map(([name, category, format, cur, start, rest]) => ({
   starting_threerm: null,
   bodyweight: format === "bodyweight",
   same_weight: false,
-  same_weight_value: null,
-  starting_weight: null,
-  set_notes: format === "bodyweight" ? "3 x max reps" : null,
+  same_weight_value: cur.weight ?? null,
+  starting_weight: start.weight ?? null,
+  set_notes: format === "bodyweight" ? "3 x max reps" : reps || null,
   created_at: created,
   updated_at: iso(daysAgo(3)),
 }));
@@ -71,10 +74,10 @@ const ex = (name) => exercises.find((e) => e.name === name).id;
 
 // --- workouts ---------------------------------------------------------------
 const W = [
-  ["Upper A", ["Bench Press", "Barbell Row", "Incline Dumbbell Press", "Lateral Raise", "Barbell Curl", "Tricep Pushdown"]],
-  ["Lower A", ["Squat", "Romanian Deadlift", "Leg Press", "Hanging Leg Raise"]],
-  ["Upper B", ["Overhead Press", "Pull-ups", "Bench Press", "Hammer Curl", "Skullcrushers"]],
-  ["Lower B", ["Deadlift", "Squat", "Leg Press", "Hanging Leg Raise"]],
+  ["Push", ["Bench Press", "Incline Dumbbell Press", "Lateral Raise", "Tricep Pushdown"]],
+  ["Legs", ["Squat", "Romanian Deadlift", "Leg Press", "Hanging Leg Raise"]],
+  ["Pull", ["Deadlift", "Barbell Row", "Pull-ups", "Barbell Curl"]],
+  ["Upper", ["Overhead Press", "Bench Press", "Hammer Curl", "Skullcrushers"]],
 ];
 const workouts = W.map(([name, names]) => ({
   id: id("wk"),
@@ -91,12 +94,12 @@ const workouts = W.map(([name, names]) => ({
   updated_at: created,
 }));
 
-// --- schedule: Mon Upper A, Tue Lower A, Thu Upper B, Sat Lower B ------------
+// --- schedule: Mon Push, Tue Legs, Thu Pull, Sat Upper ------------------------
 const PLAN = { 1: 0, 2: 1, 4: 2, 6: 3 };
 const MISSED = new Set([4 * 7 + 2, 9 * 7 + 4]); // a couple of honest misses
 const schedules = [];
 const sessions = [];
-const SETS = { tensets: [3, 7], reverse: [2, 4], bodyweight: [0, 3] }; // [warm-ups, working]
+const SETS = { pyramid: [2, 4], reverse: [2, 3], standard: [0, 3], bodyweight: [0, 3] }; // [warm-ups, working]
 for (let n = 84; n >= -14; n--) {
   const d = daysAgo(n);
   const w = PLAN[d.getDay()];
@@ -139,9 +142,9 @@ for (let n = 84; n >= -14; n--) {
 // --- 1RM history: steady progress, logged on the days it happened -----------
 const lift_history = [];
 for (const e of exercises) {
-  for (const field of ["oneRM", "sixRM"]) {
-    const start = e[`starting_${field.toLowerCase()}`];
-    const cur = e[field];
+  for (const [field, curKey, startKey] of [["oneRM", "oneRM", "starting_onerm"], ["sixRM", "sixRM", "starting_sixrm"], ["weight", "same_weight_value", "starting_weight"]]) {
+    const start = e[startKey];
+    const cur = e[curKey];
     if (!start || !cur) continue;
     const steps = field === "oneRM" ? 6 : 3;
     for (let i = 0; i <= steps; i++) {

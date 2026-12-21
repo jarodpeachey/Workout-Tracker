@@ -881,31 +881,6 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                 >
                   {/* Grip only where it can move: finished exercises are pinned at the top */}
                   {!pinned && (itemId === firstMovableId ? <span data-tour="day-grip" className="inline-flex shrink-0">{handle}</span> : handle)}
-                  <span
-                    aria-hidden
-                    className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${
-                      solid
-                        ? "fill-chip"
-                        : done
-                        ? "fill-success"
-                        : review
-                        ? prog.done
-                          ? "border-2 border-partial text-partial"
-                          : "border-2 border-danger text-danger"
-                        : status === "partial"
-                        ? "border-2 border-primary text-primary"
-                        : "border border-gray text-gray-dark"
-                    }`}
-                    style={
-                      review && !done && prog.done
-                        ? { background: `conic-gradient(rgb(var(--c-partial) / 0.35) ${(prog.done / prog.total) * 360}deg, transparent 0)` }
-                        : status === "partial" && !review
-                        ? { background: `conic-gradient(rgb(var(--c-primary) / 0.25) ${(prog.done / prog.total) * 360}deg, transparent 0)` }
-                        : undefined
-                    }
-                  >
-                    {done ? <CheckCircle2 className="w-5 h-5" /> : prog.done || prog.total}
-                  </span>
                   <div className="min-w-0 flex-1">
                     <h5 className={`text-lg leading-tight line-clamp-2 break-words `}>{exercise.name}</h5>
                   </div>
