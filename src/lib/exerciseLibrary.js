@@ -235,6 +235,30 @@ export const searchLibrary = (query, category = null) => {
     .map((r) => r.item);
 };
 
+/**
+ * Your own exercises (or cycles) matching a search, best first: names starting with it
+ * (or a word in them), then names containing it, then every word somewhere in the
+ * name, then the muscle group. Same order as `list` within each. Empty query = `list`.
+ * Every exercise search uses this, so they all find the same things.
+ */
+export const matchExercises = (list, query, groupOf = getExerciseCategory) => {
+  const q = normalize(query).trim();
+  if (!q) return list;
+  const words = q.split(" ");
+  const rank = (e) => {
+    const n = normalize(e.name).trim();
+    if (n.startsWith(q) || n.includes(` ${q}`)) return 0;
+    if (n.includes(q)) return 1;
+    if (words.every((w) => n.includes(w))) return 2;
+    return normalize(groupOf(e)).includes(q) ? 3 : 4;
+  };
+  return list
+    .map((e, i) => [rank(e), i, e])
+    .filter(([r]) => r < 4)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    .map(([, , e]) => e);
+};
+
 /** True if the user already has an exercise matching this library entry. */
 export const isAlreadyAdded = (libraryItem, exercises) => {
   const names = [libraryItem.name, ...(libraryItem.aliases || [])].map(normalize);

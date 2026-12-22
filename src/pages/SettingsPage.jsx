@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { deloadPercent, DELOAD_OPTIONS, DEFAULT_DELOAD_PCT } from "../lib/formats";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Search, X, Dumbbell, Timer, Palette, UserRound, Check, FlaskConical, UserPlus, RotateCcw } from "lucide-react";
+import { Pencil, Trash2, Plus, Copy, Download, LogOut, CreditCard, ShieldAlert, Sparkles, Dumbbell, Timer, Palette, UserRound, Check, FlaskConical, UserPlus, RotateCcw } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import InfoPopover from "../components/InfoPopover";
 import { supabase, IS_SANDBOX } from "../utils/supabaseClient";
@@ -21,6 +21,7 @@ import Sheet from "../components/Sheet";
 import Glide from "../components/motion/Glide";
 import Section, { SettingsSearchContext } from "../components/SettingsSection";
 import { LOOK_EVENT } from "../components/SandboxSwitches";
+import SearchField from "../components/SearchField";
 import { useIsAppAdmin } from "../theme/appTheme";
 import useStuck from "../lib/useStuck";
 import useMedia from "../lib/useMedia";
@@ -527,23 +528,7 @@ const SettingsPage = () => {
     <div className="max-w-5xl mx-auto p-4 pt-6 space-y-4">
       <h2>Settings</h2>
       <div ref={barRef} data-stuck={barStuck || undefined} className={`sticky-bar sticky top-[calc(3.75rem+env(safe-area-inset-top))] retro:lg:top-0 z-30 -mx-4 px-4 ${wide ? "py-2" : "pt-2"}`}>
-        <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-          placeholder="Search settings — e.g. deload, dark mode, rest"
-          aria-label="Search settings"
-          className="w-full pl-9 pr-9"
-        />
-        {query && (
-          <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-btn hover:bg-gray-light text-gray-dark">
-            <X className="w-4 h-4" />
-          </button>
-        )}
-        </div>
+        <SearchField value={query} onValueChange={setQuery} label="Search settings" placeholder="Search settings — e.g. deload, dark mode, rest" />
         {!wide && tabs}
       </div>
       {noResults && (

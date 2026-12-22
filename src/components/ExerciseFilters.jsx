@@ -1,6 +1,7 @@
 import React, { useId, useState } from "react";
-import { Search, X, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import Collapse from "./motion/Collapse";
+import SearchField from "./SearchField";
 
 const Chip = ({ on, onClick, children, count }) => (
   <button
@@ -36,23 +37,7 @@ const ExerciseFilters = ({ query, onQuery, placeholder, searchLabel, filters, on
   return (
     <div>
       <div className="flex gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark pointer-events-none" aria-hidden />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && onQuery("")}
-            placeholder={placeholder}
-            aria-label={searchLabel}
-            className="w-full pl-9 pr-9"
-          />
-          {query && (
-            <button type="button" aria-label="Clear search" onClick={() => onQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-btn hover:bg-gray-light text-gray-dark">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        <SearchField className="flex-1 min-w-0" value={query} onValueChange={onQuery} label={searchLabel} placeholder={placeholder} />
         <button
           type="button"
           aria-label={active ? `Filters (${active} on)` : "Filters"}

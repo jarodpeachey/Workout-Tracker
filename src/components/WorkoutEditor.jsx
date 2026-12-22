@@ -1,24 +1,34 @@
 import React, { useState } from "react";
 import toast from "react-hot-toast";
-import { X, Plus, Target, Repeat } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Plus, Repeat, BookOpen } from "lucide-react";
 import Sheet from "./Sheet";
+import Modal from "./Modal";
 import SortableList from "./SortableList";
-import AddExerciseSheet from "./AddExerciseSheet";
 import ExercisePicker from "./ExercisePicker";
+import WorkoutExerciseRow from "./WorkoutExerciseRow";
 import { CycleEditor } from "./Cycles";
 import { useWorkout } from "../context/WorkoutContext";
-import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, whyNoOneRMTest, ONE_RM_TEST_FORMAT, getVariationIds, canonicalFormatId } from "../lib/formats";
+import { findFormat, getExerciseFormatId, getWorkoutOverrideId, canTestOneRM, ONE_RM_TEST_FORMAT } from "../lib/formats";
+import { startLibraryTrip, LIBRARY_PATH } from "../lib/libraryTrip";
 
-/** Create or edit a workout template. Pass `workout` to edit. */
-const WorkoutEditor = ({ open, onClose, workout = null }) => {
-  const { exercises, cycles, findEntry, workouts, customFormats, addWorkout, updateWorkout, schemaStatus } = useWorkout();
-  const [name, setName] = useState(workout?.name || "");
+/**
+ * Create or edit a workout template. Pass `workout` to edit.
+ * Workouts only take your own exercises; "Add one from the Exercise Library" goes
+ * there and back. Coming back, `draft` is what you'd picked so far and `offer` the
+ * exercise you added (it asks whether to put it in).
+ */
+const WorkoutEditor = ({ open, onClose, workout = null, draft = null, offer = null }) => {
+  const { exercises, cycles, findEntry, customFormats, addWorkout, updateWorkout, schemaStatus } = useWorkout();
+  const navigate = useNavigate();
+  const [name, setName] = useState(draft?.name ?? workout?.name ?? "");
   // Exercises and cycles (a cycle goes in a workout like an exercise)
-  const [selected, setSelected] = useState(() => (workout?.exerciseIds || []).filter((id) => findEntry(id)));
+  const [selected, setSelected] = useState(() => (draft?.selected || workout?.exerciseIds || []).filter((id) => findEntry(id)));
   // Existing overrides, including legacy bench_variant ones, become explicit.
   // 1RM tests are per exercise; an older whole-workout "1RM test day" becomes a
   // test on every exercise that can be tested (same result as before).
   const [overrides, setOverrides] = useState(() => {
+    if (draft?.overrides) return draft.overrides;
     const map = {};
     for (const id of workout?.exerciseIds || []) {
       const ex = exercises.find((e) => e.id === id);
@@ -28,6 +38,7 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
     return map;
   });
   const [tests, setTests] = useState(() => {
+    if (draft?.tests) return new Set(draft.tests);
     const ids = new Set();
     for (const id of workout?.exerciseIds || []) {
       const ex = exercises.find((e) => e.id === id);
@@ -45,7 +56,19 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
       else next.add(id);
       return next;
     });
-  const [adding, setAdding] = useState(false);
+  // Back from the library with a new exercise: put it in?
+  const [offering, setOffering] = useState(() => (offer && exercises.some((e) => String(e.id) === offer.id) && !selected.includes(offer.id) ? offer : null));
+  const toLibrary = () => {
+    startLibraryTrip({
+      kind: "workout",
+      workoutId: workout?.id ?? null,
+      label: name.trim() || workout?.name || "your new workout",
+      path: "/workouts",
+      draft: { name, selected, overrides, tests: [...tests] },
+    });
+    onClose();
+    navigate(LIBRARY_PATH);
+  };
   const [addingCycle, setAddingCycle] = useState(false);
   const [saving, setSaving] = useState(false);
   const pickable = [...exercises, ...cycles.filter((c) => c.members.length >= 2)];
@@ -95,7 +118,18 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
         </div>
       }
     >
-      <AddExerciseSheet open={adding} onClose={() => setAdding(false)} onAdded={(ex) => setSelected((s) => [...s, ex.id])} />
+      <Modal
+        isOpen={!!offering}
+        onClose={() => setOffering(null)}
+        onConfirm={() => {
+          setSelected((s) => (s.includes(offering.id) ? s : [...s, offering.id]));
+          setOffering(null);
+        }}
+        title={offering ? `Add ${offering.name} to ${name.trim() || "this workout"}?` : ""}
+        message="It's in My Exercises now. Put it at the end of this workout?"
+        confirmText="Add it"
+        cancelText="Not now"
+      />
       {canMakeCycle && <CycleEditor open={addingCycle} onClose={() => setAddingCycle(false)} onSaved={(row) => row?.id && setSelected((s) => [...s, String(row.id)])} />}
       <div className="space-y-5">
         <div>
@@ -114,88 +148,22 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
             </p>}
           <ol className="space-y-1" data-tour="wk-selected">
             <SortableList ids={selected} onReorder={setSelected} getLabel={(id) => findEntry(id)?.name || "exercise"}>
-            {(id, { itemProps, handle }) => {
-              const i = selected.indexOf(id);
-              const ex = findEntry(id);
-              if (!ex) return null;
-              if (ex.isCycle)
+              {(id, { itemProps, handle }) => {
+                const ex = findEntry(id);
+                if (!ex) return null;
                 return (
-                  <li {...itemProps} className="border border-gray rounded-md bg-white">
-                    <div className="flex items-center gap-1.5 pl-1 pr-1 py-1">
-                      {handle}
-                      <span className="text-gray-dark text-xs w-4 text-right shrink-0">{i + 1}.</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm leading-5 truncate">{ex.name}</p>
-                        <p className="text-xs leading-4 truncate text-gray-dark">
-                          {ex.cycle.rounds} round{ex.cycle.rounds === 1 ? "" : "s"} · {ex.members.map((m) => m.exercise.name).join(" + ")}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider rounded-full px-1.5 py-0.5 border border-primary bg-primary/10 text-primary inline-flex items-center gap-1">
-                        <Repeat className="w-3 h-3" /> Cycle
-                      </span>
-                      <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded-btn hover:bg-gray-light text-danger">
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </li>
+                  <WorkoutExerciseRow
+                    entry={ex}
+                    index={selected.indexOf(id)}
+                    handle={handle}
+                    itemProps={itemProps}
+                    variation={overrides[id] || ""}
+                    onVariation={(f) => setOverrides((o) => ({ ...o, [id]: f }))}
+                    test={{ on: tests.has(id), onToggle: () => toggleTest(id) }}
+                    onRemove={() => remove(id)}
+                  />
                 );
-              const own = findFormat(getExerciseFormatId(ex), customFormats);
-              const override = overrides[id] ? findFormat(overrides[id], customFormats) : null;
-              const testable = canTestOneRM(override || own, ex);
-              const isTest = tests.has(id) && testable;
-              // Only the exercise's variations (plus one this workout already uses)
-              const variationIds = getVariationIds(ex, workouts, customFormats);
-              const chosen = overrides[id] ? canonicalFormatId(overrides[id], customFormats) : "";
-              if (chosen && !variationIds.includes(chosen)) variationIds.push(chosen);
-              const variations = variationIds.map((v) => findFormat(v, customFormats)).filter(Boolean);
-              return (
-                <li {...itemProps} className="border border-gray rounded-md bg-white">
-                  <div className="flex items-center gap-1.5 pl-1 pr-1 py-1">
-                    {handle}
-                    <span className="text-gray-dark text-xs w-4 text-right shrink-0">{i + 1}.</span>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm leading-5 truncate">{ex.name}</p>
-                      {/* An exercise with variations picks its format here; otherwise its format, small */}
-                      {variations.length > 0 && !isTest ? (
-                        <select
-                          aria-label={`Variation of ${ex.name} in this workout`}
-                          value={chosen}
-                          onChange={(e) => setOverrides((o) => ({ ...o, [id]: e.target.value || null }))}
-                          className={`block h-7 min-h-0 w-full max-w-xs px-2 py-0 text-xs rounded-sm ${override ? "border-primary text-primary" : ""}`}
-                        >
-                          <option value="">{own?.name} (default)</option>
-                          {variations.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <p className={`text-xs leading-4 truncate ${override || isTest ? "text-primary" : "text-gray-dark"}`}>
-                          {isTest ? "1RM test" : override ? override.name : own?.name}
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => testable && toggleTest(id)}
-                      disabled={!testable}
-                      aria-pressed={isTest}
-                      aria-label={`1RM test for ${ex.name}`}
-                      title={testable ? "Ramp up to a new max attempt for this exercise" : whyNoOneRMTest(override || own, ex)}
-                      className={`shrink-0 text-[10px] font-semibold uppercase tracking-wider rounded-btn px-1.5 py-0.5 border inline-flex items-center gap-1 disabled:opacity-30 ${
-                        isTest ? "border-primary bg-primary/10 text-primary" : "border-gray text-gray-dark hover:bg-gray-light"
-                      }`}
-                    >
-                      <Target className="w-3 h-3" /> 1RM
-                    </button>
-                    <button aria-label={`Remove ${ex.name}`} onClick={() => remove(id)} className="shrink-0 p-1 rounded-btn hover:bg-gray-light text-danger">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </li>
-              );
-            }}
+              }}
             </SortableList>
           </ol>
         </div>
@@ -217,8 +185,8 @@ const WorkoutEditor = ({ open, onClose, workout = null }) => {
           )}
         >
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-            <button type="button" onClick={() => setAdding(true)} className="text-sm text-primary inline-flex items-center gap-1 hover:underline">
-              <Plus className="w-4 h-4" /> New exercise
+            <button type="button" onClick={toLibrary} className="text-sm text-primary inline-flex items-center gap-1 hover:underline">
+              <BookOpen className="w-4 h-4" /> Add one from the Exercise Library
             </button>
             {canMakeCycle && (
               <button type="button" onClick={() => setAddingCycle(true)} className="text-sm text-primary inline-flex items-center gap-1 hover:underline">

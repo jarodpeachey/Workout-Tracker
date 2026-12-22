@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { ChevronLeft, ChevronRight, CheckCircle2, CircleDashed, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ChevronLeft, ChevronRight, CheckCircle2, CircleDashed, Moon, Target, Undo2, Play, Pause, Pencil, Clock, ChevronDown, XCircle, Plus, Check, X, BookOpen } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import { getDateKey } from "../utils/timezoneUtils";
 import { SET_KINDS, getWorkoutOverrideId, oneRMTestConfig, deloadPercent, withFormatDetails, planWeightLabel } from "../lib/formats";
@@ -26,6 +27,8 @@ import Collapse from "./motion/Collapse";
 import { motionOff, EXIT_MS } from "../lib/motion";
 import { elapsedSeconds } from "../lib/workoutTimer";
 import { extrasOf, extraEntry, entryId } from "../lib/dayWorkout";
+import WorkoutExerciseRow from "./WorkoutExerciseRow";
+import { startLibraryTrip, useLibraryTrip, LIBRARY_PATH } from "../lib/libraryTrip";
 
 let restSeq = 0;
 
@@ -269,8 +272,21 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const [openCards, setOpenCards] = useState({});
   const currentExId = isCompleted || isPast ? null : items.find((it) => exProgress(it).status !== "complete")?.exercise.id ?? null;
   useLayoutEffect(() => setOpenCards({}), [storageKey, currentExId]); // before paint, so a quick tap is never undone
-  const isCardOpen = (id) => id === currentExId || !!openCards[id];
+  // Grabbing a card's grip folds every card at once (the one you're on too), so
+  // they're all one small size to drag past; the grabbed card stays under your finger.
+  const [grabbing, setGrabbing] = useState(null); // { el, top, pad } of the pressed handle
+  const isCardOpen = (id) => !grabbing && (id === currentExId || !!openCards[id]);
   const toggleCard = (id) => id !== currentExId && setOpenCards((o) => ({ ...o, [id]: !isCardOpen(id) }));
+  const grabCard = (_id, el) => setGrabbing({ el, top: el.getBoundingClientRect().top });
+  useLayoutEffect(() => {
+    if (!grabbing?.el?.isConnected || grabbing.pad !== undefined) return;
+    // Cards above it folded, so it moved up: scroll up with it. Near the top of the
+    // page there isn't that much to scroll; a spacer over the list makes up the rest.
+    const moved = grabbing.el.getBoundingClientRect().top - grabbing.top;
+    const scroll = Math.max(moved, -window.scrollY);
+    if (scroll) window.scrollBy(0, scroll);
+    setGrabbing((g) => g && { ...g, pad: Math.max(0, scroll - moved) });
+  }, [grabbing]);
 
   /** First set (in workout order) not yet checked off, given a completed map. */
   const nextOpenSet = (done) => {
@@ -498,13 +514,47 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
   const pickable = useMemo(() => [...exercises, ...cycles.filter((c) => c.members.length >= 2)], [exercises, cycles]);
   const addExercise = (entryToAdd) => setDayExercises(key, [...extrasOf(entry), String(entryToAdd.id)]);
   const dropExtra = (id) => setDayExercises(key, extrasOf(entry).filter((x) => entryId(x) !== String(id)));
+  const hasCheckedSets = (id) => items.some((it) => it.exercise.id === id && it.plan.some((_, i) => completedSets[`${id}-${i}`]));
   const removeExercise = (id) => {
-    if (items.some((it) => it.exercise.id === id && it.plan.some((_, i) => completedSets[`${id}-${i}`]))) {
+    if (hasCheckedSets(id)) {
       toast("Un-check its sets first");
       return;
     }
     dropExtra(id);
   };
+  // The variation an added exercise uses today (saved with it as "id@format")
+  const setExtraVariation = (id, formatId) => {
+    if (hasCheckedSets(id)) {
+      toast("Un-check its sets first");
+      return;
+    }
+    setDayExercises(key, extrasOf(entry).map((x) => (entryId(x) === String(id) ? extraEntry(id, formatId) : x)));
+  };
+
+  // Days only take your own exercises: a new one comes from the Exercise Library,
+  // and back here it asks whether to add it
+  const location = useLocation();
+  const navigate = useNavigate();
+  const canVisitLibrary = !location.pathname.startsWith("/demo");
+  const toLibrary = () => {
+    startLibraryTrip({
+      kind: "day",
+      dateKey: key,
+      date: date.toISOString(),
+      label: workout && !workout.custom ? workout.name : isToday ? "today's workout" : "this day's workout",
+      path: location.pathname + location.search,
+    });
+    setAdding(false);
+    navigate(LIBRARY_PATH);
+  };
+  const [trip] = useLibraryTrip((t) => t.kind === "day" && t.dateKey === key);
+  const [offering, setOffering] = useState(null);
+  useEffect(() => {
+    if (!trip) return;
+    setAdding(true);
+    const ex = trip.added && exercises.find((e) => String(e.id) === trip.added.id);
+    if (ex && !(workout?.exerciseIds || []).map(String).includes(String(ex.id))) setOffering(ex);
+  }, [trip]);
   const customDay = !workout || workout.custom;
 
   // Taking an exercise off today's workout (the X by its fold arrow). One of the
@@ -592,12 +642,17 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
             ? `You've done ${doneSets} of ${totalSets} sets. Finish with just those, or mark the rest complete too.`
             : isPast
             ? "We'll count it toward your streak."
-            : "Nice work. It'll be saved to your history."
+            : "Every set is checked off. Finish now, or add another exercise and keep going."
         }
         confirmText={busy ? "Saving…" : unfinished ? "Finish incomplete" : "Finish workout"}
-        extraText={unfinished ? "Mark all sets complete" : undefined}
-        onExtra={() => finish(true)}
-        cancelText={unfinished ? "Keep going" : "Not yet"}
+        // All sets done: room for one more exercise before it's saved
+        extraText={unfinished ? "Mark all sets complete" : !isPast ? "Add another exercise" : undefined}
+        onExtra={() => {
+          if (unfinished) return finish(true);
+          setShowComplete(false);
+          setAdding(true);
+        }}
+        cancelText={unfinished || !isPast ? "Keep going" : "Not yet"}
         confirmDisabled={busy}
       />
       <Modal
@@ -660,23 +715,43 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           {customDay ? "A one-time set of exercises for this day. It isn't saved as a workout." : "For this day only. Your saved workout doesn't change."}
         </p>
         {extraIds.length > 0 && (
-          <ul className="mb-4 divide-y divide-gray-light border border-gray-light rounded-md" aria-label="Added exercises">
+          <ul className="mb-4 space-y-1" aria-label="Added exercises">
             {extraIds.map((id) => {
               const e = findEntry(id);
               if (!e) return null;
               return (
-                <li key={id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <span className="truncate">{e.name}</span>
-                  <button type="button" onClick={() => removeExercise(id)} aria-label={`Remove ${e.name}`} className="p-1 rounded-btn hover:bg-gray-light text-gray-dark">
-                    <X className="w-4 h-4" />
-                  </button>
-                </li>
+                <WorkoutExerciseRow
+                  key={id}
+                  entry={e}
+                  variation={workout?.format_overrides?.[id] || ""}
+                  onVariation={(f) => setExtraVariation(id, f)}
+                  onRemove={() => removeExercise(id)}
+                  where={customDay ? "in this custom workout" : "for this day"}
+                />
               );
             })}
           </ul>
         )}
-        <ExercisePicker entries={pickable} excludeIds={workout?.exerciseIds || []} onPick={addExercise} placeholder={cycles.length ? "Find an exercise or cycle to add" : undefined} />
+        <ExercisePicker entries={pickable} excludeIds={workout?.exerciseIds || []} onPick={addExercise} placeholder={cycles.length ? "Find an exercise or cycle to add" : undefined}>
+          {canVisitLibrary && (
+            <button type="button" onClick={toLibrary} className="mt-2 text-sm text-primary inline-flex items-center gap-1 hover:underline">
+              <BookOpen className="w-4 h-4" /> Add one from the Exercise Library
+            </button>
+          )}
+        </ExercisePicker>
       </Sheet>
+      <Modal
+        isOpen={!!offering}
+        onClose={() => setOffering(null)}
+        onConfirm={() => {
+          addExercise(offering);
+          setOffering(null);
+        }}
+        title={offering ? `Add ${offering.name} to ${customDay ? (isToday ? "today" : "this day") : workout?.name}?` : ""}
+        message={customDay ? "It's in My Exercises now. Add it to this custom workout?" : "It's in My Exercises now. Add it for this day only? Your saved workout doesn't change."}
+        confirmText="Add it"
+        cancelText="Not now"
+      />
       <Sheet open={plateFor !== null} onClose={() => setPlateFor(null)} title={plateFor !== null ? `Load ${formatWeight(plateFor, settings)}` : ""}>
         {plateFor !== null && <PlateCalculator weight={plateFor} />}
       </Sheet>
@@ -837,6 +912,9 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
           <SortableList
             ids={items.map((it) => it.exercise.id)}
             onReorder={reorderDay}
+            onGrab={grabCard}
+            onRelease={() => setGrabbing(null)}
+            before={grabbing?.pad ? <div aria-hidden style={{ height: grabbing.pad }} /> : null}
             getLabel={(id) => items.find((it) => it.exercise.id === id)?.exercise.name || "exercise"}
             locked={isPast || isCompleted ? items.map((it) => it.exercise.id) : doneExIds}
           >
@@ -871,7 +949,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
               <section
                 {...itemProps}
                 data-status={status}
-                className={`rounded-xl border bg-white overflow-hidden transition-shadow ${STATUS.ring} ${open ? "shadow-lg" : ""} ${exercise.id === currentExId && !open ? "glow" : ""}`}
+                className={`rounded-xl border surface-sunk overflow-hidden transition-shadow ${STATUS.ring} ${open ? "shadow-lg" : ""} ${exercise.id === currentExId && !open ? "glow" : ""}`}
               >
                 {/* Whole header is tappable; the chevron is the accessible toggle.
                     Completed: the global success fill, with its readable text. */}
@@ -923,7 +1001,7 @@ const DailyCalendar = ({ weekDays, currentDayIndex, onDayChange, hideDayNav = fa
                   </div>
                 )}
 
-                <Collapse open={open}>
+                <Collapse open={open} instant={!!grabbing}>
                 <div id={bodyId} className={`px-4 pt-3 pb-4 ${review ? STATUS.body : done ? "ex-complete-fill" : ""}`}>
                 {/* Past / finished: what was done, read-only */}
                 {!canEdit && (

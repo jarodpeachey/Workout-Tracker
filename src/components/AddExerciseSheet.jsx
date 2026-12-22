@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Search, Check, Plus, ChevronLeft } from "lucide-react";
+import { Check, Plus, ChevronLeft } from "lucide-react";
 import Sheet from "./Sheet";
 import FormatSelect from "./FormatSelect";
 import WeightInput from "./WeightInput";
@@ -10,6 +10,7 @@ import { useWorkout } from "../context/WorkoutContext";
 import { useTour } from "./tour/TourProvider";
 import { CATEGORIES, searchLibrary, isAlreadyAdded, matchLibraryExercise, guessEquipment } from "../lib/exerciseLibrary";
 import EquipmentPicker from "./EquipmentPicker";
+import SearchField from "./SearchField";
 import { findFormat, BASES, getPlanFor, parseRepTarget, cleanRepTargetInput, planWeightLabel } from "../lib/formats";
 
 /**
@@ -131,18 +132,7 @@ const AddExerciseSheet = ({ open, onClose, initialName = "", initialCategory = n
     >
       {step === "pick" ? (
         <div>
-          <div className="relative mb-3">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark" />
-            <input
-              autoFocus
-              type="search"
-              placeholder="Search exercises"
-              aria-label="Search exercises"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full pl-9"
-            />
-          </div>
+          <SearchField className="mb-3" autoFocus value={query} onValueChange={setQuery} label="Search exercises" />
           <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-2 -mx-1 px-1" role="tablist" aria-label="Categories">
             {[null, ...CATEGORIES].map((c) => (
               <button

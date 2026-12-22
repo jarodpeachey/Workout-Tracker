@@ -4,11 +4,15 @@ import { Plus } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import WorkoutEditor from "../components/WorkoutEditor";
 import CustomWorkoutCard from "../components/CustomWorkoutCard";
+import { useLibraryTrip } from "../lib/libraryTrip";
 
 const WorkoutsPage = () => {
   const [creating, setCreating] = useState(false);
   const [params, setParams] = useSearchParams();
   const { workouts, shouldOpenAddWorkout, setShouldOpenAddWorkout } = useWorkout();
+  // Back from the Exercise Library: the workout you were building, as you left it
+  const [resume, clearResume] = useLibraryTrip((t) => t.kind === "workout");
+  const resumeWorkout = resume?.workoutId ? workouts.find((w) => String(w.id) === String(resume.workoutId)) : null;
 
   useEffect(() => {
     if (shouldOpenAddWorkout || params.get("new")) {
@@ -31,6 +35,9 @@ const WorkoutsPage = () => {
       </div>
       <p className="text-gray-dark mb-5">Lists of exercises to put on your schedule.</p>
       {creating && <WorkoutEditor open onClose={() => setCreating(false)} />}
+      {resume && (!resume.workoutId || resumeWorkout) && (
+        <WorkoutEditor open onClose={clearResume} workout={resumeWorkout} draft={resume.draft} offer={resume.added} />
+      )}
       <div className="space-y-4">
         {workouts.length === 0 ? (
           <div className="card text-center py-10">

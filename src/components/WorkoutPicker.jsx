@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Check, Plus, Search } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Sheet from "./Sheet";
+import SearchField from "./SearchField";
 import { useWorkout } from "../context/WorkoutContext";
 import { isOneRMTestWorkout } from "../lib/formats";
 
@@ -60,10 +61,7 @@ const WorkoutPicker = ({ open, onClose, date, currentId, custom = false, started
       </div>
       {onOneTime && started && !custom && <p className="text-xs text-gray-dark -mt-1 mb-3">Workout started: use Add exercise to add to it.</p>}
       {workouts.length > 0 && (
-        <div className="relative mb-3">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark" />
-          <input type="search" placeholder="Find a workout" aria-label="Find a workout" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full pl-9" />
-        </div>
+        <SearchField className="mb-3" value={query} onValueChange={setQuery} label="Find a workout" />
       )}
       <div className="space-y-2">
         {shown.map((w) => option(w.id, w.name, `${(w.exerciseIds || []).length} exercise${(w.exerciseIds || []).length === 1 ? "" : "s"}${isOneRMTestWorkout(w) ? " · includes 1RM test" : ""}`))}

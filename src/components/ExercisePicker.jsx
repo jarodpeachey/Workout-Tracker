@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { Search, Plus, Repeat } from "lucide-react";
-import { CATEGORIES, getExerciseCategory } from "../lib/exerciseLibrary";
+import { Plus, Repeat } from "lucide-react";
+import { CATEGORIES, getExerciseCategory, matchExercises } from "../lib/exerciseLibrary";
+import SearchField from "./SearchField";
 
 const groupOf = (e) => (e.isCycle ? "Cycles" : getExerciseCategory(e));
 const cycleLine = (c) => {
@@ -18,12 +19,11 @@ const ExercisePicker = ({ entries, excludeIds = [], onPick, searchLabel = "Find 
   const [category, setCategory] = useState(null);
 
   const available = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return entries
+    const sorted = entries
       .filter((e) => !excludeIds.includes(e.id))
       .filter((e) => !category || groupOf(e) === category)
-      .filter((e) => !q || e.name.toLowerCase().includes(q) || groupOf(e).toLowerCase().includes(q))
       .sort((a, b) => (b.isCycle ? 1 : 0) - (a.isCycle ? 1 : 0) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    return matchExercises(sorted, query, groupOf);
   }, [entries, excludeIds, query, category]);
 
   // Cycles first (when offered), then only the groups you have exercises in
@@ -34,10 +34,7 @@ const ExercisePicker = ({ entries, excludeIds = [], onPick, searchLabel = "Find 
 
   return (
     <div {...rest}>
-      <div className="relative mb-2">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-dark" />
-        <input type="search" placeholder={placeholder || searchLabel} aria-label={searchLabel} value={query} onChange={(e) => setQuery(e.target.value)} className="w-full pl-9" />
-      </div>
+      <SearchField className="mb-2" value={query} onValueChange={setQuery} label={searchLabel} placeholder={placeholder || searchLabel} />
       {categories.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-2" role="group" aria-label="Filter by group">
           {[null, ...categories].map((c) => (
