@@ -3,7 +3,7 @@ import { Dumbbell } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
 import ExerciseCard from "./ExerciseCard";
 import ExerciseFilters, { NO_FILTERS } from "./ExerciseFilters";
-import { FILTER_GROUPS, EQUIPMENT, filterGroupsOf, equipmentOf, passesFilters } from "../lib/exerciseLibrary";
+import { FILTER_GROUPS, EQUIPMENT, filterGroupsOf, equipmentOf, passesFilters, matchExercises } from "../lib/exerciseLibrary";
 
 const ExerciseList = ({ onAdd }) => {
   const { exercises, big3 } = useWorkout();
@@ -12,12 +12,9 @@ const ExerciseList = ({ onAdd }) => {
 
   const missingLifts = big3.lifts.filter((l) => !l.exercise);
   const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const filtered = exercises
-      .filter((ex) => !q || ex.name.toLowerCase().includes(q))
-      .filter((ex) => passesFilters(ex, filters));
-    // One alphabetical list, no headings; just one group picked: headed by that group
-    const sorted = [...filtered].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    // One alphabetical list, no headings (a search: best matches first); just one group picked: headed by that group
+    const alpha = [...exercises].filter((ex) => passesFilters(ex, filters)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    const sorted = matchExercises(alpha, query);
     const only = filters.groups.size === 1 && !filters.equipment.size ? [...filters.groups][0] : null;
     return sorted.length ? [[only, sorted]] : [];
   }, [exercises, query, filters]);

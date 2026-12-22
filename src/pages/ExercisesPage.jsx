@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Plus } from "lucide-react";
+import { Plus, ArrowLeft, X } from "lucide-react";
 import AddExerciseSheet from "../components/AddExerciseSheet";
 import ExerciseList from "../components/ExerciseList";
 import ExerciseLibrary from "../components/ExerciseLibrary";
 import CycleList from "../components/Cycles";
 import Glide from "../components/motion/Glide";
 import { useWorkout } from "../context/WorkoutContext";
+import { readLibraryTrip, noteTripAdded, endLibraryTrip } from "../lib/libraryTrip";
 
 const TABS = [
   ["exercises", "My Exercises"],
@@ -30,6 +31,15 @@ const ExercisesPage = () => {
   };
   const { shouldOpenAddExercise, setShouldOpenAddExercise, prefilledExerciseName, setPrefilledExerciseName, exercises, schemaStatus } = useWorkout();
   const [cycleEditing, setCycleEditing] = useState(null); // null | "new" | cycle entry
+  // Came here from a workout or a day to find a new exercise: back there once it's added
+  const navigate = useNavigate();
+  const [trip, setTrip] = useState(readLibraryTrip);
+  const onAdded = (ex) => {
+    const back = trip && noteTripAdded(ex);
+    if (!back) return toast.success(`${ex.name} added to My Exercises`);
+    toast.success(`${ex.name} added`);
+    navigate(back.path);
+  };
 
   const openAdd = (name = "", cat = null) => {
     setLibraryItem(null);
@@ -98,7 +108,28 @@ const ExercisesPage = () => {
           </button>
         ))}
       </Glide>
-      <AddExerciseSheet open={open} onClose={() => setOpen(false)} initialName={prefilledName} initialCategory={addCategory} item={libraryItem} onAdded={(ex) => toast.success(`${ex.name} added to My Exercises`)} />
+      {trip && (
+        <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 pl-3 pr-1 py-1.5 mb-3 text-sm" role="status">
+          <p className="flex-1 min-w-0">
+            Adding an exercise for <strong>{trip.label}</strong>. Pick one below, or make your own.
+          </p>
+          <button type="button" onClick={() => navigate(trip.path)} className="btn btn-sm btn-secondary shrink-0 inline-flex items-center">
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+          <button
+            type="button"
+            aria-label="Stop adding for this workout"
+            onClick={() => {
+              endLibraryTrip();
+              setTrip(null);
+            }}
+            className="p-1.5 rounded-btn hover:bg-gray-light text-gray-dark shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+      <AddExerciseSheet open={open} onClose={() => setOpen(false)} initialName={prefilledName} initialCategory={addCategory} item={libraryItem} onAdded={onAdded} />
       <div key={tab} className="fade-swap">
       {tab === "cycles" ? (
       <>

@@ -637,11 +637,18 @@
     font-family: var(--font-mono);
   }
 
-  /* A list that drops down from an input (search results): the input's own fill and border */
+  /* A list that drops down from an input (search results): the input's own fill and border.
+     Card corners, not the input's: a rounded (pill) input would make the list a circle. */
   .dropdown-menu {
     background-color: rgb(var(--c-white));
     border: 1px solid rgb(var(--c-gray));
-    border-radius: var(--radius-input);
+    border-radius: var(--radius-md, 8px);
+  }
+
+  /* Third tier: a card inside a card (the live workout's exercises) takes the page's
+     own color, so page > panel > card each read as a step. */
+  .surface-sunk {
+    background-color: var(--page-bg);
   }
   :where([data-design="retro"]) .dropdown-menu {
     background-color: rgb(var(--c-inset));
@@ -1035,6 +1042,15 @@ html[data-rounded]:not([data-design="retro"]) .glide:not(.glide-flat):has(> .gli
 }
 html[data-rounded]:not([data-design="retro"]) .rounded-btn.w-full:not(.btn) {
   border-radius: var(--radius-md, 8px);
+}
+html[data-rounded]:not([data-design="retro"]) .dropdown-menu {
+  border-radius: 1rem;
+}
+
+/* SearchField has its own clear button */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* Danger: deleting and removing. Red instead of the accent, in both designs.

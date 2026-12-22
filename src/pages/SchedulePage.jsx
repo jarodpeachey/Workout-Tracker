@@ -10,6 +10,7 @@ import MonthlyCalendar from "../components/MonthlyCalendar";
 import Modal from "../components/Modal";
 import Glide from "../components/motion/Glide";
 import { isWorkoutDay } from "../lib/dayWorkout";
+import { readLibraryTrip } from "../lib/libraryTrip";
 
 const REPEAT_WEEKS = 4;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -46,12 +47,18 @@ const todayIndex = () => {
 const SchedulePage = () => {
   const { schedule, setScheduleWorkout, profileData } = useWorkout();
   const [params, setParams] = useSearchParams();
-  const [weekOffset, setWeekOffset] = useState(0);
+  // Back from the Exercise Library to a day: open on that day
+  const [tripDay] = useState(() => {
+    const t = readLibraryTrip();
+    const d = t?.kind === "day" && t.date ? new Date(t.date) : null;
+    return d && !isNaN(d) ? d : null;
+  });
+  const [weekOffset, setWeekOffset] = useState(() => (tripDay ? weekOffsetOf(tripDay) : 0));
   const [monthOffset, setMonthOffset] = useState(0);
   const lastDay = lastPlannableDay();
   const MAX_OFFSET = weekOffsetOf(lastDay);
   const maxMonth = (lastDay.getFullYear() - new Date().getFullYear()) * 12 + lastDay.getMonth() - new Date().getMonth();
-  const [dayIndex, setDayIndex] = useState(todayIndex());
+  const [dayIndex, setDayIndex] = useState(() => (tripDay ? (tripDay.getDay() + 6) % 7 : todayIndex()));
   const [confirmRepeat, setConfirmRepeat] = useState(false);
   const [openOneTime, setOpenOneTime] = useState(false);
   const view = VIEWS.some(([v]) => v === params.get("view")) ? params.get("view") : "weekly";
